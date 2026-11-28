@@ -209,6 +209,7 @@ python scripts/X2_fundamentals.py --forzar
 ---
 
 ## Changelog
+- **2026-11-28** — docs(records): sesión 321, parámetros C1 de búsqueda y de operación
 - **2026-11-25** — feat(x5-p): piloto de operación sobre soportes guardados y X4 de nuevo importable
 - **2026-11-22** — docs(x5): informe de 17 págs y contexto consolidado del X5 nuevo, plan en todos y X4 coordinado con X5
 - **2026-11-21** — docs(x5): carpeta X5/ con docs v3 y resources del X5 anterior a X5_otros

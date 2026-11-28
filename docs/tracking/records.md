@@ -2619,3 +2619,8 @@ Claude: en 2022-06 la actual (sin tope) llega a stop-out el 14 de junio con 44 O
 Mauricio: invocó `/cerrado`, decidió no hacer el contraste con X4 real y pidió `/guardar`.
 Claude: cerró `[X5-P]` (conclusión en `decisiones.md`, movido a `done.md`); `[X5-1]` sigue abierto, con las 9 decisiones del §8 pendientes.
 (Cierre: 2026-11-25 22:44)
+
+## SECCIÓN 321
+Mauricio: preguntó cuáles son los parámetros de primera categoría (C1), cuáles sirven para soportes y resistencias y cuáles no; luego invocó `/guardar`.
+Claude: respondió que `N`, `K`, `N_EXP` y `LAMBDA` definen dónde quedan los niveles (búsqueda, X0), y que `A`, `factor_B` y `PERDIDA_MAX` solo definen la operación (X1). Matices: `N` también mueve la exposición, `A` filtra qué soportes reciben orden, los tres de operación influyen indirectamente porque las Órdenes Abiertas (OA) son soportes fijos, y no hay parámetros propios para resistencias. Sin cambios de código.
+(Cierre: 2026-11-28 16:15)
