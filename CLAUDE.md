@@ -33,6 +33,7 @@ CLAUDE.md, docs        ←─────────────     (no tiene 
 |---|---|
 | `X0_data_supports.py` | **Etapa 1**: Descarga/actualiza CSVs de precios vía MT5 + llama X2 (score fundamental) y X3 (features técnicas). **Etapa 2**: Encuentra los N soportes/resistencias óptimos y los guarda en `resources/conjuntos_N/` como JSON. `--opcion 0/1/2` |
 | `X1_trading.py` | Loop semi-automático (`while True`): lee soportes, gestiona buy limits en MT5, trailing stop, y cierra posiciones si pérdida > `PERDIDA_MAX`. Usa los parámetros estáticos de `config.py` (`TIPO_EJECUCION = "est"`). |
+| `reglas_ordenes.py` | Receta única de órdenes: las decisiones de X1 como funciones sin bróker, para el simulador X5 v4. X1 manda y todavía no la importa (`[X5V4-F1]`): si cambia una regla en X1, cambiarla aquí; `tests/` corre el loop real de X1 sobre un MetaTrader5 simulado y detecta la diferencia. Reglas: `docs/plans/x5v4_reglas_ordenes.md`. |
 | `X2_fundamentals.py` | Score fundamental por activo `[0,1]` (yfinance + CoinGecko + Fear & Greed). Llamado desde X0 vía subprocess; guard de día para no ejecutar más de una vez. Alimenta X5. Output: `resources/x2/`. |
 | `X3_technical_features.py` | Features técnicas incrementales por activo (SMA, EMA, RSI, MACD, ATR, Bollinger, momentum, volatilidad, drawdown, tendencia, distancia a soportes). Importado y llamado desde X0 tras cada descarga H1. Output: `resources/x3/{VALOR}.csv`. Alimenta X5. Features de contexto operativo (órdenes, PnL, exposición) son responsabilidad de X1/X4. Plan: `docs/plans/x3_plan.md`. |
 | `X4_backtester.py` | Backtester histórico vela a vela con simulación intra-vela M1 (`Data_minuto/`). Importa de X0 (`_procesar_valor_N`/`_bt_warm_start`) y reproduce la lógica de órdenes de X1, sin reimplementarlas. Plan: `docs/plans/x4_plan.md`. Su modo `--x5` depende del X5 anterior (ver más abajo). |
@@ -196,6 +197,7 @@ valores = ['BTCUSD', 'ETHUSD', 'TSLA', 'GOOGL', 'NVDA', 'AMZN', 'MSFT']
 - Archivos en `resources/conjuntos_N/`: `{VALOR}_{N}.json` es el único archivo de soportes (X0 escribe, X1 lee).
 - Sin hardcodear rutas fuera de `config.py`.
 - `docs/context/decisiones.md` registra decisiones técnicas relevantes.
+- **Notación de órdenes (obligatoria)**: al hablar con Mauricio y en los documentos, usar siempre O0 / OE / OA / OC (definidos en "Conceptos clave del dominio") y las transiciones (O0→OE, OE→OA, OA→OC), no "orden pendiente", "posición abierta" ni "reponer".
 - **Siglas técnicas**: siempre escribir el concepto completo primero y la sigla entre paréntesis después. Ej: Aprendizaje por Refuerzo (RL), Gradient Boosting (GB), Red Neuronal (NN). Nunca usar solo la sigla sin haberla definido antes en el mismo documento.
 
 ---

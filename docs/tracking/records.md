@@ -2637,3 +2637,14 @@ Claude: probó el detector corregido (solo en memoria): de 231 a 2 casos distint
 Mauricio: pidió el plan completo en los to dos (recolector primero, después redes y todo lo del PDF), guardar la tabla de fases en el README y `/guardar`.
 Claude: reescribió la sección X5_V4 de `todos.md` (28 ítems, fases A a F, con guía página por página), registró decisiones en `decisiones.md` y agregó la tabla al README. Primer pendiente: `[X5V4-A1]`, lista de reglas para aprobar.
 (Cierre: 2026-11-29 12:25)
+
+## SECCIÓN 323
+Mauricio: vía `/todos`, tomó `[X5V4-A1]` (receta única de órdenes, sin tocar X1).
+Claude: leyó X1 y X4, comprobó las reglas con las funciones reales de X1 sobre un MetaTrader5 falso y entregó 9 reglas en `docs/plans/x5v4_reglas_ordenes.md`; encontró la pausa por trailing stop (no estaba en el plan) y que con OE salientes puede no pasar ningún O0 a OE.
+Mauricio: dudó del punto 2 (una OE no se desactiva hasta ser OA); exigió hablarle siempre en notación O0/OE/OA/OC; ante el límite de órdenes salen siempre las OE más lejanas.
+Claude: aclaró que el punto 2 trata de lo que pasa en OA y OC; mostró que X1 cancela la OE más lejana pero pone la nueva aunque esté más abajo (con límite 5 queda una OE en el soporte más bajo). Agregó la notación como obligatoria en `CLAUDE.md`.
+Mauricio: aprobó las 9 reglas, copiar la pausa como la hace el código, el tope de posiciones de X4 y que la receta siga su regla del límite, con X1 corregido aparte.
+Claude: en la rama `x5v4-a1-receta` creó `scripts/reglas_ordenes.py`, `tests/mt5_simulado.py` y `tests/test_reglas_ordenes.py`; 9 pruebas pasan, el loop real de X1 y la receta envían lo mismo en 40 escenarios y 7 errores inyectados se detectan. Agregó `[X5V4-F5]` (límite de órdenes en X1). Sin cubrir: mercado cerrado, límite de órdenes, estilo (flake8 no instalado).
+Mauricio: `/guardar`.
+Claude: movió `[X5V4-A1]` a `done.md`.
+(Cierre: 2026-11-29 14:50)

@@ -887,3 +887,11 @@ Pre-registro: (1) cada configuración se compara contra la actual (`A`=3, `facto
 
 **Plan:** sección X5_V4 de `todos.md`, fases A a F. Los IDs anteriores (`[X5V4-1]` a `[X5V4-12]` y `[X5V4-3b]`) quedan reemplazados por los de las fases.
 
+## 2026-11-29 — X5V4-A1: criterios de la receta de órdenes
+
+**Decisiones (Mauricio):** (1) con OE salientes, la receta copia lo que hace el código de X1 (si ningún soporte nuevo queda bajo el umbral, o hay pausa por trailing stop, ningún O0 pasa a OE); X1 no se toca; (2) ante el límite de órdenes de la cuenta salen siempre las OE más lejanas, las más bajas; (3) tope de posiciones con la definición de X4.
+
+**Descartado:** cambiar X1 para que siga pasando O0 a OE durante la pausa.
+
+**Consecuencia abierta:** X1 hoy no cumple (2) del todo: cancela la OE más lejana y pone la nueva aunque esté más abajo. La receta (`scripts/reglas_ordenes.py`) sigue (2) y X1 se corrige aparte (`[X5V4-F5]`); hasta entonces difieren solo al chocar con el límite. Se comprueba contra X1 corriendo su loop real sobre un MetaTrader5 simulado (`tests/`). Detalle: `docs/plans/x5v4_reglas_ordenes.md`.
+

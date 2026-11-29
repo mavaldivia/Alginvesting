@@ -71,9 +71,6 @@
 
 **Fase A — `X4_v4_recolector`: simular como X1 y juntar datos**
 
-- [ ] **[X5V4-A1] Receta única de órdenes, sin tocar X1**: `scripts/reglas_ordenes.py` con las decisiones de X1 como funciones sin conexión al bróker: cuándo poner una orden (apenas el precio llega a la distancia `A`), no reponer con la posición abierta, reemplazo y poda de órdenes, venta de protección, cierre por pérdida máxima escalado por lote. El tope de posiciones es un parámetro apagado por defecto (X1 no tiene). MetaTrader5 simulado en Mac para comparar con lo que X1 envía hoy. (I:10 C:4 H:10 → 2.50) [dep: —]
-  - Claude: entregar primero la lista de reglas en lenguaje simple; luego la receta, el MetaTrader5 simulado y las pruebas, en una rama aparte.
-  - Mauricio: aprobar la lista de reglas antes de que se escriba código.
 - [ ] **[X5V4-A2] Núcleo de `scripts/X4_v4_recolector.py`**: simulador de un periodo que usa la receta e importa de X0/X4 lo que no cambia (sin copiarlo). Además: (a) cada compra es una posición separada (hoy un salto las funde); (b) la orden se pone mirando el máximo de la hora o del minuto, no el cierre; (c) minutos solo si el orden dentro de la hora cambia el resultado: sin posición, `Low ≤ soporte` y `High ≥ soporte + A`; sin protección, `High ≥ entrada + A` y `Low ≤ High − B`; con protección, sube y el mínimo la alcanza, o la toca, `High ≥ soporte + A` y cierra bajo `soporte + A`; pérdida máxima como hoy; (d) la cuenta sigue en negativo (sin stop-out ni freno por margen), anotando cuándo se habría quemado; (e) spread 0. (I:10 C:5 H:10 → 2.00) [dep: X5V4-A1]
   - Claude: implementar el núcleo.
 - [ ] **[X5V4-A3] Comprobar que el simulador es correcto**: (a) mismo escenario, mismas órdenes que X1; (b) vela por vela, atajo igual a minutos siempre (prueba previa: 2 casos de 118.392 con `A`=3 y `B`=1,5; repetir con valores al azar); (c) con capital holgado y sin tope, N soportes = suma de cada uno; (d) repetir los 4 meses del piloto y explicar cada diferencia. (I:9 C:3 H:10 → 3.16) [dep: X5V4-A2]
@@ -163,6 +160,9 @@
 - [ ] **[X5V4-F4] Otros activos**: repetir desde `[A6]` para los demás (requiere datos actualizados desde Windows). (I:7 C:3 H:3 → 1.53) [dep: X5V4-F3]
   - Claude: repetir el proceso.
   - Mauricio: actualizar `Data/` y `Data_minuto/`.
+- [ ] **[X5V4-F5] Límite de órdenes en X1**: al chocar con el límite, X1 cancela la OE más lejana y pone la nueva aunque esté más abajo. Debe comparar antes (`oe_a_liberar` en `scripts/reglas_ordenes.py`): si la nueva es la más lejana, se queda en O0. No depende del resto de la fase y se puede adelantar. (I:6 C:2 H:3 → 2.12) [dep: X5V4-A1]
+  - Claude: corregir `liberar_orden_lejana` y probarlo en el MetaTrader5 simulado.
+  - Mauricio: aprobar y probar en Windows.
 
 > **Dónde queda cada idea del documento**: p1: `s_t` → B1; límites y suavidad `f_p` → C5; `G_slow`/`G_fast` → C5 y D4. p2: ritmos → E1; `s_t → y_t` → C5; `y_t → z` → C4. p3: objetivo → C1; `h_t` → B2; `m` escenarios y riesgo → C3 y C5; distribución de `z*` y `y*` → C3. p4: C1 con X0 → E1; eficiencia de X0 y red de lo lento → D4; retropropagación → C4 y C5. p5: soportes al azar → A4; `η_t` óptimo → D1 y D2. p6: `t0`, `t1`, `tF`, `t2` → A4. p7: traslado y sampleo → A4; sobreajuste → B4; `T` → A4 y E1. p8: negativo → A2; 3.000 y cerrado 0 → A4; muerte de X0 → D3; inicializar una iteración → A4.
 

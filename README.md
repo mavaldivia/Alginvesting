@@ -30,12 +30,12 @@ Detalle de cada ítem en [`docs/tracking/todos.md`](docs/tracking/todos.md), sec
 
 | Fase | Ítems | Qué logra |
 |---|---|---|
-| **A. Recolector** | A1 a A7 | `X4_v4_recolector` simula como X1, sortea iteraciones, guarda todo y junta los datos |
+| **A. Recolector** | A1 (hecho) a A7 | `X4_v4_recolector` simula como X1, sortea iteraciones, guarda todo y junta los datos |
 | **B. Datos** | B1 a B5 | Define `s_t` y `h_t`, arma las tablas y separa entrenamiento de prueba |
 | **C. Parámetros rápidos** | C1 a C6 | Mide el techo, entrena la red que evalúa y la que decide, y verifica en el simulador |
 | **D. Soportes** | D1 a D4 | Aprende el `η_t` óptimo y decide si X0 y los parámetros lentos siguen |
 | **E. Ritmos y examen** | E1 y E2 | Fija C0, C1 y C2 y prueba todo con cuenta continua |
-| **F. Producción** | F1 a F4 | X1 usa la receta, demo, real y otros activos |
+| **F. Producción** | F1 a F5 | X1 usa la receta, demo, real, otros activos y límite de órdenes en X1 |
 
 ---
 
@@ -114,10 +114,12 @@ scripts/
   X4_backtester.py       # Backtester histórico (vela a vela, con intra-vela M1)
   X4B_crear_version_backtesting.py  # Scaffolding de una versión de X4
   X5_piloto.py           # Piloto de X5: soportes semanales guardados + grilla de A, factor_B, pérdida máxima y tope de OA sobre X4
+  reglas_ordenes.py      # Receta única de órdenes: las decisiones de X1 sin bróker, para el simulador X5 v4 (X1 aún no la importa)
   config.py              # Parámetros centralizados (rutas, VALORES, n_sizes, algoritmo, trading)
   limpiar_estructura.py  # Limpieza segura de carpetas fuera de la arquitectura vigente (útil en Windows tras reorganizar; ver --help)
   estructura_valida.json # Estructura de referencia (validas/opacas) para limpiar_estructura.py
   agregar_valor.ipynb    # Interrogatorio para integrar un activo nuevo: escribe en config.py y X2_fundamentals.py
+tests/                   # MetaTrader5 simulado y pruebas de la receta contra el loop de X1 (`python -m pytest tests -q`)
 X5/                      # X5 nuevo: informe, contexto, propuesta v4 (transcripción y respuesta v2) y verificaciones_v4/ (pruebas)
 Data/                    # CSVs OHLCV H1 por activo — fuera de git (se generan en Windows)
 Data_minuto/             # CSVs OHLCV M1 — para simulación intra-vela en X4, fuera de git
@@ -132,7 +134,7 @@ resources/               # Todo generado en Windows, fuera de git
   x5/piloto/             # Soportes semanales, logs y resultados.csv del piloto de X5
 docs/
   context/               # decisiones.md, vision.md, guia_git_v2.md
-  plans/                 # Planes de implementación por módulo (x2, x3, x4) + documentacion.html (doc interactiva por sección, ver /documentar)
+  plans/                 # Planes de implementación por módulo (x2, x3, x4) + reglas de órdenes (x5v4) + documentacion.html (doc interactiva por sección, ver /documentar)
   tracking/              # todos.md, done.md, records.md
 Otros/                   # Fuera de foco hoy: docs supersedidos, Alginvesting_base/, prompts
   docs/context/          # guia_git.md, paso_a_paso_git.md, documentacion_V0.md
@@ -225,6 +227,7 @@ python scripts/X2_fundamentals.py --forzar
 ---
 
 ## Changelog
+- **2026-11-29** — feat(x5-v4): receta única de órdenes y pruebas contra el loop de X1
 - **2026-11-29** — feat(x5-v4): plan por fases, informe de respuesta y P_max = max(High) en X0
 - **2026-11-28** — docs(records): sesión 321, parámetros C1 de búsqueda y de operación
 - **2026-11-25** — feat(x5-p): piloto de operación sobre soportes guardados y X4 de nuevo importable
