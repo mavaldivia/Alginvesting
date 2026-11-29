@@ -848,3 +848,42 @@ Pre-registro: (1) cada configuración se compara contra la actual (`A`=3, `facto
 **Descartado:** el contraste con X4 real (unas 3 h estimadas por configuración y mes).
 
 **Consecuencia abierta:** la aproximación de soportes fijos queda sin medir contra X0 real hasta el examen de `[X5-10]`. Para la Fase 3: expresar la pérdida máxima en porcentaje o en volatilidad. X1 en producción corre sin tope de OA.
+
+## 2026-11-28 — X5 v4: una sola receta de órdenes para X1 y X4
+
+**Contexto:** X4 tiene su propia copia de las reglas de X1 (deuda aceptada el 2026-07-20). La copia quedó atrasada (X1 dejó de reponer la orden con la posición abierta en `3abe812`, 2026-09-22) y además difiere en el reemplazo de soportes y en el escalado de la pérdida máxima por lote. Informe: `X5/X5V4_v2.pdf`.
+
+**Decisión (Mauricio):** extraer las reglas a un módulo que usen X1 y X4; **X1 manda** cuando difieran. No se cambia cómo X4 imita al bróker (sin spread, precio de salto ni precio de cierre por pérdida máxima). Las velas de minuto entran solo cuando son necesarias. Primero se valida con X4 (puede ser `X4_v4.py`) y recién después la cuenta demo.
+
+**Descartado:** parchar solo X4 (la copia podía volver a atrasarse); activar los minutos en todas las velas.
+
+**Consecuencia abierta:** con el atajo de los minutos, el resultado de un conjunto no es exactamente la suma de sus soportes (805 contra 611 USD en febrero de 2025); se evalúa en `[X5V4-3]`. Plan: sección X5_V4 de `docs/tracking/todos.md`.
+
+## 2026-11-28 — X5 v4: el objetivo es el cambio del valor de la cuenta
+
+**Contexto:** la propuesta v4 maximizaba ΔP&L + Δcerrado. Como ΔP&L (valor de la cuenta) ya incluye lo cerrado, la suma equivale a 2 × cerrado + abierto: una estrategia que cierra +100 y deja −150 abierto (cuenta −50) puntúa +50 y le gana a una que sube la cuenta en +40.
+
+**Decisión (Mauricio):** maximizar solo ΔP&L; lo cerrado se muestra como información.
+
+**Descartado:** la suma ΔP&L + Δcerrado.
+
+**Consecuencia abierta:** falta decidir cómo castigar los peores casos y la caída tolerada (`[X5V4-7]`).
+
+## 2026-11-29 — X5 v4: ciclo de recolección, `P_max` = max(High) y spread 0
+
+**Contexto:** Mauricio definió el ciclo que quería bajo "Como inicializar una iteración" (muestreo de `t`, `t2`, `N`, soportes aleatorios y parámetros rápidos). Detalle en `[X5V4-3b]` de `todos.md`.
+
+**Decisiones (Mauricio):** (1) `P_max` = `max(High)` en X0 y por herencia en X4 (antes `max(Low)`; cambia las anclas de la función objetivo, el relleno aleatorio y los saltos; en BTCUSD y TSLA sube cerca de 1 %); (2) spread = 0 por ahora; (3) `N` de 40 a 180 en todos los activos; (4) piso de `A` en 1 USD (hoy producción usa 3); (5) velas trasladadas multiplicando por `C_t / O_t2`; (6) `T` = 1 mes.
+
+**Descartado:** restar `Δ` a las velas (deforma los porcentajes y puede dar precios negativos).
+
+**Consecuencia abierta:** el tope de posiciones abiertas del ciclo está sin definir. El cambio de X0 llega a Windows recién con commit, push y `git pull`. Con spread 0, los valores bajos de `A` y `factor_B` se verán mejores de lo que son.
+
+## 2026-11-29 — X5 v4: tope de posiciones como fracción y plan por fases
+
+**Decisiones (Mauricio):** (1) el tope de posiciones del ciclo se sortea como fracción de la cuenta entre 0,5 y 1, más el caso sin tope (la que ya tiene X4); (2) el simulador nuevo es `X4_v4_recolector`, se comporta como X1 y guarda todo lo necesario; (3) `t2` hasta `tF − T`; (4) el peso a futuros parecidos queda para revisar (`[X5V4-B5]`).
+
+**Descartado:** sortear el tope como número entero entre 5 y 50.
+
+**Plan:** sección X5_V4 de `todos.md`, fases A a F. Los IDs anteriores (`[X5V4-1]` a `[X5V4-12]` y `[X5V4-3b]`) quedan reemplazados por los de las fases.
+

@@ -1,0 +1,301 @@
+% Transcripción textual de X5V4.pdf (manuscrito, 8 páginas).
+% Compilar: tectonic X5V4_transcripcion.tex
+\documentclass[12pt]{article}
+\usepackage[letterpaper,margin=2.2cm,footskip=1.2cm]{geometry}
+\usepackage[spanish,es-noshorthands,es-nodecimaldot]{babel}
+\usepackage{amsmath,amssymb,textcomp}
+\usepackage{xcolor}
+\usepackage{enumitem}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta}
+\usepackage{fancyhdr}
+
+\newcommand{\circled}[1]{\tikz[baseline=(c.base)]\node[circle,draw,inner sep=1pt,minimum size=1.5em] (c) {#1};}
+\newcommand{\Gslow}{G_{\mathrm{slow}}}
+\newcommand{\Gfast}{G_{\mathrm{fast}}}
+\newcommand{\Pcat}{P_{\mathrm{CAT1}}}
+\newcommand{\vect}[2][1.6cm]{\left[\,\vphantom{\rule[-0.5\dimexpr#1\relax]{0pt}{#1}}#2\,\right]}
+\newcommand{\concat}{\;\text{\textbrokenbar}\;}
+\newcommand{\estrella}{$\bigstar$}
+
+\pagestyle{fancy}
+\fancyhf{}
+\renewcommand{\headrulewidth}{0pt}
+\fancyfoot[R]{\circled{\thepage}}
+
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{8pt}
+\setlist[itemize]{leftmargin=2em,labelsep=0.6em,itemsep=8pt,topsep=4pt}
+\linespread{1.15}
+
+\begin{document}
+
+%% ---------------------------------------------------------------- Página 1
+\begin{itemize}
+  \item[$\bullet$] Para un valor
+  \item[--] Sea $s_t$ un vector, con toda la información posible hasta $t-1$
+    $\rightarrow$ Data de X2, X3; drawdown, otros números derivados o
+    pre-calculados y cualquier otro número futuro
+  \item[--] Además; $t \in$ si o si a una y solo una de las siguientes
+    categorías: $\{C0, C1, C2\}$ * (ya se explicarán)
+  \item[--] Tenemos además los parámetros categoría 1, separados en dos grupos:
+    \begin{align*}
+      \Gslow &= \{N,\ K,\ \text{N\_EXP},\ \lambda\} \\
+      \Gfast &= \{A,\ \text{factor B},\ \text{PERDIDA\_MAX y/o MAX\_OA}\}
+    \end{align*}
+  \item[--] Cada uno de los 8 parámetros categoría 1, tiene un intervalo y puede
+    cambiar con cierta suavidad dependiendo de una función ($f_p$)
+    \[
+      P_{C1}^{\mathrm{MIN}} \le P_{C1} \le P_{C1}^{\mathrm{MAX}}
+      \qquad\qquad
+      P_{C1} = f_p\bigl(\overrightarrow{P_{C2}}\bigr)
+    \]
+\end{itemize}
+
+\newpage
+%% ---------------------------------------------------------------- Página 2
+* Como se mencionó, $t \in \{C0, C1, C2\}$, donde:
+
+\begin{description}[leftmargin=2.8em,labelwidth=2.3em,font=\normalfont,itemsep=4pt]
+  \item[C2:] Solo cambian $\Pcat$ en $\Gfast$
+  \item[C1:] C2 + búsqueda de nuevos soportes y resistencias, pero manteniendo
+    $\Pcat$ en $\Gslow$ previamente definidas
+  \item[C0:] C1 + recálculo de $\Pcat$ en $\Gslow$
+\end{description}
+
+Por ejemplo
+
+\hspace*{3em}\begin{minipage}{0.8\linewidth}
+  si \quad $t$ \% paso\_c0 $= 0 \rightarrow$ C0 \\
+  elif \quad $t$ \% paso\_C1 $= 0 \rightarrow$ C1 \\
+  else $\rightarrow$ C2
+\end{minipage}
+
+\circled{i} C2
+
+\begin{center}
+\begin{tikzpicture}[baseline=(s.base),line width=0.6pt,>={Straight Barb[length=2mm]}]
+  \node (s) at (0,0) {$\vect[3cm]{s_t}$};
+  \node at (2.1,0) {$\rightarrow$ FFNN};
+  \foreach \x in {1.35,2.15,2.95} {
+    \node at (\x,0.85) {$\times$};
+    \node at (\x,-0.85) {$\times$};
+  }
+  % flechas con función de activación (curva tipo sigmoide sobre cada una)
+  \foreach \y in {1.1,0.5,-0.1,-0.7,-1.3} {
+    \draw[->] (3.65,\y) -- (4.6,\y);
+    \draw (3.85,\y+0.1) .. controls (4.2,\y+0.1) and (3.95,\y+0.4) .. (4.3,\y+0.4);
+  }
+  \node at (5.35,0) {$\vect[3cm]{y_t}$};
+\end{tikzpicture}%
+\hfill
+donde\quad $y_t = \left[\begin{array}{@{}l@{}}
+  A \\ \text{factB} \\ \text{PERD\_MAX y/o maxOA}
+\end{array}\right]$
+\end{center}
+
+Pero $\rightarrow y_t$ es un estado intermedio de la red neuronal
+
+Importa el resultado que genera realmente
+
+\vspace{1em}
+\begin{minipage}[c]{0.45\linewidth}
+  \[
+    \vect[2cm]{y_t} \rightarrow \text{FFNN} \rightarrow \vect[2cm]{z_{t+T}}
+  \]
+\end{minipage}\hfill
+\begin{minipage}[c]{0.52\linewidth}
+  donde $z_{t+T}$ es $=$
+  \[
+    \left[\begin{array}{@{}l@{}}
+      \text{P\&L activo } T - \text{P\&L activo } t \\[4pt]
+      \text{cerrado } T - \text{cerrado } t
+    \end{array}\right]
+  \]
+\end{minipage}
+
+\newpage
+%% ---------------------------------------------------------------- Página 3
+La idea es maximizar las dos componentes de $z$, pero principalmente, la suma:
+$\Delta$P\&L $+\ \Delta$cerrado
+
+\begin{itemize}
+  \item[$\bullet$] Además, sumemos en la entrada $s_t$ un vector $h_t$: $h_t$ va
+    a describir como será el comportamiento del periodo $[t, t+T]$, de alguna
+    forma
+  \item[--] La idea es que el sistema se enfrente, en $t$, con un mismo $s_t$, a
+    distintos $h_t$, de tal manera de optimizarse para distintos escenarios y
+    cuidando el riesgo (con estrategias como CVar por ejemplo)
+  \item[--] Sean $m$ escenarios, de tal forma que existan
+    $h_t^1, \ldots, h_t^m$. En general $(h_t^i)$, de tal forma que se prueba
+    $[s_t \concat h_t^i] \quad \forall i = \{1, \ldots, m\}$.
+
+    Entonces, podríamos conocer la $\sim$ de probabilidad óptima (con
+    aprendizaje) de $z_{t+T}^*$ y de $y_t^*$
+\end{itemize}
+
+\newpage
+%% ---------------------------------------------------------------- Página 4
+\circled{ii} C1 no es nada más que C2 + tomar los últimos valores de $\Gslow$
+definidos y recalcular soportes y resistencias ocupando X0
+
+* PD: seria bueno evaluar tambien en el plan como X0 podria ser más eficiente y
+cuanto impacto tendria la mejora $\rightarrow$ mejor FO en menos tiempo
+
+\circled{iii} El caso más complejo, pero en estructura, muy similar a C2, solo
+que $y_t = [\Gslow] = [N, K, \lambda, \text{Nexp}]$
+
+\vspace{1em}
+\estrella{} Que quiero hacer
+
+Una especie de back propagation desde adelante al centro, para recolectar datos
+
+\begin{itemize}
+  \item[$\bullet$] Que sé hasta ahora:
+\end{itemize}
+
+\begin{itemize}
+  \item[a)-] iterar de $t$ a $t+T$ es rápido (si $T$ es por ej. 30 días
+    (backtesting)
+  \item[b)] $\Gfast$ no representa una complejidad mayor en (a)
+  \item[c)] El cuello de botella, lejos, para recolectar data, es $\Gslow$ y el
+    algoritmo X0
+\end{itemize}
+
+\newpage
+%% ---------------------------------------------------------------- Página 5
+\begin{itemize}
+  \item[$\bullet$] Que propongo
+\end{itemize}
+
+En C0 enfocarme en
+
+\[
+  \vect[2cm]{y_t} \rightarrow \text{FFNN} \rightarrow \vect[2cm]{z_{t+T}}
+\]
+
+Pero, ni si quiera tan así:
+
+Quiero tomar un $N$ aleatorio entre Nmin y Nmax y distribuir los $N$ soportes y
+resistencias entre $\text{PRECIO}_{\mathrm{MIN}}$ y
+$\text{PRECIO}_{\mathrm{MAX}}$ (generalice esto en
+$[B_{\mathrm{MIN}}, B_{\mathrm{MAX}}]$ para no confundir. Esto, tal que un
+soporte/resistencia $\sim$ Uniforme$(B_{\mathrm{MIN}}, B_{\mathrm{MAX}})$
+
+\begin{itemize}
+  \item[--] Samplear los $N$ casos es muy rápido, por lo que me permitirá
+    recolectar datos para después entender como desde
+    $[s_t \concat h_t^i] \rightarrow [y_t] \rightarrow$ soportes y resistencias
+    óptimos (llamemos a estos el conjunto $\eta_t$)
+    \[
+      \eta_t = \{\underbrace{p_t^1, \ldots, p_t^N}_{\text{ordenado}}\}
+      \ ;\ \text{con } p_t^j < p_t^{j+1}
+    \]
+\end{itemize}
+
+\newpage
+%% ---------------------------------------------------------------- Página 6
+\estrella{} Como iterar
+
+Para un valor, tengo
+
+\begin{center}
+\begin{tikzpicture}[line width=0.7pt,>={Straight Barb[length=2.5mm]}]
+  \draw[->] (0,0) -- (13,0);
+  \draw (0,-0.25) -- (0,0.25);
+  \draw (2.5,-0.25) -- (2.5,0.25);
+  \draw[dashed] (13,-0.45) -- (13,0.65);
+  \node at (0,-0.75) {$t_0$};
+  \node at (2.5,-0.75) {$t_1$};
+  \node at (13,-0.75) {$t_F$};
+\end{tikzpicture}
+\end{center}
+
+$t_1 = t_0 + 2$ meses
+
+se itera en $t \in [t_1, t_F]$
+
+$t_0$ es la primera vela y $t_F$, la última
+
+se reserva el periodo $[t_0$ y $t_1]$ para tener datos en la búsqueda de
+soportes y resistencias en $t_1$ y los $t$ posteriores cercanos
+
+Quiero combinar, en $t$, escenarios hacia adelantes que vengan de las
+velas de otro periodo.
+
+Ej:
+
+\begin{center}
+\begin{tikzpicture}[line width=0.7pt,>={Straight Barb[length=2.5mm]}]
+  % eje
+  \draw[->] (0,0) -- (14,0);
+  \foreach \x in {0,2.3,5.1} \draw (\x,-0.22) -- (\x,0.22);
+  \node at (0,-0.6) {$t_0$};
+  \node at (2.3,-0.6) {$t_1$};
+  \node at (5.1,-0.6) {$t$};
+  % ventana de donde salen las velas
+  \draw[red] (9.4,-0.22) rectangle (12.4,0.4);
+  \node at (9.4,-0.6) {$t_2$};
+  \node at (12.5,-0.6) {$t_2+T$};
+  % rama de s_t
+  \draw[red,->] (5.1,-0.95) -- (5.1,-2.1);
+  \node[red] (st) at (5.1,-2.55) {$s_t$};
+  % rama de las velas
+  \draw[red,->] (10.8,-0.25) -- (10.8,-1.45);
+  \node[red,align=center] at (10.8,-2.05) {se obtienen\\las velas};
+  \draw[red,->] (10.8,-2.7) -- (10.8,-3.3);
+  \node[red] at (10.8,-3.7) {$t_2 \rightarrow t$};
+  % acople
+  \draw[->] (9.8,-3.7) -- (8.7,-3.7);
+  \node[align=left] at (7.3,-3.95) {se acoplan\\a $s_t$};
+\end{tikzpicture}
+\end{center}
+
+\newpage
+%% ---------------------------------------------------------------- Página 7
+supongamos en $t$, el precio de cierre es 100, mientras que el precio de
+apertura en $t_2$ es 120
+
+Luego $\Delta = 120 - 100 = 20$
+
+se aplica a todas las velas del periodo $[t_2, t_2+T]$
+
+\[
+  P_{\bar{t}}^{\,\ell} \leftarrow P_{\bar{t}}^{\,\ell} - \Delta
+  \qquad\qquad \text{donde } \bar{t} \in [t_2, t_2+T]
+\]
+
+y $\ell = \{\text{apertura}, \text{max}, \text{min}, \text{cierre}\}
+= \{O, H, L, C\}$
+
+Literalmente, se desplazan los precios (abajo o arriba) y se mueven a la
+izquierda $(t_2 \rightarrow t)$ para simular un escenario
+
+Así \begin{tabular}[t]{@{}l@{}}
+  $\rightarrow$ se itera en $t \sim$ Uniforme \\
+  $\rightarrow$ se itera en $t_2 \sim$ Uniforme \\
+  $\rightarrow$ se itera en un sampleo de $\eta_t$ y $\Gfast
+    \sim$ Uniforme
+\end{tabular}
+
+\vspace{1em}
+\estrella{} Cuidar overfitting, separando una parte de testeo y/o validación o
+haciendo cross-validation
+
+* Queda pendiente valor de $T$, pero tentativamente un mes es buena opción x
+default
+
+\newpage
+%% ---------------------------------------------------------------- Página 8
+* si la cuenta llega a 0, sigue en negativo, como si no se quemara
+
+* cada iteración $t$, $t_2$, $\eta_t \mid \Gfast$ es un backtesting
+aislado que empieza con 3000 usd en cuenta y 0 cerrado $\rightarrow$ P\&L activo
+$t = 3000$ y cerrado $t = 0$
+
+* Potencialmente $\Gslow$ y X0 pueden morir en el futuro,\ldots{} depende de que
+encontremos
+
+\estrella{} Como inicializar una iteración
+
+\end{document}

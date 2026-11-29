@@ -24,6 +24,21 @@ El sistema está organizado en 5 módulos (X0→X4):
 
 ---
 
+## X5 v4: plan por fases
+
+Detalle de cada ítem en [`docs/tracking/todos.md`](docs/tracking/todos.md), sección X5_V4. Se resuelve en orden.
+
+| Fase | Ítems | Qué logra |
+|---|---|---|
+| **A. Recolector** | A1 a A7 | `X4_v4_recolector` simula como X1, sortea iteraciones, guarda todo y junta los datos |
+| **B. Datos** | B1 a B5 | Define `s_t` y `h_t`, arma las tablas y separa entrenamiento de prueba |
+| **C. Parámetros rápidos** | C1 a C6 | Mide el techo, entrena la red que evalúa y la que decide, y verifica en el simulador |
+| **D. Soportes** | D1 a D4 | Aprende el `η_t` óptimo y decide si X0 y los parámetros lentos siguen |
+| **E. Ritmos y examen** | E1 y E2 | Fija C0, C1 y C2 y prueba todo con cuenta continua |
+| **F. Producción** | F1 a F4 | X1 usa la receta, demo, real y otros activos |
+
+---
+
 ## Flujo principal
 
 ### Flujo actual (parámetros estáticos de `config.py`)
@@ -103,6 +118,7 @@ scripts/
   limpiar_estructura.py  # Limpieza segura de carpetas fuera de la arquitectura vigente (útil en Windows tras reorganizar; ver --help)
   estructura_valida.json # Estructura de referencia (validas/opacas) para limpiar_estructura.py
   agregar_valor.ipynb    # Interrogatorio para integrar un activo nuevo: escribe en config.py y X2_fundamentals.py
+X5/                      # X5 nuevo: informe, contexto, propuesta v4 (transcripción y respuesta v2) y verificaciones_v4/ (pruebas)
 Data/                    # CSVs OHLCV H1 por activo — fuera de git (se generan en Windows)
 Data_minuto/             # CSVs OHLCV M1 — para simulación intra-vela en X4, fuera de git
 resources/               # Todo generado en Windows, fuera de git
@@ -209,6 +225,7 @@ python scripts/X2_fundamentals.py --forzar
 ---
 
 ## Changelog
+- **2026-11-29** — feat(x5-v4): plan por fases, informe de respuesta y P_max = max(High) en X0
 - **2026-11-28** — docs(records): sesión 321, parámetros C1 de búsqueda y de operación
 - **2026-11-25** — feat(x5-p): piloto de operación sobre soportes guardados y X4 de nuevo importable
 - **2026-11-22** — docs(x5): informe de 17 págs y contexto consolidado del X5 nuevo, plan en todos y X4 coordinado con X5

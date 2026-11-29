@@ -244,7 +244,7 @@ def obtener_df_extremos(df_0: pd.DataFrame, k: float, n_exp: float, N: int,
     df_extremos['f'] = 1 - (df_extremos['Close'] - df_extremos['Open']).abs() / rango
 
     p_min = df_extremos['Low'].min()
-    p_max = df_extremos['Low'].max()
+    p_max = df_extremos['High'].max()
 
     ordenes_en_espera = N - ocp
     L = len(conjunto_N)
@@ -294,7 +294,7 @@ def calcular_FO(df_extremos: pd.DataFrame, conjunto_N: set, lambda_ponderador: f
         f      → fuerza del rechazo: proporción del rango que fue mecha (1 - |Close-Open|/(High-Low))
 
     cv(H_n) = std(H_n) / mean(H_n), donde H_n son las distancias entre soportes consecutivos,
-    con P_min y P_max del período completo (df_extremos['Low']) como anclas de borde.
+    con P_min = min(Low) y P_max = max(High) del período completo como anclas de borde.
     Penaliza conjuntos donde los soportes están muy concentrados en una zona del rango,
     incluyendo cuando dejan un hueco grande entre el soporte extremo y el precio máximo/mínimo
     histórico (ej. una ruptura reciente que deja todos los soportes muy por debajo del precio).
@@ -307,7 +307,7 @@ def calcular_FO(df_extremos: pd.DataFrame, conjunto_N: set, lambda_ponderador: f
     factores = [nombre for nombre, activo in parametros_soportes.items() if activo]
     df_extremos['z'] = df_extremos[factores].prod(axis=1)
 
-    p_min, p_max = df_extremos['Low'].min(), df_extremos['Low'].max()
+    p_min, p_max = df_extremos['Low'].min(), df_extremos['High'].max()
     L_n = [p_min] + sorted(list(conjunto_N)) + [p_max]
     H_n = [L_n[i] - L_n[i - 1] for i in range(1, len(L_n))]
     cv_H = np.std(H_n) / np.mean(H_n)
@@ -332,7 +332,7 @@ def calcular_FO_batch(df_extremos: pd.DataFrame, lista_N: list, idx_soporte: int
     al inicio de la iteración) en vez de recomputarlo por candidato. Garantiza que la FO
     del batch es comparable con FO_base y evita el salto entre fases. h_dist se clipea a [0,1].
 
-    cv(H_n) usa P_min/P_max de df_extremos['Low'] como anclas de borde, igual que calcular_FO.
+    cv(H_n) usa P_min = min(Low) y P_max = max(High) como anclas de borde, igual que calcular_FO.
     Los candidatos y base_soportes siempre caen dentro de [p_min, p_max] (así los genera
     nuevo_optimizador_2), por lo que concatenar sin reordenar preserva el orden ascendente.
 
@@ -342,7 +342,7 @@ def calcular_FO_batch(df_extremos: pd.DataFrame, lista_N: list, idx_soporte: int
         return np.array([], dtype=np.float64)
 
     lows = df_extremos['Low'].to_numpy(dtype=np.float64)
-    p_min, p_max = lows.min(), lows.max()
+    p_min, p_max = lows.min(), df_extremos['High'].max()
     M_eff = len(candidatos)
 
     # Base: soportes con idx_soporte removido (ya ordenados)
@@ -468,7 +468,7 @@ def nuevo_optimizador_2(N: int, df_extremos: pd.DataFrame, conjunto_N: set,
         raise RuntimeError('Cantidad de ordenes activas es mayor a N')
 
     p_min = df_extremos['Low'].min()
-    p_max = df_extremos['Low'].max()
+    p_max = df_extremos['High'].max()
     if verbose:
         print(f'Rango de precios: [{p_min:.2f}, {p_max:.2f}]')
 

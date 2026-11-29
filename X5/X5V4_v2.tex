@@ -1,0 +1,383 @@
+% X5 v4, versión 2: respuesta a la propuesta manuscrita (X5V4.pdf). Compilar: tectonic X5V4_v2.tex
+\documentclass[11pt,a4paper]{article}
+\usepackage[spanish,es-noshorthands,es-nodecimaldot,es-tabla]{babel}
+\usepackage{amsmath,amssymb}
+\usepackage[margin=2.2cm]{geometry}
+\usepackage{xcolor}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{enumitem}
+\usepackage{titlesec}
+\usepackage{caption}
+\usepackage{float}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning}
+\usepackage[hidelinks]{hyperref}
+
+\definecolor{cazul}{HTML}{2C5F8A}
+\definecolor{cverde}{HTML}{2E8B57}
+\definecolor{cnaranja}{HTML}{C1660A}
+\definecolor{cgris}{HTML}{5B6770}
+\definecolor{crojo}{HTML}{B3261E}
+
+\titleformat{\section}{\normalfont\Large\bfseries\color{cazul}}{\thesection}{0.6em}{}
+\titleformat{\subsection}{\normalfont\large\bfseries\color{cazul}}{\thesubsection}{0.6em}{}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{6pt}
+\setlist{itemsep=2pt,topsep=2pt,leftmargin=1.5em}
+\renewcommand{\arraystretch}{1.2}
+\captionsetup{font=small,labelfont=bf}
+\newcommand{\code}[1]{\texttt{\small #1}}
+\newcommand{\si}{\textcolor{cverde}{\textbf{Sí}}}
+\newcommand{\cambiar}{\textcolor{cnaranja}{\textbf{Ajustar}}}
+\newcommand{\no}{\textcolor{crojo}{\textbf{Cambiar}}}
+\newcommand{\recuadro}[1]{\par\smallskip\noindent\fcolorbox{cazul}{cazul!6}{\parbox{\dimexpr\linewidth-2\fboxsep-2\fboxrule}{#1}}\par\smallskip}
+
+\title{\vspace{-1.6cm}\textbf{X5 v4: mi respuesta a tu propuesta}\\[4pt]
+\large Qué me convence, qué cambiaría y qué descubrí al revisarla}
+\author{Claude (Sonnet 5.5), para Mauricio}
+\date{28 de noviembre de 2026}
+
+\begin{document}
+\maketitle
+\vspace{-0.6cm}
+
+\section{La respuesta corta}
+
+Me gusta. Es la versión más clara que has planteado del X5: mide el resultado en dinero, enfrenta cada decisión a varios futuros posibles, cuida el riesgo y se atreve a preguntar si X0 sirve. Pero tiene un punto de diseño que, tal como está escrito, \textbf{impediría el dinamismo} que tú mismo pusiste como condición. Y al revisarla encontré dos cosas que hay que arreglar \textbf{antes de recolectar un solo dato}:
+
+\recuadro{\textbf{1.} El simulador de backtesting (X4) no opera igual que X1 y además hace desaparecer posiciones. El resultado de un mes cambia hasta en unos 900 USD sobre una cuenta de 3.000.\\
+\textbf{2.} La función objetivo con la que X0 busca soportes premia, en la práctica, poner todos los soportes a la misma distancia. No necesita 6 minutos de búsqueda para eso.}
+
+También hay una buena noticia: el resultado de un conjunto de soportes es la \textbf{suma} del resultado de cada soporte por separado. Eso hace tu idea mucho más barata de lo que pensabas.
+
+\begin{center}\small
+\begin{tabularx}{\linewidth}{@{}Xll@{}}
+\toprule
+\textbf{Tu idea} & \textbf{Veredicto} & \textbf{Dónde} \\
+\midrule
+Separar parámetros lentos y rápidos, con tres ritmos & \si & \ref{s:ritmos} \\
+Estado $s_t$ con toda la información hasta $t-1$ & \cambiar & \ref{s:estado} \\
+Primero aprender ``parámetros $\to$ resultado'' y después elegir parámetros & \si & \ref{s:redes} \\
+Dos redes neuronales & \cambiar & \ref{s:redes} \\
+Maximizar $\Delta$P\&L $+$ $\Delta$cerrado & \no{} (acordado) & \ref{s:z} \\
+Varios futuros por cada $t$ y cuidar el riesgo con CVaR & \si & \ref{s:escenarios} \\
+Elegir el futuro $t_2$ al azar parejo & \no & \ref{s:escenarios} \\
+Trasladar las velas restando $\Delta$ & \no & \ref{s:delta} \\
+Seguir en negativo si la cuenta llega a cero & \cambiar & \ref{s:cero} \\
+Partir cada iteración con 3.000 USD y sin posiciones & \cambiar & \ref{s:inicio} \\
+Soportes al azar para aprender cuáles son los óptimos & \cambiar & \ref{s:azar} \\
+Cuestionar si X0 y los parámetros lentos deben seguir & \si & \ref{s:x0} \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\subsection*{Cinco palabras que uso}
+\begin{description}[leftmargin=1.5em,font=\normalfont\itshape]
+  \item[Valor de la cuenta:] lo ya cerrado más lo que valen hoy las posiciones abiertas. Es lo que tendrías si cerraras todo ahora.
+  \item[Función objetivo (FO):] la nota que X0 le pone a un conjunto de soportes; busca la nota más alta.
+  \item[Grilla pareja:] soportes a la misma distancia entre sí, como las marcas de una regla.
+  \item[Stop-out:] el bróker cierra todo porque ya no queda margen.
+  \item[Pérdida condicional en la cola (CVaR, \emph{Conditional Value at Risk}):] el promedio de los peores casos. Con 100 futuros y CVaR al 10\%, es el promedio de los 10 peores.
+\end{description}
+
+\section{Lo que me convence}
+
+\begin{itemize}
+  \item \textbf{La vara es el dinero}, no que los soportes ``se vean bien''.
+  \item \textbf{Ritmos distintos}: lo caro (buscar soportes) se hace pocas veces; lo barato (operar), seguido.
+  \item \textbf{Primero la consecuencia y después la decisión.} Tu ``back propagation desde adelante'' es el orden correcto: antes de elegir parámetros hay que saber qué produce cada uno.
+  \item \textbf{Muchos futuros y riesgo de cola.} Un solo camino histórico es una moneda lanzada una vez.
+  \item \textbf{Preguntar si X0 debe morir.} Es la pregunta más valiosa del documento.
+\end{itemize}
+
+\section{Lo que descubrí al revisar}
+
+Todo lo de esta sección lo medí hoy con BTCUSD. No modifiqué ningún archivo del proyecto: las correcciones se aplicaron solo en memoria, en pruebas aparte.
+
+\subsection{X4 vuelve a comprar donde X1 ya no lo hace}
+
+El 22 de septiembre X1 dejó de reponer la orden de compra mientras la posición de ese soporte sigue abierta (cambio \code{3abe812} en git). \textbf{X4 nunca se actualizó.} Ejemplo reproducido:
+
+\begin{enumerate}
+  \item X4 compra en 10.000.
+  \item El precio sube a 10.600 y queda una venta de protección en 10.450 (ganancia asegurada: 4,50 USD). X4 deja de nuevo una orden de compra en 10.000; X1 no.
+  \item Una vela cae de 10.580 a 9.980. X4 ejecuta la segunda compra \emph{encima} de la primera: la primera posición desaparece sin que sus 4,50 USD se registren.
+\end{enumerate}
+
+Además, como la orden queda puesta, X4 vuelve a comprar en el mismo soporte sin exigir que el precio se aleje la distancia \code{A}. Opera mucho más que X1.
+
+\subsection{Cuando el precio salta varias órdenes, se funden en una}
+
+Si el precio abre por debajo de varias órdenes a la vez, X4 las anota todas con el mismo precio y solo sobrevive una. En febrero de 2025 hubo 80 compras por salto y \textbf{21 posiciones desaparecieron}. Esos saltos ocurren casi solo en la reconstrucción minuto a minuto, en un mercado que no cierra; sospecho que son artificiales, pero no verifiqué la causa.
+
+\begin{table}[H]\centering\small
+\begin{tabular}{@{}lrrrrrr@{}}
+\toprule
+ & \multicolumn{3}{c}{Configuración actual (\code{A}=3)} & \multicolumn{3}{c}{\code{A}=1,5 y \code{factor\_B}=0,3} \\
+\cmidrule(lr){2-4}\cmidrule(l){5-7}
+Mes & X4 hoy & Corregido & Operaciones & X4 hoy & Corregido & Operaciones \\
+\midrule
+2022-06 & $-2.991^{*}$ & $-2.116$ & 186 $\to$ 225 & $-3.056^{*}$ & $-2.994^{*}$ & 592 $\to$ 453 \\
+2023-10 & $+400$ & $+301$ & 141 $\to$ 103 & $+642$ & $+471$ & 359 $\to$ 260 \\
+2025-02 & $+931$ & $+1.122$ & 1.094 $\to$ 755 & $+2.752$ & $+1.824$ & 2.134 $\to$ 1.278 \\
+2025-06 & $+1.335$ & $+968$ & 443 $\to$ 314 & $+1.892$ & $+1.183$ & 877 $\to$ 563 \\
+\bottomrule
+\end{tabular}
+\caption{Cambio del valor de la cuenta en el mes (USD, parte de 3.000), con los soportes semanales guardados del piloto, antes y después de corregir los dos errores (minutos con el atajo normal de X4). $^{*}$ termina en stop-out.}
+\end{table}
+
+\textbf{Qué significa.} (a) El piloto de noviembre y las ventanas del X5 anterior se midieron con este simulador. (b) La ventaja de \code{A}=1,5 sobre la actual en los tres meses normales sigue, pero baja de $+242$, $+1.822$ y $+557$ USD a $+170$, $+702$ y $+215$. (c) El stop-out de junio de 2022 con la configuración actual era en parte del simulador, aunque el mes sigue perdiendo 2.116 de 3.000. Recuerda que X1 en producción corre sin tope de posiciones abiertas.
+
+\subsection{Un conjunto de soportes vale la suma de sus soportes}
+
+Cada soporte tiene su propia orden, su propio precio de protección y su propio límite de pérdida: no se entera de lo que hacen los demás. Corregidos los dos errores, lo comprobé con los 180 soportes de febrero de 2025:
+
+\begin{center}\small
+\begin{tabular}{@{}lrr@{}}
+\toprule
+ & Resultado (USD) & Operaciones \\
+\midrule
+Los 180 soportes juntos & 611,34 & 780 \\
+Suma de 180 simulaciones de un soporte cada una & 611,33 & 780 \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+Es exacto con cuatro condiciones: los errores corregidos, la reconstrucción minuto a minuto activa en todas las velas, soportes fijos durante el periodo y capital suficiente (sin stop-out ni tope de posiciones). La segunda importa por sí sola: hoy X4 usa los minutos solo en las velas ``dudosas'', y eso depende de qué más esté abierto; el mismo conjunto da 805 USD con el atajo y 611 sin él.
+
+\subsection{X0 hoy busca, sin saberlo, una grilla pareja}\label{s:fo}
+
+La nota de X0 es $\mathrm{FO} = \overline{z} - \lambda\, cv$. El primer término premia que los soportes estén cerca de las velas importantes; el segundo castiga que las distancias entre soportes sean desparejas ($cv$ es cuánto varían esas distancias en proporción a su promedio; $\lambda = 0{,}2$). El problema es el tamaño relativo:
+
+\begin{table}[H]\centering\small
+\begin{tabular}{@{}lrrrrr@{}}
+\toprule
+ & \multicolumn{2}{c}{X0 (hasta 6 min)} & Grilla pareja & Soportes al azar & \\
+\cmidrule(lr){2-3}
+Mes & $\overline{z}$ & castigo $\lambda cv$ & FO (instantánea) & FO media (50) & FO de X0 \\
+\midrule
+2022-06 & 0,00252 & 0,00449 & $+0{,}00250$ & $-0{,}194$ & $-0{,}00197$ \\
+2023-10 & 0,00018 & 0,00927 & $+0{,}00018$ & $-0{,}196$ & $-0{,}00909$ \\
+2025-02 & 0,00032 & 0,01300 & $+0{,}00031$ & $-0{,}196$ & $-0{,}01268$ \\
+2025-06 & 0,00031 & 0,01932 & $+0{,}00030$ & $-0{,}196$ & $-0{,}01901$ \\
+\bottomrule
+\end{tabular}
+\caption{Una grilla pareja saca mejor nota que X0 en los cuatro meses, calculada con la función de X0.}
+\end{table}
+
+El premio por los datos casi no cambia entre X0 y la grilla; el castigo es de 2 a 60 veces más grande que el premio. Y no es mala suerte de la búsqueda: como el premio nunca puede superar el promedio de los puntajes de las velas, ningún conjunto puede ganarle a la grilla si sus distancias varían más que 0,16\% (junio de 2022) o cerca de 0,01\% (los otros meses). Los soportes de X0 varían entre 2\% y 10\%.
+
+\textbf{Consecuencia.} Con los valores actuales, \code{K} y \code{N\_EXP} casi no influyen y \code{LAMBDA} aplasta todo lo demás. Esto corrige un diagnóstico anterior: atribuimos los soportes parejos a la búsqueda cortada por tiempo, pero es la propia nota la que los pide parejos.
+
+¿Y en dinero? Fijé los soportes al inicio de cada mes, calculados solo con datos anteriores, y simulé ese mes:
+
+\begin{table}[H]\centering\small
+\begin{tabular}{@{}lrrrrr@{}}
+\toprule
+ & & & \multicolumn{2}{c}{30 conjuntos al azar} & X0 supera a \\
+\cmidrule(lr){4-5}
+Mes & X0 & Grilla pareja & Promedio & Desviación & (de cada 100 al azar) \\
+\midrule
+2022-06 & $-2.114$ & $-3.031^{*}$ & $-2.397$ & 595 & 50 \\
+2023-10 & $+437$ & $+450$ & $+428$ & 75 & 50 \\
+2025-02 & $+611$ & $+611$ & $+606$ & 555 & 60 \\
+2025-06 & $+948$ & $+1.198$ & $+1.165$ & 318 & 23 \\
+\midrule
+Promedio & $-30$ & $-193$ & $-50$ & & \\
+\bottomrule
+\end{tabular}
+\caption{Cambio del valor de la cuenta en el mes (USD), configuración de operación actual, X4 corregido y minutos activos en todas las velas. $^{*}$ stop-out (también 12 de los 30 conjuntos al azar de ese mes).}
+\end{table}
+
+\textbf{Lectura.} X0 no se distingue de repartir los soportes al azar. Contra la grilla pareja empata en dos meses, gana en el de estrés ($+917$ USD) y pierde en junio de 2025 ($-250$). Ojo con lo otro que muestra la tabla: como todos los conjuntos recorren el mismo camino de precios, la desviación (hasta unos 600 USD) se debe solo a \emph{dónde} quedan los soportes. La ubicación sí puede importar; lo que no se ve es que X0 la esté acertando.
+
+\section{Tus ideas, una por una}
+
+\subsection{El estado \texorpdfstring{$s_t$}{st}}\label{s:estado}
+\begin{itemize}
+  \item Cortar en $t-1$ está bien: nada del futuro.
+  \item Los datos fundamentales (X2) \textbf{no tienen historia}: solo existen desde junio de 2026. No sirven para entrenar con 2022--2025.
+  \item ``Toda la información posible'' es una trampa con pocos datos: con 70 variables siempre alguna parece funcionar. Partiría con 5 a 10 (volatilidad, tendencia, caída desde el máximo, rango, volumen), medidas en tiempo y en proporción al precio, no en velas ni en dólares.
+  \item Falta lo más importante: \textbf{tu propia cartera} en $t$ (cuántas posiciones abiertas, a qué precios, cuánto valen).
+\end{itemize}
+
+\subsection{Los tres ritmos y los parámetros}\label{s:ritmos}
+La regla \code{si / elif / else} es correcta; solo conviene exigir que el paso de C0 sea múltiplo del de C1. Cambiaría los nombres: en el proyecto ``C1'' y ``C2'' ya significan \emph{clases de parámetros}, y en tu página 1 aparecen los dos sentidos ($P_{C1} = f_p(P_{C2})$, con C0--C2 como momentos). Propongo ritmo \textbf{lento}, \textbf{medio} y \textbf{rápido}. Entendí $f_p$ como la red que recibe el estado; si querías otra cosa, dímelo.
+
+Sobre los ocho parámetros:
+\begin{itemize}
+  \item Los intervalos mínimo y máximo, bien (la curva en S de tu dibujo los garantiza). La suavidad la impondría como un máximo de cambio por paso.
+  \item \code{PERDIDA\_MAX} y el tope de posiciones abiertas no son alternativas (``y/o''): el primero actúa en cada posición; el segundo, en la cartera. Dejaría los dos.
+  \item \code{A} cumple dos papeles (cuándo poner la orden y cuándo empezar a proteger). En el piloto fue el que más movió el resultado; vale la pena separarlos.
+  \item \code{K}, \code{N\_EXP} y $\lambda$ quedan fuera hasta arreglar la nota de X0 (sección \ref{s:fo}). De los lentos, en la práctica solo \code{N} cambia algo, y es sobre todo cuánto dinero expones.
+  \item Hablas de soportes y resistencias, pero el sistema solo compra: todos los niveles son soportes de compra.
+\end{itemize}
+
+\subsection{Las dos redes neuronales}\label{s:redes}
+Tu esquema es $s_t \to$ red 1 $\to y_t \to$ red 2 $\to z_{t+T}$. Es una buena estructura: la red 2 aprende a juzgar y la red 1 aprende a decidir. Tres correcciones:
+
+\textbf{1. La red 2 no puede mirar solo $y_t$.} Con los mismos parámetros, junio de 2022 da $-2.116$ y junio de 2025 da $+968$. Si la red solo ve $y_t$, aprende el promedio de ambos. Debe recibir $(s_t, h_t, y_t)$.
+
+\textbf{2. La red 1 va a buscar los errores de la red 2.} Si la red 2 se equivoca a favor en algún rincón, la red 1 se irá justo ahí. Lo que elija debe confirmarse siempre con X4.
+
+\textbf{3. Una red es prematura.} BTCUSD tiene 58 meses desde 2022. Puedes fabricar millones de combinaciones, pero no más mercado. Partiría con un modelo simple (regresión o árboles de decisión sumados) y usaría una red neuronal de propagación hacia adelante (FFNN) solo si le gana.
+
+\subsection{Qué maximizar}\label{s:z}
+Tu $z$ tiene el cambio de ``P\&L activo'' (como parte en 3.000, lo entiendo como el valor de la cuenta) y el cambio de lo cerrado, y quieres maximizar su suma. Pero lo cerrado \textbf{ya está dentro} del valor de la cuenta: sumarlos lo cuenta dos veces. Ejemplo: partes en 3.000, cierras $+100$ y te quedan posiciones abiertas en $-150$. La cuenta vale $3.000 + 100 - 150 = 2.950$, así que $\Delta$P\&L $= -50$ y $\Delta$cerrado $= +100$:
+
+\begin{center}\small
+\begin{tabular}{@{}lrrrrr@{}}
+\toprule
+ & Cerrado & Abierto & $\Delta$P\&L (cuenta) & $\Delta$cerrado & Tu suma \\
+\midrule
+Estrategia 1 & $+100$ & $-150$ & $-50$ & $+100$ & $\mathbf{+50}$ \\
+Estrategia 2 & $0$ & $+40$ & $\mathbf{+40}$ & $0$ & $+40$ \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+En general, tu suma equivale a $2 \times$ cerrado $+$ abierto: una pérdida abierta pesa la mitad que una ganancia cerrada.
+
+La suma prefiere la estrategia que perdió dinero. Premia cerrar ganadoras y guardar perdedoras, que es justo el riesgo de este sistema. En febrero de 2025, 13 de las 81 configuraciones del piloto perdieron dinero y tu suma las daba como ganadoras (la mejor de cada mes no cambió).
+
+\textbf{Acordado:} maximizar solo $\Delta$P\&L, el cambio del valor de la cuenta, y mostrar lo cerrado como información. Propongo además medir el riesgo con la peor caída \emph{dentro} del periodo, no solo con el final. Y antes de optimizar, cobrar el \emph{spread} (la diferencia entre precio de compra y de venta): X4 no cobra costos, así que un optimizador preferirá operar sin parar.
+
+\subsection{Los futuros \texorpdfstring{$h_t$}{ht}: el punto más importante}\label{s:escenarios}
+Quieres juntar el hoy ($s_t$) con velas de otro momento $t_2$, elegido al azar parejo. El efecto no deseado: \textbf{por construcción, el futuro deja de depender del hoy.}
+
+Imagina un modelo del clima en el que, después de cada día de tormenta, ``mañana'' es un día sorteado de todo el año. Aprenderá que mirar el cielo hoy no sirve para nada y recomendará siempre lo mismo. Con tu sorteo, la red aprende que el estado del mercado no anuncia nada y entrega parámetros casi fijos: se acaba el dinamismo.
+
+Y el hoy sí informa algo. En BTCUSD, la volatilidad de un mes tiene correlación 0,43 con la del siguiente (1 sería predicción perfecta; 0, ninguna). Pegando meses al azar, queda en 0,00. Los retornos casi no se predicen (0,08).
+
+\begin{center}
+\begin{tikzpicture}[font=\small,line width=0.7pt,>={Stealth[length=2.2mm]},
+  c/.style={draw,rounded corners=2pt,align=center,minimum height=9mm,minimum width=30mm}]
+  \node[c,draw=cazul] (s) {hoy: $s_t$\\(muy volátil)};
+  \node[c,draw=crojo,right=22mm of s,yshift=7mm] (a) {cualquier mes,\\calmado o no};
+  \node[c,draw=cverde,right=22mm of s,yshift=-7mm] (b) {meses cuyo comienzo\\se parecía a hoy};
+  \draw[->,crojo] (s.east) -- node[above,sloped,font=\scriptsize]{al azar} (a.west);
+  \draw[->,cverde] (s.east) -- node[below,sloped,font=\scriptsize]{parecidos} (b.west);
+  \node[right=3mm of a,text=crojo,align=left,font=\scriptsize] {se pierde el\\dinamismo};
+  \node[right=3mm of b,text=cverde,align=left,font=\scriptsize] {se conserva lo que\\el hoy anticipa};
+\end{tikzpicture}
+\end{center}
+
+\textbf{Propuesta:} elegir $t_2$ entre los momentos cuyo estado $s_{t_2}$ se parece a $s_t$ (los ``vecinos más cercanos''). El sorteo parejo lo dejaría solo como prueba de resistencia.
+
+Segundo detalle: al decidir de verdad \textbf{no conoces $h_t$}. Una red que lo recibe es un adivino. Sirve para aprender y para una prueba muy barata: ¿cuánto ganaría alguien que \emph{conoce} el futuro frente a la mejor configuración fija? Ese es el techo. Si el techo es bajo, no hay X5 que construir. Al usarlo, decides promediando muchos $h_t^i$ posibles y castigando los peores:
+\[
+  y_t^{*} = \arg\max_{y}\;\Bigl[\;\underbrace{\tfrac1m\textstyle\sum_{i=1}^{m} z(s_t,h_t^i,y)}_{\text{ganancia promedio}}
+  \;-\;\kappa \underbrace{\mathrm{CVaR}_{10}\bigl(-z(s_t,h_t^i,y)\bigr)}_{\text{pérdida media en los peores casos}}\Bigr]
+\]
+$m$ es el número de futuros (usaría al menos 50) y $\kappa$ cuánto te molesta el riesgo: con 0 solo importa ganar.
+
+\subsection{Trasladar las velas}\label{s:delta}
+Restar $\Delta$ conserva los dólares, no los porcentajes, y BTC fue de 16 mil a 126 mil. Con datos reales:
+
+\begin{center}\small
+\begin{tabular}{@{}llrr@{}}
+\toprule
+Hoy (precio) & Velas tomadas de & Mayor caída real & Después de restar $\Delta$ \\
+\midrule
+dic-2022 (16.978) & feb-2025 (102.420) & $-23{,}6\%$ & $-142{,}6\%$ (precio $-7.226$) \\
+ene-2025 (94.454) & dic-2022 (17.173) & $-5{,}2\%$ & $-0{,}9\%$ \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\textbf{Corrección:} multiplicar en vez de restar, $\;P^{\ell}_{\bar t} \leftarrow P^{\ell}_{\bar t}\cdot \dfrac{C_t}{O_{t_2}}$, con $C_t = 100$ y $O_{t_2} = 120$ de tu ejemplo: cada precio se multiplica por 0,833 y una caída de 10\% sigue siendo de 10\%. Hay que reescalar también el volumen y el \emph{spread}. Los minutos no hace falta trasladarlos: X4 ya los reconstruye dentro de cada vela de una hora.
+
+\subsection{La cuenta en negativo}\label{s:cero}
+Para recolectar datos está bien. Pero si solo miras el final, un camino que llega a $-5.000$ y se recupera vale igual que uno tranquilo. Hay que guardar el valor mínimo del camino y castigar la quiebra en el objetivo. Hoy X4 se detiene en el stop-out, así que habría que agregar esa opción.
+
+\subsection{Cómo inicializar una iteración (el título que dejaste vacío)}\label{s:inicio}
+Si cada iteración parte sin posiciones, la red nunca ve la situación que de verdad importa: cambiar parámetros \textbf{con posiciones atrapadas}. \code{PERDIDA\_MAX} y el tope actúan sobre ellas, y los primeros días son solo de llenado. Mi propuesta:
+
+\begin{enumerate}
+  \item Correr una sola vez la historia completa con la configuración actual, sin detenerse en el stop-out, y guardar en cada $t$ sus posiciones abiertas.
+  \item Cada iteración parte en $t$ con esas posiciones (en proporción al precio, si se trasladan velas).
+  \item Medir $z = $ valor de la cuenta en $t+T$ menos valor en $t$. Así el punto de partida no se confunde con el mérito de la decisión.
+  \item Incluir en $s_t$ cuántas posiciones hay y cuánto pierden.
+  \item Repetir una parte partiendo sin posiciones, como contraste.
+\end{enumerate}
+
+Como cada posición es independiente, las heredadas se pueden valorar una a una y sumar.
+
+\subsection{Soportes al azar}\label{s:azar}
+Tu instinto es bueno: separar ``dónde conviene comprar'' de ``lo que dice X0''. Pero sortear conjuntos completos enseña poco. De 180 soportes repartidos en todo el rango histórico, en febrero de 2025 solo 47 tuvieron actividad, y cada sorteo mezcla aciertos y errores en un solo número.
+
+Gracias a la suma, no hace falta sortear conjuntos. Se calcula \textbf{una vez el valor de cada nivel} y cualquier conjunto sale sumando:
+\[
+  z(\eta_t) = \sum_{p \in \eta_t} v(p) \;+\; \sum_{o \in \text{heredadas}} v(o)
+\]
+donde $v(p)$ es lo que gana o pierde una orden puesta en el precio $p$ durante el periodo, con un futuro y unos parámetros rápidos dados. El modelo a entrenar pasa a ser $\hat v(\text{distancia al precio}, s_t, y_{\text{rápidos}})$: una sola salida y cientos de ejemplos por cada mes simulado.
+
+Una advertencia: sin límite de capital, lo ``óptimo'' sería amontonar todo en el mejor nivel. Por eso la elección final lleva tope de exposición y de pérdida en la cola. Planteada así, se resuelve con programación lineal (un método exacto y rápido para repartir un recurso limitado), sin red.
+
+\subsection{T, el recorrido y el sobreajuste}
+\begin{itemize}
+  \item $T=1$ mes sirve para lo lento. Para lo rápido hay un desajuste: se evalúa dejar $y_t$ fijo 30 días, pero lo cambiarás mucho antes. Probaría 3 a 7 días contra 30.
+  \item Reservar dos meses al comienzo, bien.
+  \item Todas las configuraciones deben probarse sobre \textbf{los mismos} pares $(t, t_2)$: así la suerte del mes se cancela al comparar.
+  \item La validación cruzada al azar no sirve con series de tiempo: se entrena con el pasado, se prueba con el futuro y se deja un hueco de $T$ entre ambos. El $t_2$ debe salir siempre del tramo de entrenamiento (en tu dibujo está en el futuro de $t$).
+  \item Dejar un tramo final sin tocar hasta el último día (ya habíamos propuesto desde abril de 2026).
+  \item Cómputo (6 simulaciones a la vez): un mes con 180 soportes tarda unos 13 s con el atajo de los minutos y unos 100 s con los minutos siempre activos. Con 30 horas semanales son 50.000 o apenas 6.000 simulaciones. En cambio, un soporte solo tarda unos 3 s: cerca de 200.000 por semana. Es otro argumento para valorar por nivel.
+\end{itemize}
+
+\subsection{¿Mueren X0 y los parámetros lentos? Y tu posdata sobre eficiencia}\label{s:x0}
+\textbf{Mi opinión:} en su forma actual, probablemente sí. Como \emph{idea} (comprar donde el precio ha reaccionado antes), todavía no está juzgada, porque la nota actual no la está usando.
+
+\textbf{Eficiencia.} Hoy ``mejor FO en menos tiempo'' tiene una respuesta incómoda: la grilla pareja, al instante. Acelerar X0 antes de cambiar su nota no tiene valor. Si la nota se rediseña (distancia medida en una escala fija, premio y castigo del mismo tamaño):
+\begin{itemize}
+  \item el premio se suma tramo por tramo entre soportes vecinos, así que se puede usar \textbf{programación dinámica} (resolver el problema por partes y reutilizarlas), que entrega el mejor conjunto posible sobre una lista de precios candidatos; mi prueba rápida resolvió cada variante en pocos segundos (todas juntas, 1 minuto), contra 6 minutos;
+  \item con la nota actual, esa prueba no superó a la grilla porque la lista de precios candidatos es discreta y no permite distancias idénticas.
+\end{itemize}
+\textbf{Impacto esperado en dinero:} hoy, ninguno medible. Primero hay que mostrar que algún conjunto le gana a la grilla; el valor por nivel de la sección \ref{s:azar} permite saberlo directamente.
+
+\section{La v4 como yo la haría}
+
+\begin{center}
+\begin{tikzpicture}[font=\small,line width=0.7pt,>={Stealth[length=2.2mm]},
+  p/.style={draw=cazul,fill=cazul!6,rounded corners=2pt,text width=9.2cm,align=left,inner sep=5pt},
+  q/.style={text width=4.6cm,align=left,font=\scriptsize,text=cgris}]
+  \node[p] (p0) {\textbf{0. Arreglar el instrumento.} Los dos errores de X4, minutos siempre activos, \emph{spread}, opción de seguir bajo cero.};
+  \node[p,below=4mm of p0] (p1) {\textbf{1. Medir el techo.} Adivino que conoce el futuro contra la mejor configuración fija, solo parámetros rápidos.};
+  \node[p,below=4mm of p1] (p2) {\textbf{2. Valor por nivel.} Para cada $t$, futuro y parámetros rápidos: cuánto vale cada precio y cada posición heredada.};
+  \node[p,below=4mm of p2] (p3) {\textbf{3. Aprender} $\hat v$ con un modelo simple; red solo si le gana.};
+  \node[p,below=4mm of p3] (p4) {\textbf{4. Decidir} niveles y parámetros con futuros parecidos y castigo CVaR.};
+  \node[p,below=4mm of p4] (p5) {\textbf{5. Examen.} Hacia adelante en el tiempo, X4 continuo, tramo intocable una sola vez.};
+  \foreach \a/\b in {p0/p1,p1/p2,p2/p3,p3/p4,p4/p5} \draw[->,cazul] (\a) -- (\b);
+  \node[q,right=3mm of p0] {No se avanza sin que X4 y X1 hagan lo mismo.};
+  \node[q,right=3mm of p1] {Si el techo casi no supera a la fija, se detiene aquí.};
+  \node[q,right=3mm of p3] {Si no le gana a ``el mismo valor para todo estado'', no hay dinamismo.};
+  \node[q,right=3mm of p4] {X0 y la grilla compiten como candidatos más; gana el que rinda.};
+\end{tikzpicture}
+\end{center}
+
+\textbf{Encaje con el plan que ya teníamos} (\code{x5\_informe.pdf}): el paso 0 es \code{[X5-4]} y \code{[X5-5]}, con dos errores más en la lista; la pregunta ``¿cuánto vale X0 frente a una grilla?'' (\code{[X5-7]}) tiene ya una primera respuesta; tu aporte nuevo, los futuros trasladados, entra en los pasos 2 y 4.
+
+Para el paso 2 conviene que X4 tenga una función ``simular un soporte'' que él mismo use. Así se respeta la regla de no duplicar la lógica de X1.
+
+\section{Qué necesito que decidas}
+
+\begin{enumerate}
+  \item \textbf{¿Corrijo X4 ahora?} Recomiendo que sí, antes que todo: cambia cómo compra el simulador para que sea como X1. Después habría que repetir el piloto.
+  \item \textbf{Objetivo: acordado} el cambio del valor de la cuenta, en vez de tu suma. Falta decidir cómo castigar los peores casos; recomiendo hacerlo con CVaR.
+  \item \textbf{¿Futuros parecidos en vez de al azar?} Recomiendo parecidos.
+  \item \textbf{¿Cuánta caída toleras en un mes?} Con 3.000 USD: ¿600, 1.200? Sin ese número, $\kappa$ no se puede fijar. En junio de 2022 la configuración actual pierde más de 2.000.
+  \item \textbf{¿X1 sigue sin tope de posiciones abiertas?} Es un riesgo que corre hoy, con independencia del X5.
+\end{enumerate}
+
+\section{Cómo lo medí y qué no sé}
+
+\begin{itemize}
+  \item Todo es BTCUSD y cuatro meses (junio 2022, octubre 2023, febrero y junio 2025), con un solo sorteo de la forma de los minutos (semilla). Es \textbf{exploratorio}: sirve para decidir qué revisar, no para concluir cuánto se gana.
+  \item Que X0 no se distinga del azar con cuatro meses no prueba que no aporte nada; prueba que, si aporta, es poco frente al ruido.
+  \item Los dos errores de X4 están reproducidos; no revisé si hay otros. En las velas de una hora, X4 usa el máximo antes que el mínimo, lo que también merece una revisión.
+  \item La cifra de 13 de 81 sale del piloto original, con X4 sin corregir.
+  \item No corrí X1 ni MetaTrader: la comparación X1/X4 es por lectura del código y del historial de cambios.
+  \item Los guiones de las pruebas están en \code{X5/verificaciones\_v4/}.
+\end{itemize}
+
+\end{document}

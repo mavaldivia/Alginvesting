@@ -2624,3 +2624,16 @@ Claude: cerró `[X5-P]` (conclusión en `decisiones.md`, movido a `done.md`); `[
 Mauricio: preguntó cuáles son los parámetros de primera categoría (C1), cuáles sirven para soportes y resistencias y cuáles no; luego invocó `/guardar`.
 Claude: respondió que `N`, `K`, `N_EXP` y `LAMBDA` definen dónde quedan los niveles (búsqueda, X0), y que `A`, `factor_B` y `PERDIDA_MAX` solo definen la operación (X1). Matices: `N` también mueve la exposición, `A` filtra qué soportes reciben orden, los tres de operación influyen indirectamente porque las Órdenes Abiertas (OA) son soportes fijos, y no hay parámetros propios para resistencias. Sin cambios de código.
 (Cierre: 2026-11-28 16:15)
+
+## SECCIÓN 322
+Mauricio: dejó `X5/X5V4.pdf` (manuscrito de 8 páginas, propuesta X5 v4) y pidió transcribirlo textual a LaTeX con los diagramas; luego cambios (`{O, H, L, C}`, quitar tachaduras, título final sin contenido) y un informe de respuesta con la opinión de Claude.
+Claude: entregó `X5V4_transcripcion.tex/.pdf` y `X5V4_v2.tex/.pdf` (9 págs) con pruebas en `X5/verificaciones_v4/`: X4 repone órdenes que X1 ya no repone y funde posiciones en saltos; la función objetivo (FO) de X0 premia la grilla pareja; el resultado de N soportes es la suma de cada uno (con minutos siempre y capital holgado); objeciones a `t2` al azar al decidir, a restar `Δ` y a sumar ΔP&L + Δcerrado.
+Mauricio: preguntó por qué X4 no opera como X1 y eligió una sola receta de órdenes (opción B); decidió que X1 manda, no imitar mejor al bróker, minutos solo cuando son necesarios, validar primero con X4 y, después de entender el doble conteo del +50, objetivo = ΔP&L.
+Claude: explicó la copia de reglas en X4 y las diferencias adicionales (reemplazo de órdenes, pérdida máxima sin escalar), y el error de X1 que vende el lote de `config.py` al cerrar por pérdida máxima (sin corregir, por confirmar).
+Mauricio: definió "Como inicializar una iteración": sortear `t`, `t2`, `N`, soportes al azar y parámetros rápidos, ejecutar, guardar y repetir; spread 0; `P_max = max(High)`; `N` 40 a 180; `A` 1 a 20; multiplicar las velas; `T` un mes.
+Claude: cambió `P_max` en los cuatro puntos de X0 (X4 hereda) y en `CLAUDE.md`, probado en BTCUSD y TSLA.
+Mauricio: pidió especificar la corrección de los minutos y aclarar el tope de posiciones; eligió el tope como fracción 0,5 a 1 más el caso sin tope.
+Claude: probó el detector corregido (solo en memoria): de 231 a 2 casos distintos contra minutos siempre, con diez veces menos minutos; la orden debe ponerse mirando el máximo y no el cierre.
+Mauricio: pidió el plan completo en los to dos (recolector primero, después redes y todo lo del PDF), guardar la tabla de fases en el README y `/guardar`.
+Claude: reescribió la sección X5_V4 de `todos.md` (28 ítems, fases A a F, con guía página por página), registró decisiones en `decisiones.md` y agregó la tabla al README. Primer pendiente: `[X5V4-A1]`, lista de reglas para aprobar.
+(Cierre: 2026-11-29 12:25)

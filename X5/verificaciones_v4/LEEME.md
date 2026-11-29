@@ -1,0 +1,19 @@
+# Pruebas detrás de `X5/X5V4_v2.pdf` (2026-11-28)
+
+Exploratorias, solo BTCUSD. Se corren desde la raíz del proyecto, con el entorno `revenAI`. No modifican código:
+las correcciones de X4 se aplican en memoria. `SALIDA` es una carpeta cualquiera para archivos temporales.
+Necesitan los soportes guardados del piloto (`resources/x5/piloto/`). El 4 debe correr antes que el 5.
+
+    caffeinate -i python X5/verificaciones_v4/1_bug_reposicion.py
+    caffeinate -i python X5/verificaciones_v4/2_meses_corregidos.py SALIDA
+    caffeinate -i python X5/verificaciones_v4/3a_suma_por_soporte.py SALIDA
+    caffeinate -i python X5/verificaciones_v4/3b_saltos_y_suma.py SALIDA
+    caffeinate -i python X5/verificaciones_v4/4_fo_x0_vs_grilla.py SALIDA
+    caffeinate -i python X5/verificaciones_v4/5_x0_grilla_azar.py SALIDA
+    caffeinate -i python X5/verificaciones_v4/6_numeros_diseno.py
+    caffeinate -i python X5/verificaciones_v4/7_detector_minutos.py SALIDA
+
+El 7 compara, vela por vela, el atajo de los minutos (actual y corregido) contra usar minutos siempre (`[X5V4-A2]`).
+
+Las cifras de los guiones 1 a 6 se midieron antes de que X0 pasara a `P_max = max(High)` (2026-11-29): con el
+código actual, el 4 y el 5 ya no las reproducen tal cual (para eso, X0 del commit `d524cb0`).

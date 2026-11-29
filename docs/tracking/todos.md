@@ -63,6 +63,109 @@
   - Claude: correr las fases por valor.
 
 
+### X5_V4 — plan de la propuesta v4
+
+> **Documentos**: propuesta manuscrita [`X5/X5V4.pdf`](../../X5/X5V4.pdf) (transcripción `X5V4_transcripcion.pdf`) y respuesta [`X5/X5V4_v2.pdf`](../../X5/X5V4_v2.pdf). Pruebas: `X5/verificaciones_v4/`. El plan vigente es esta sección (el informe v2 quedó atrás en tope, minutos y spread).
+> **Se resuelve en orden secuencial** (A1, A2, …); cada ítem lleva `[dep: ...]`. Se superpone con la sección X5 (`[X5-4]`, `[X5-5]`, `[X5-7]`), que no se modifica hasta que Mauricio decida si sigue vigente.
+> **Decisiones tomadas (2026-11-28 y 29)**: una sola receta de órdenes para X1 y el simulador, y **X1 manda**; no se cambia cómo se imita al bróker (sin cambiar precio de compra en un salto ni de cierre por pérdida máxima); **spread = 0** por ahora; minutos solo cuando son necesarios, con un tramo al azar ajustado a la hora; objetivo = cambio del valor de la cuenta (ΔP&L), no ΔP&L + Δcerrado; `P_max` = `max(High)` (**hecho** en X0, sin commit); `N` de 40 a 180; `A` de 1 a 20; tope de posiciones como **fracción 0,5 a 1, más el caso sin tope**; `t2` hasta `tF − T`; velas trasladadas multiplicando; `T` = 1 mes; guardar todo lo necesario. Todo parte con BTCUSD.
+
+**Fase A — `X4_v4_recolector`: simular como X1 y juntar datos**
+
+- [ ] **[X5V4-A1] Receta única de órdenes, sin tocar X1**: `scripts/reglas_ordenes.py` con las decisiones de X1 como funciones sin conexión al bróker: cuándo poner una orden (apenas el precio llega a la distancia `A`), no reponer con la posición abierta, reemplazo y poda de órdenes, venta de protección, cierre por pérdida máxima escalado por lote. El tope de posiciones es un parámetro apagado por defecto (X1 no tiene). MetaTrader5 simulado en Mac para comparar con lo que X1 envía hoy. (I:10 C:4 H:10 → 2.50) [dep: —]
+  - Claude: entregar primero la lista de reglas en lenguaje simple; luego la receta, el MetaTrader5 simulado y las pruebas, en una rama aparte.
+  - Mauricio: aprobar la lista de reglas antes de que se escriba código.
+- [ ] **[X5V4-A2] Núcleo de `scripts/X4_v4_recolector.py`**: simulador de un periodo que usa la receta e importa de X0/X4 lo que no cambia (sin copiarlo). Además: (a) cada compra es una posición separada (hoy un salto las funde); (b) la orden se pone mirando el máximo de la hora o del minuto, no el cierre; (c) minutos solo si el orden dentro de la hora cambia el resultado: sin posición, `Low ≤ soporte` y `High ≥ soporte + A`; sin protección, `High ≥ entrada + A` y `Low ≤ High − B`; con protección, sube y el mínimo la alcanza, o la toca, `High ≥ soporte + A` y cierra bajo `soporte + A`; pérdida máxima como hoy; (d) la cuenta sigue en negativo (sin stop-out ni freno por margen), anotando cuándo se habría quemado; (e) spread 0. (I:10 C:5 H:10 → 2.00) [dep: X5V4-A1]
+  - Claude: implementar el núcleo.
+- [ ] **[X5V4-A3] Comprobar que el simulador es correcto**: (a) mismo escenario, mismas órdenes que X1; (b) vela por vela, atajo igual a minutos siempre (prueba previa: 2 casos de 118.392 con `A`=3 y `B`=1,5; repetir con valores al azar); (c) con capital holgado y sin tope, N soportes = suma de cada uno; (d) repetir los 4 meses del piloto y explicar cada diferencia. (I:9 C:3 H:10 → 3.16) [dep: X5V4-A2]
+  - Claude: correr y entregar la tabla de resultados.
+  - Mauricio: aprobar antes de recolectar.
+- [ ] **[X5V4-A4] Sampleo de una iteración**: (1) `t` entero uniforme en [`t1`, `tF`], con `t1 = t0 + 2 meses`; (2) `t2` entero uniforme en [`t1`, `tF − T`]; (3) `N` uniforme en [40, 180]; (4) `η_t`: `N` precios iid uniformes en [`min(Low)`, `max(High)`] desde `FECHA_INICIAL` hasta `t`, ordenados; (5) `G_fast` uniforme: `A` [1, 20], `factor_B` [0,2; 0,7], `PERDIDA_MAX` [100, 300], tope: fracción [0,5; 1] o sin tope (**propuesta**: sin tope 1 de cada 3 veces); (6) las velas de [`t2`, `t2+T`] se multiplican por `C_t / O_t2` y se pegan en `t`; (7) parte con 3.000 USD, cerrado 0 y sin posiciones; soportes fijos durante `T`. Semilla de los minutos según (`t`, `t2`), para que dos configuraciones sobre el mismo escenario sean comparables. Opción de correr varias configuraciones sobre un mismo (`t`, `t2`). (I:10 C:3 H:9 → 3.16) [dep: X5V4-A3]
+  - Claude: implementar el sampleo y probar que no usa datos posteriores a `t` (salvo las velas de `t2`).
+  - Mauricio: confirmar la proporción de iteraciones sin tope.
+- [ ] **[X5V4-A5] Guardar todo lo necesario**: en `resources/x5/v4/` (fuera de git). **Por iteración**: id, semilla, versión del código, `t`, `t2`, `T`, `N`, soportes, `G_fast`, valor final de la cuenta, cerrado, abierto, valor mínimo y mayor caída dentro del periodo, máximo de posiciones, si el tope se activó, si se habría quemado, número de operaciones (permite cobrar spread después), curva diaria de la cuenta. **Por soporte**: precio, distancia al precio en `t`, compras, ganancia cerrada, resultado abierto, mayor pérdida flotante. Reanudable, en paralelo, escritura atómica y avance con tiempo estimado. (I:9 C:3 H:10 → 3.16) [dep: X5V4-A4]
+  - Claude: implementar el guardado y la reanudación.
+- [ ] **[X5V4-A6] Corrida corta: velocidad, ruido y tamaño**: unas 500 iteraciones; medir segundos por iteración, cuánto cambia el resultado solo por la semilla de los minutos y cuánto pesa el tope. Con eso fijar cuántas iteraciones recolectar (referencia actual: cerca de 50.000 por 30 horas). (I:8 C:2 H:9 → 4.24) [dep: X5V4-A5]
+  - Claude: preparar la corrida y el resumen.
+  - Mauricio: correr en Mac con `caffeinate -i` y decidir el tamaño.
+- [ ] **[X5V4-A7] Recolección completa**: correr las iteraciones decididas y revisar la calidad (rangos cubiertos, sin repetidos ni filas rotas). (I:9 C:2 H:10 → 4.74) [dep: X5V4-A6]
+  - Claude: script de control de calidad.
+  - Mauricio: dejar corriendo la recolección.
+
+**Fase B — Preparar los datos para las redes**
+
+- [ ] **[X5V4-B1] Definir el estado `s_t`**: solo datos hasta `t−1`: X3, caída desde el máximo, volatilidad, tendencia, rango, volumen y otros derivados, en porcentajes (no en dólares) y en tiempo (no en velas). X2 no tiene historia antes de junio de 2026: queda fuera del entrenamiento y se puede sumar a futuro. Partir con 5 a 10 variables y ampliar si aportan. Prueba: borrar el futuro no cambia ningún valor. (I:9 C:4 H:9 → 2.25) [dep: X5V4-A5]
+  - Claude: proponer las variables con su fórmula y evidencia, e implementarlas.
+  - Mauricio: aprobar la lista.
+- [ ] **[X5V4-B2] Definir el escenario `h_t`**: vector que describe lo que pasa en [`t`, `t+T`] en las velas trasladadas: retorno, volatilidad, mayor caída, mayor subida, rango, tiempo bajo el precio inicial. (I:8 C:3 H:8 → 2.67) [dep: X5V4-A4]
+  - Claude: proponer y calcular.
+  - Mauricio: aprobar la lista.
+- [ ] **[X5V4-B3] Tablas de entrenamiento y cómo entra `η_t` a una red**: unir cada iteración con `s_t`, `h_t` y `s_t2`. Una red necesita entradas de largo fijo y `η_t` cambia de largo con `N`: opción 1, resumirlo como "cuántos soportes hay en cada tramo de distancia al precio"; opción 2, una fila por soporte (muchos más datos; exacta solo si el tope no se activó). Probar ambas. (I:9 C:4 H:9 → 2.25) [dep: X5V4-A7, X5V4-B1, X5V4-B2]
+  - Claude: construir las dos versiones.
+  - Mauricio: elegir con los resultados.
+- [ ] **[X5V4-B4] Separar entrenamiento, validación y prueba**: por tiempo, nunca al azar: entrenar con el pasado, probar con el futuro, dejando un hueco de `T`; validación cruzada por bloques de tiempo; `t2` siempre dentro del tramo de entrenamiento; un tramo final intocable (**propuesta**: desde 2026-04-01). (I:10 C:3 H:9 → 3.16) [dep: X5V4-B3]
+  - Claude: implementar la separación y las pruebas de que no hay fuga de datos.
+  - Mauricio: fijar la fecha del tramo intocable.
+- [ ] **[X5V4-B5] REVISAR JUNTOS: dar más peso a los futuros de meses parecidos a hoy** (Mauricio no lo entendió; se revisa antes de entrenar la decisión). **Qué pasa**: al recolectar, `t2` sale al azar de toda la historia; eso está bien. El problema es al decidir: si promedias todos los futuros por igual, la elección no depende de cómo está el mercado hoy. **Ejemplo**: hoy el mercado está muy volátil. Futuro 1 viene de un mes que partió volátil; futuro 2, de uno que partió tranquilo. La configuración X gana 100 en el 1 y 500 en el 2; la Y gana 300 en el 1 y 100 en el 2. Promedio parejo: X = 300, Y = 200, gana X. Si hoy pesa 0,8 el futuro 1 y 0,2 el 2: X = 180, Y = 260, gana Y. La elección cambia según el día: eso es el dinamismo. **Por qué importa**: en BTCUSD la volatilidad de un mes tiene correlación 0,43 con la del siguiente; con meses pegados al azar, 0. **No cambia la recolección** (ya se guardan `t2` y `s_t2`). **Por decidir**: con qué variables se mide "parecido", y si los pesos son suaves o se usan solo los más cercanos. Se compara contra el promedio parejo. (I:9 C:2 H:9 → 4.50) [dep: X5V4-B3]
+  - Claude: explicarlo con datos reales y entregar la comparación.
+  - Mauricio: decidir si se usa y con qué variables.
+
+**Fase C — Redes para los parámetros rápidos (tu C2)**
+
+- [ ] **[X5V4-C1] Fijar objetivo y riesgo**: objetivo ya decidido (ΔP&L; lo cerrado es informativo). Falta: cuántos de los peores casos mirar en la pérdida condicional en la cola (CVaR; **propuesta**: 10 %), cuánto castigarlos, qué caída mensual toleras y si X1 sigue sin tope. (I:9 C:2 H:10 → 4.74) [dep: —]
+  - Claude: mostrar con los datos qué cambia con cada opción.
+  - Mauricio: decidir.
+- [ ] **[X5V4-C2] Rivales a vencer**: mejor configuración fija y un modelo simple (regresión o árboles sumados) con las mismas entradas que las redes. (I:8 C:3 H:9 → 2.83) [dep: X5V4-B4, X5V4-C1]
+  - Claude: calcular y reportar.
+- [ ] **[X5V4-C3] Techo y distribución de lo óptimo (decide si se sigue)**: para cada `t`, con `m` escenarios (≥ 50), cuál habría sido la mejor `y*` conociendo `h` y cómo se distribuyen `z*` y `y*`. Si casi no supera a la mejor fija, se detiene y se replantea. (I:10 C:3 H:10 → 3.33) [dep: X5V4-C2]
+  - Claude: calcularlo; anotar antes el criterio de corte en `decisiones.md`.
+  - Mauricio: fijar el criterio de corte.
+- [ ] **[X5V4-C4] Red evaluadora**: red neuronal de propagación hacia adelante (FFNN) `(s_t, h_t, y_t) → z_{t+T}` (ΔP&L y, como apoyo, mayor caída). Recibe también `s_t` y `h_t`, no solo `y_t`. Debe ganarle al modelo simple de `[C2]` fuera de muestra. (I:10 C:5 H:9 → 1.90) [dep: X5V4-C3]
+  - Claude: entrenar, validar y reportar errores por tipo de mes.
+- [ ] **[X5V4-C5] Red decisora (tu "backpropagation desde adelante al centro")**: `s_t → y_t` = (`A`, `factor_B`, `PERDIDA_MAX`, tope), con salida en forma de S para respetar mínimo y máximo y un límite de cuánto cambia por paso (tu función `f_p`). Se entrena a través de la evaluadora congelada, promediando los `m` escenarios (con los pesos de `[B5]` si se aprueban) y castigando los peores. (I:10 C:6 H:8 → 1.49) [dep: X5V4-C4, X5V4-B5]
+  - Claude: implementar y entrenar.
+- [ ] **[X5V4-C6] Verificar con el simulador, no con la red**: correr en `X4_v4` lo que la decisora elige, fuera de muestra, contra la mejor fija y el modelo simple. Si no les gana, no hay dinamismo. (I:10 C:3 H:8 → 2.98) [dep: X5V4-C5]
+  - Claude: correr y reportar.
+  - Mauricio: decidir si se pasa a los soportes.
+
+**Fase D — Soportes (tu C0) y el futuro de X0**
+
+- [ ] **[X5V4-D1] Aprender qué soportes sirven**: desde `(s_t, h_t, y_t)` y `η_t` (o cada nivel, según `[B3]`) al resultado. (I:10 C:6 H:8 → 1.49) [dep: X5V4-C6]
+  - Claude: entrenar y comparar las dos formas.
+- [ ] **[X5V4-D2] Construir `η_t*`**: el conjunto óptimo y ordenado (`p^j < p^{j+1}`) según el modelo, con escenarios, castigo de la cola y tope de exposición (sin él, todo se amontona en el mejor nivel). (I:9 C:5 H:7 → 1.59) [dep: X5V4-D1]
+  - Claude: implementar y verificar en `X4_v4`.
+- [ ] **[X5V4-D3] ¿Mueren X0 y `G_slow`?**: `η_t*` contra X0, grilla pareja y soportes al azar, en meses fuera de muestra. (I:9 C:3 H:8 → 2.83) [dep: X5V4-D2]
+  - Claude: comparar y recomendar.
+  - Mauricio: decidir si X0 sigue, cambia o se retira.
+- [ ] **[X5V4-D4] Solo si X0 sigue: parámetros lentos y eficiencia**: red `s_t → [N, K, λ, N_EXP]` y mejora de X0 ("mejor función objetivo (FO) en menos tiempo", tu posdata): primero arreglar la FO (hoy premia la grilla pareja), luego programación dinámica, y medir el impacto en dinero. (I:7 C:6 H:5 → 0.99) [dep: X5V4-D3]
+  - Claude: proponer el rediseño y medirlo.
+  - Mauricio: aprobar.
+
+**Fase E — Ritmos y examen**
+
+- [ ] **[X5V4-E1] Ritmos C0, C1 y C2**: fijar `paso_c0` y `paso_c1` (múltiplos); `t % paso_c0 == 0 → C0`, `elif t % paso_c1 == 0 → C1`, `else → C2`. C2: solo parámetros rápidos; C1: además soportes nuevos con los lentos vigentes; C0: además lentos nuevos. Revisar si lo rápido necesita un `T` más corto (3 a 7 días). Ojo: aquí C0–C2 son momentos, no las antiguas clases de parámetros. (I:8 C:2 H:8 → 4.00) [dep: X5V4-D3]
+  - Claude: medir el efecto de distintos pasos.
+  - Mauricio: decidir.
+- [ ] **[X5V4-E2] Examen con cuenta continua**: toda la política operando seguida, contra la configuración actual y la mejor fija; tramo intocable una sola vez; ver sensibilidad al spread, hoy en 0. (I:10 C:5 H:7 → 1.67) [dep: X5V4-E1]
+  - Claude: implementar y reportar.
+  - Mauricio: decidir si pasa a producción.
+
+**Fase F — Producción**
+
+- [ ] **[X5V4-F1] X1 usa la receta**: mismas órdenes que antes (pruebas de `[A1]`), en rama aparte. Actualizar `CLAUDE.md`, que hoy dice que X4 no reimplementa la lógica de X1. (I:8 C:4 H:7 → 1.87) [dep: X5V4-E2]
+  - Claude: cambiar X1 y mostrar las pruebas.
+  - Mauricio: aprobar antes de unir a `master`.
+- [ ] **[X5V4-F2] Lote al cerrar por pérdida máxima (X1)**: `cerrar_posicion` vende el lote de `config.py` y no el de la posición. **Por confirmar**; no depende del resto y se puede adelantar. (I:6 C:1 H:3 → 4.24) [dep: —]
+  - Claude: usar el volumen de la posición y probarlo.
+  - Mauricio: decidir si se corrige.
+- [ ] **[X5V4-F3] Parámetros dinámicos a X1, demo y real**: publicar las decisiones para que X1 las lea (con respaldo a `config.py`), probar en cuenta demo y recién después en real. (I:9 C:4 H:6 → 1.84) [dep: X5V4-F1]
+  - Claude: implementar la publicación y la lista de qué mirar.
+  - Mauricio: correr en Windows en demo y confirmar el paso a real.
+- [ ] **[X5V4-F4] Otros activos**: repetir desde `[A6]` para los demás (requiere datos actualizados desde Windows). (I:7 C:3 H:3 → 1.53) [dep: X5V4-F3]
+  - Claude: repetir el proceso.
+  - Mauricio: actualizar `Data/` y `Data_minuto/`.
+
+> **Dónde queda cada idea del documento**: p1: `s_t` → B1; límites y suavidad `f_p` → C5; `G_slow`/`G_fast` → C5 y D4. p2: ritmos → E1; `s_t → y_t` → C5; `y_t → z` → C4. p3: objetivo → C1; `h_t` → B2; `m` escenarios y riesgo → C3 y C5; distribución de `z*` y `y*` → C3. p4: C1 con X0 → E1; eficiencia de X0 y red de lo lento → D4; retropropagación → C4 y C5. p5: soportes al azar → A4; `η_t` óptimo → D1 y D2. p6: `t0`, `t1`, `tF`, `t2` → A4. p7: traslado y sampleo → A4; sobreajuste → B4; `T` → A4 y E1. p8: negativo → A2; 3.000 y cerrado 0 → A4; muerte de X0 → D3; inicializar una iteración → A4.
+
 ### Backlog
 
 - [ ] Evaluar compatibilidad de librería MT5 en macOS — si se resuelve, simplifica mucho el flujo Mac↔Windows. (I:6 C:3 H:5 → 1.83)
