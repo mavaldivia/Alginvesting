@@ -895,3 +895,18 @@ Pre-registro: (1) cada configuración se compara contra la actual (`A`=3, `facto
 
 **Consecuencia abierta:** X1 hoy no cumple (2) del todo: cancela la OE más lejana y pone la nueva aunque esté más abajo. La receta (`scripts/reglas_ordenes.py`) sigue (2) y X1 se corrige aparte (`[X5V4-F5]`); hasta entonces difieren solo al chocar con el límite. Se comprueba contra X1 corriendo su loop real sobre un MetaTrader5 simulado (`tests/`). Detalle: `docs/plans/x5v4_reglas_ordenes.md`.
 
+## 2026-11-29 — X5V4-A2: núcleo del simulador
+
+**Decisión (Mauricio):** en un salto que cruza varias OE se compran todas, como OA separadas, al precio más bajo de ellas (el precio que ya usaba X4). Descartado: cada una a su soporte (lo medido el 28-11). Consecuencia: la suma por soporte deja de ser exacta en esos saltos; en los 4 meses del piloto fueron 2 compras y 1,22 USD en junio de 2022.
+
+**Criterios de implementación (Claude):**
+- Con X4 se ajusta el cierre del último minuto al de la hora, a veces fuera del rango de ese minuto. El simulador incluye el cierre en el rango y no deja ninguna OE sobre el precio (si el cierre queda bajo ella, pasa a OA a su precio). Sin esto, con la OE puesta mirando el máximo, aparecían saltos falsos: 57 compras en 4 meses con saltos reales entre horas de a lo más 42 USD, y +266 USD en febrero de 2025.
+- Al atajo de los minutos se agregó un caso que el ítem no tenía: OA con trailing stop que cierra y el precio llega además al soporte en la misma hora. Con tope de posiciones, usa minutos si el tope puede actuar en la hora.
+- Pérdida máxima solo para OA sin trailing stop (con stop, el bróker cierra antes).
+- OE iniciales al precio de apertura; el tope valora la cuenta con el cierre de la vela o del minuto (X4 usa el cierre de la hora también dentro de los minutos); "se habría quemado" = criterio de stop-out de X4 al cierre de cada hora.
+- En X4 solo se separó `_bloque_m1`; los 4 meses del piloto dan idéntico antes y después.
+
+**Consecuencia abierta (decidir en `[X5V4-A3]`, antes de recolectar):** dentro de un minuto el simulador (como X4) compra con el mínimo y luego sube el trailing stop con el máximo, aunque el máximo haya sido antes. En febrero de 2025, las compras y cierres en un mismo minuto **que baja** suman 1.125 USD, contra un resultado del mes de 1.065 (junio 2022: 20; octubre 2023: 65; junio 2025: 216). Un minuto real de BTCUSD supera 300 USD de rango el 0,2 % de las veces: el ajuste de los tramos a la hora los agranda. Opción propuesta, sin implementar: recorrer cada minuto según su dirección (baja: apertura, máximo, mínimo, cierre; sube: apertura, mínimo, máximo, cierre).
+
+**Investigación web del precio en un salto (2026-11-30). Decisión (Mauricio):** se mantiene la regla actual (precio más bajo de las OE cruzadas) por ahora, aunque sea conservadora; descartado por ahora comprar a la apertura. Lo encontrado: las fuentes dicen que las OE cruzadas se compran todas al primer precio disponible después del salto (la apertura), no al precio más bajo de ellas: [AMarkets, cláusula 6.28](https://www.amarkets.com/about-amarkets/documents/regulations-on-trading-operations-for-mt5-accounts/), [XTB](https://www.xtb.com/int/help-center/orders-execution/market-opening-gap-buy-orders) (según liquidez, puede ser en partes), [MetaQuotes](https://www.metatrader5.com/en/terminal/help/trading/performing_deals) (precio pedido o mejor; no menciona saltos) y la [apertura de Nasdaq](https://nasdaqtrader.com/content/productsservices/trading/crosses/openclose_faqs.pdf) (precio único). Sin verificar con el bróker propio. Comprar a la apertura cambiaría menos de 1 USD por mes en los 4 meses de BTCUSD y haría exacta la suma por soporte.
+

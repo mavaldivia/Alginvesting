@@ -2648,3 +2648,13 @@ Claude: en la rama `x5v4-a1-receta` creó `scripts/reglas_ordenes.py`, `tests/mt
 Mauricio: `/guardar`.
 Claude: movió `[X5V4-A1]` a `done.md`.
 (Cierre: 2026-11-29 14:50)
+
+## SECCIÓN 324
+Mauricio: `/todos`, eligió X5_V4 y `[X5V4-A2]`. En un salto sobre varias OE decidió que se compran todas, al precio más bajo de ellas.
+Claude: creó `scripts/X4_v4_recolector.py` y `tests/test_x4_v4_recolector.py` (18 pruebas pasan con las de la receta) y separó `_bloque_m1` en X4 (4 meses del piloto idénticos). El atajo coincide con los minutos en los 4 meses y en 12.000 velas sintéticas; un mes toma de 0,1 a 1 s.
+Claude: corrigió dos fallas propias: OE y trailing stop sobre el precio por el cierre forzado del último minuto (+266 USD ficticios en febrero de 2025) y un caso que el atajo no veía (OA → OC y nueva compra en la misma hora). Movió el ítem a `done.md`.
+Claude: dejó abierto en `[X5V4-A3]` que una compra puede cerrar con ganancia en el mismo minuto con un máximo anterior (1.125 USD en minutos que bajan, febrero de 2025, contra un resultado de 1.065); propuso recorrer cada minuto según su dirección.
+Mauricio: pidió investigar en la web la regla del salto.
+Claude: las fuentes (AMarkets, XTB, MetaQuotes, Nasdaq) indican que se compran todas al primer precio tras el salto (la apertura), no al más bajo de las OE; sin verificar con el bróker propio. Comprar a la apertura cambia menos de 1 USD por mes en BTCUSD y deja exacta la suma por soporte.
+Mauricio: mantener la regla por ahora, aunque sea conservadora. `/guardar`.
+(Cierre: 2026-11-30 13:29)

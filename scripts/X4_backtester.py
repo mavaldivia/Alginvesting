@@ -687,6 +687,16 @@ def _escalar_bloque_m1(bloque_raw: pd.DataFrame, candle_h1) -> pd.DataFrame:
     return bloque
 
 
+def _bloque_m1(datos_m1: pd.DataFrame, candle_h1, activo: str, ts, semilla=None) -> pd.DataFrame:
+    """60 minutos al azar de `datos_m1`, ajustados al OHLC de la vela H1. Lo usa también `X4_v4_recolector`.
+
+    Con `semilla` el bloque depende solo de (semilla, valor, ts): dos vueltas con los mismos parámetros dan el
+    mismo premio. Sin ella, aleatorio como siempre."""
+    rng = random if semilla is None else random.Random(f'{semilla}|{activo}|{ts.isoformat()}')
+    t = rng.randint(0, len(datos_m1) - 60)
+    return _escalar_bloque_m1(datos_m1.iloc[t: t + 60], candle_h1)
+
+
 def _simular_intravela(est_a: dict, candle_h1, activo: str, ts, estado: dict,
                         precios: dict, capital_ap: float, N: int, datos_m1,
                         cfg, events: list, trades: list, precio_max_saliente: float = None,
@@ -694,12 +704,7 @@ def _simular_intravela(est_a: dict, candle_h1, activo: str, ts, estado: dict,
     if datos_m1 is None or len(datos_m1) < 60:
         return
 
-    # Con `cfg.SEMILLA_INTRAVELA` el bloque M1 depende solo de (semilla, valor, ts): dos vueltas
-    # con los mismos parámetros dan el mismo premio. Sin ella, aleatorio como siempre.
-    semilla = getattr(cfg, 'SEMILLA_INTRAVELA', None)
-    rng = random if semilla is None else random.Random(f'{semilla}|{activo}|{ts.isoformat()}')
-    t = rng.randint(0, len(datos_m1) - 60)
-    bloque = _escalar_bloque_m1(datos_m1.iloc[t: t + 60], candle_h1)
+    bloque = _bloque_m1(datos_m1, candle_h1, activo, ts, getattr(cfg, 'SEMILLA_INTRAVELA', None))
 
     for _, vela_m1 in bloque.iterrows():
         _paso_B(est_a, vela_m1, activo, ts, estado, precios, capital_ap, cfg, events, trades, usa_iv=True, x5_ctx=x5_ctx)

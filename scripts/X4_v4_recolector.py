@@ -1,0 +1,276 @@
+"""
+X4_v4_recolector.py
+
+Simulador de un periodo para X5 v4: un activo, soportes fijos, velas H1 y, solo cuando hace falta, minutos.
+Las órdenes se deciden con la receta de X1 (`reglas_ordenes`); los datos y los minutos salen de X4.
+
+Cómo imita al bróker (igual que X4, salvo que cada compra es una OA aparte):
+  - OE → OA cuando el mínimo la toca, a su precio.
+  - Salto: las OE en o sobre la apertura pasan todas a OA, al precio más bajo de ellas.
+  - Una OE puesta con el máximo de la vela y que el cierre deja sobre el precio pasa a OA en esa misma vela.
+  - Trailing stop tocado: OA → OC al precio del stop. Pérdida máxima: OA → OC al mínimo de la vela.
+  - Spread 0. Sin stop-out ni freno por margen: la cuenta sigue en negativo y solo se anota cuándo se habría quemado.
+
+Un soporte se identifica por su precio redondeado a 2 decimales, aunque en un salto se compre a otro precio.
+"""
+
+from bisect import bisect_left
+from types import SimpleNamespace
+from typing import NamedTuple
+
+import pandas as pd
+
+import config as gc
+import reglas_ordenes as reglas
+import X4_backtester as x4
+
+
+class Params(NamedTuple):
+    activo: str
+    a: float             # USD a lotaje mínimo
+    b: float             # USD a lotaje mínimo
+    perdida_max: float   # USD por cada MIN_LOTAJES
+    tope: float | None   # fracción de la cuenta para el tope de OA; None = sin tope
+    lote: float
+    min_lotaje: float
+    units: float
+    apalancamiento: float
+    capital: float = 3000.0
+    stop_out_level: float = 50.0
+
+
+def construir_params(activo: str, a: float, factor_b: float, perdida_max: float, tope: float | None,
+                     capital: float = 3000.0) -> Params:
+    return Params(activo, a, factor_b * a, perdida_max, tope, gc.LOTAJES[activo], gc.MIN_LOTAJES[activo],
+                  gc.UNITS[activo], gc.APALANCAMIENTO[activo], capital)
+
+
+def cargar_datos(activo: str, desde: str = gc.FECHA_INICIAL) -> tuple:
+    """(velas H1 indexadas por DateTime, velas M1) con los cargadores de X4."""
+    cfg = SimpleNamespace(valores=[activo], fecha_inicio=desde, CARPETA_DATA=gc.CARPETA_DATA,
+                          CARPETA_DATA_MINUTO=gc.CARPETA_DATA_MINUTO)
+    return x4._cargar_datos_h1(cfg)[activo], x4._cargar_datos_m1(cfg)[activo]
+
+
+class _OA:
+    __slots__ = ('precio', 'stop', 'ts', 'en_salto')
+
+    def __init__(self, precio: float, ts, en_salto: bool):
+        self.precio, self.stop, self.ts, self.en_salto = precio, 0.0, ts, en_salto
+
+
+class Simulador:
+    """Estado de una cuenta que opera `soportes` fijos. `vela` avanza una hora; `correr`, un periodo entero.
+
+    `semilla`: junto con el activo y la hora decide qué tramo de minutos se usa, así dos configuraciones sobre el
+    mismo escenario ven los mismos minutos."""
+
+    def __init__(self, soportes, params: Params, datos_m1: pd.DataFrame | None, semilla):
+        self.p = params
+        self.soportes = reglas.normalizar_soportes(soportes)
+        self.datos_m1 = datos_m1 if datos_m1 is not None and len(datos_m1) >= 60 else None
+        self.semilla = semilla
+        self.L = params.lote * params.units
+        self.balance = params.capital
+        self.oe: set = set()
+        self.oa: dict = {}  # soporte -> _OA
+        self.por_soporte = {s: {'compras': 0, 'cerrado_usd': 0.0, 'peor_flotante_usd': 0.0} for s in self.soportes}
+        self.operaciones: list = []
+        self.curva: list = []
+        self.max_oa = 0
+        self.compras_en_salto_multiple = 0
+        self.velas_con_minutos = 0
+        self.velas_sin_m1 = 0
+        self.tope_activado = False
+        self.ts_quemado = None
+        self._maximo_previo = None
+
+    # ─── Cuenta ───────────────────────────────────────────────────────────────
+
+    def valor_cuenta(self, precio: float) -> float:
+        return self.balance + sum(precio - pos.precio for pos in self.oa.values()) * self.L
+
+    def _cupo(self, valor: float) -> int:
+        p = self.p
+        return reglas.cupo_oa(p.tope, valor, p.perdida_max, p.lote, p.min_lotaje)
+
+    # ─── Receta ───────────────────────────────────────────────────────────────
+
+    def _distancia_ok(self, soporte: float, precio: float) -> bool:
+        return reglas.distancia_ok(soporte, precio, self.p.a, self.p.min_lotaje, self.p.units)
+
+    def _nuevo_stop(self, precio: float, pos: _OA) -> float | None:
+        p = self.p
+        return reglas.nuevo_stop(precio, pos.precio, pos.stop, p.lote, p.a, p.b, p.min_lotaje, p.units)
+
+    def _perdida_max(self, precio: float, precio_apertura: float) -> bool:
+        p = self.p
+        return reglas.perdida_max_alcanzada(precio, precio_apertura, p.lote, p.perdida_max, p.min_lotaje, p.units)
+
+    def _decidir(self, precio: float, precio_cuenta: float):
+        """O0 → OE (y cancelaciones del tope) con el precio `precio`; la cuenta se valora en `precio_cuenta`."""
+        p = self.p
+        cupo = None
+        if p.tope is not None:
+            cupo = self._cupo(self.valor_cuenta(precio_cuenta))
+            if len(self.oa) >= cupo:
+                self.tope_activado = True
+        d = reglas.decidir_ordenes(self.soportes, self.oe, self.oa, precio, p.a, p.min_lotaje, p.units,
+                                   max_oe=len(self.soportes), cupo=cupo)
+        self.oe.difference_update(d.cancelar)
+        self.oe.update(d.poner)
+
+    # ─── Bróker ───────────────────────────────────────────────────────────────
+
+    def _abrir(self, soporte: float, precio: float, ts, en_salto: bool):
+        self.oe.discard(soporte)
+        self.oa[soporte] = _OA(precio, ts, en_salto)
+        self.por_soporte[soporte]['compras'] += 1
+
+    def _llenar_oe(self, ts, apertura: float, minimo: float):
+        salto = [s for s in self.oe if s >= apertura]
+        if salto:
+            precio = min(salto)
+            multiple = len(salto) > 1
+            if multiple:
+                self.compras_en_salto_multiple += len(salto)
+            for s in sorted(salto):
+                self._abrir(s, precio, ts, multiple)
+        for s in sorted(s for s in self.oe if minimo <= s):
+            self._abrir(s, s, ts, False)
+
+    def _cerrar(self, soporte: float, precio: float, ts, motivo: str):
+        pos = self.oa.pop(soporte)
+        ganancia = (precio - pos.precio) * self.L
+        self.balance += ganancia
+        dato = self.por_soporte[soporte]
+        dato['cerrado_usd'] += ganancia
+        dato['peor_flotante_usd'] = min(dato['peor_flotante_usd'], ganancia)
+        self.operaciones.append((soporte, pos.ts, pos.precio, ts, precio, motivo, pos.en_salto))
+
+    def _paso(self, ts, apertura: float, maximo: float, minimo: float, cierre: float):
+        """Una vela (hora o minuto): compras, trailing stop, cierres y, al final, O0 → OE mirando el máximo."""
+        # El cierre puede quedar fuera del rango: el ajuste de minutos de X4 fija el del último minuto con el de la
+        # hora. Ese precio también se recorrió.
+        maximo, minimo = max(maximo, cierre), min(minimo, cierre)
+        self._llenar_oe(ts, apertura, minimo)
+        self.max_oa = max(self.max_oa, len(self.oa))
+        for pos in self.oa.values():
+            stop = self._nuevo_stop(maximo, pos)
+            if stop is not None:
+                pos.stop = stop
+        for s, pos in list(self.oa.items()):
+            # Con stop puesto no se mira la pérdida máxima: el stop queda sobre el precio de compra y el bróker
+            # cierra ahí antes de que el precio llegue a la pérdida máxima.
+            if not pos.stop:
+                if self._perdida_max(minimo, pos.precio):
+                    self._cerrar(s, minimo, ts, 'perdida_max')
+            elif minimo <= pos.stop:
+                self._cerrar(s, pos.stop, ts, 'trailing_stop')
+        for s, pos in self.oa.items():
+            dato = self.por_soporte[s]
+            dato['peor_flotante_usd'] = min(dato['peor_flotante_usd'], (minimo - pos.precio) * self.L)
+        self._decidir(maximo, cierre)
+        # Una OE no puede quedar sobre el precio: si el cierre está bajo ella, el precio ya la cruzó al bajar. Sin esto
+        # la vela siguiente la compraría como parte de un salto que no existió.
+        for s in sorted((s for s in self.oe if s >= cierre), reverse=True):
+            self._abrir(s, s, ts, False)
+        self.max_oa = max(self.max_oa, len(self.oa))
+
+    # ─── ¿Hace falta mirar los minutos? ───────────────────────────────────────
+
+    def necesita_minutos(self, maximo: float, minimo: float, cierre: float) -> bool:
+        """True si el orden de los precios dentro de la hora puede cambiar el resultado."""
+        # Sin posición: el soporte puede pasar a OE y a OA en la misma hora.
+        for s in self.soportes[bisect_left(self.soportes, minimo):]:
+            if not self._distancia_ok(s, maximo):
+                break
+            if s not in self.oa:
+                return True
+        for s, pos in self.oa.items():
+            stop = self._nuevo_stop(maximo, pos)
+            if stop is not None and minimo <= stop:
+                return True
+            if not pos.stop:
+                if self._perdida_max(minimo, pos.precio):
+                    return True
+            # Tras OA → OC el soporte puede volver a OE: importa si el precio además llega a él (nueva compra en la misma
+            # hora) o si cierra a menos de A (no se sabe si el máximo fue antes o después del cierre).
+            elif (minimo <= pos.stop and self._distancia_ok(s, maximo)
+                  and (minimo <= s or not self._distancia_ok(s, cierre))):
+                return True
+        if any(minimo <= s and self._perdida_max(minimo, s) for s in self.oe):
+            return True
+        return self.p.tope is not None and self._tope_puede_actuar(maximo, minimo)
+
+    def _tope_puede_actuar(self, maximo: float, minimo: float) -> bool:
+        llenables = [s for s in self.oe if minimo <= s]
+        valor_bajo = self.valor_cuenta(minimo) + sum(minimo - s for s in llenables) * self.L
+        if len(self.oa) + len(llenables) < self._cupo(valor_bajo):
+            return False
+        # Tope puesto toda la hora y sin nada que pueda soltarlo: los minutos no cambian nada.
+        fijo = (len(self.oa) >= self._cupo(self.valor_cuenta(maximo)) and not self.oe
+                and not any(pos.stop and minimo <= pos.stop for pos in self.oa.values()))
+        return not fijo
+
+    # ─── Avance ───────────────────────────────────────────────────────────────
+
+    def vela(self, ts, apertura: float, maximo: float, minimo: float, cierre: float,
+             usar_minutos: bool | None = None):
+        """Avanza una vela H1. `usar_minutos`: None = solo si `necesita_minutos`; True/False lo fuerza."""
+        # Como X1, las OE se ponen apenas el precio lo permite: al partir y cuando la hora abre más arriba.
+        if self._maximo_previo is None or apertura > self._maximo_previo:
+            self._decidir(apertura, apertura)
+        self._maximo_previo = maximo
+
+        if usar_minutos is None:
+            usar_minutos = self.necesita_minutos(maximo, minimo, cierre)
+        if usar_minutos and self.datos_m1 is None:
+            self.velas_sin_m1 += 1
+            usar_minutos = False
+
+        if usar_minutos:
+            self.velas_con_minutos += 1
+            h1 = {'Open': apertura, 'High': maximo, 'Low': minimo, 'Close': cierre}
+            bloque = x4._bloque_m1(self.datos_m1, h1, self.p.activo, ts, self.semilla)
+            for o, h, l, c in bloque[['Open', 'High', 'Low', 'Close']].to_numpy().tolist():
+                self._paso(ts, o, h, l, c)
+        else:
+            self._paso(ts, apertura, maximo, minimo, cierre)
+        self._anotar_cuenta(ts, cierre)
+
+    def _anotar_cuenta(self, ts, cierre: float):
+        valor = self.valor_cuenta(cierre)
+        self.curva.append((ts, self.balance, valor, len(self.oa), len(self.oe)))
+        if self.ts_quemado is None:
+            margen = sum(pos.precio for pos in self.oa.values()) * self.L / self.p.apalancamiento
+            if valor <= 0 or (margen > 0 and valor / margen * 100 <= self.p.stop_out_level):
+                self.ts_quemado = ts
+
+    def correr(self, velas: pd.DataFrame, usar_minutos: bool | None = None) -> dict:
+        """Opera todas las `velas` H1 (índice DateTime) y devuelve `resultado()`."""
+        columnas = velas[['Open', 'High', 'Low', 'Close']].to_numpy().tolist()
+        for ts, (o, h, l, c) in zip(velas.index, columnas):
+            self.vela(ts, o, h, l, c, usar_minutos)
+        return self.resultado(columnas[-1][3])
+
+    def resultado(self, precio_final: float) -> dict:
+        abierto = {s: (precio_final - pos.precio) * self.L for s, pos in self.oa.items()}
+        abiertas = [(s, pos.ts, pos.precio, None, None, None, pos.en_salto) for s, pos in self.oa.items()]
+        return {
+            'resultado_usd': self.valor_cuenta(precio_final) - self.p.capital,
+            'cerrado_usd': self.balance - self.p.capital,
+            'abierto_usd': sum(abierto.values()),
+            'max_oa': self.max_oa,
+            'tope_activado': self.tope_activado,
+            'ts_quemado': self.ts_quemado,
+            'compras_en_salto_multiple': self.compras_en_salto_multiple,
+            'velas_con_minutos': self.velas_con_minutos,
+            'velas_sin_m1': self.velas_sin_m1,
+            'curva': pd.DataFrame(self.curva, columns=['ts', 'balance', 'valor', 'n_OA', 'n_OE']),
+            'soportes': pd.DataFrame([{'soporte': s, **d, 'abierto_usd': abierto.get(s, 0.0)}
+                                      for s, d in self.por_soporte.items()]),
+            'operaciones': pd.DataFrame(self.operaciones + abiertas,
+                                        columns=['soporte', 'ts_apertura', 'precio_apertura', 'ts_cierre',
+                                                 'precio_cierre', 'motivo', 'en_salto_multiple']),
+        }

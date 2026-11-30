@@ -30,7 +30,7 @@ Detalle de cada ítem en [`docs/tracking/todos.md`](docs/tracking/todos.md), sec
 
 | Fase | Ítems | Qué logra |
 |---|---|---|
-| **A. Recolector** | A1 (hecho) a A7 | `X4_v4_recolector` simula como X1, sortea iteraciones, guarda todo y junta los datos |
+| **A. Recolector** | A1 y A2 (hechos) a A7 | `X4_v4_recolector` simula como X1, sortea iteraciones, guarda todo y junta los datos |
 | **B. Datos** | B1 a B5 | Define `s_t` y `h_t`, arma las tablas y separa entrenamiento de prueba |
 | **C. Parámetros rápidos** | C1 a C6 | Mide el techo, entrena la red que evalúa y la que decide, y verifica en el simulador |
 | **D. Soportes** | D1 a D4 | Aprende el `η_t` óptimo y decide si X0 y los parámetros lentos siguen |
@@ -113,13 +113,14 @@ scripts/
   market_status.py       # Estado de mercado por activo (abierto/pre-market/cerrado; acciones USA por horario NY + tick fresco) y próximo cambio de estado, vía MT5
   X4_backtester.py       # Backtester histórico (vela a vela, con intra-vela M1)
   X4B_crear_version_backtesting.py  # Scaffolding de una versión de X4
+  X4_v4_recolector.py    # Simulador de un periodo para X5 v4: soportes fijos, decide con reglas_ordenes (todavía no muestrea ni guarda)
   X5_piloto.py           # Piloto de X5: soportes semanales guardados + grilla de A, factor_B, pérdida máxima y tope de OA sobre X4
   reglas_ordenes.py      # Receta única de órdenes: las decisiones de X1 sin bróker, para el simulador X5 v4 (X1 aún no la importa)
   config.py              # Parámetros centralizados (rutas, VALORES, n_sizes, algoritmo, trading)
   limpiar_estructura.py  # Limpieza segura de carpetas fuera de la arquitectura vigente (útil en Windows tras reorganizar; ver --help)
   estructura_valida.json # Estructura de referencia (validas/opacas) para limpiar_estructura.py
   agregar_valor.ipynb    # Interrogatorio para integrar un activo nuevo: escribe en config.py y X2_fundamentals.py
-tests/                   # MetaTrader5 simulado y pruebas de la receta contra el loop de X1 (`python -m pytest tests -q`)
+tests/                   # MetaTrader5 simulado, pruebas de la receta contra el loop de X1 y del simulador X5 v4 (`python -m pytest tests -q`)
 X5/                      # X5 nuevo: informe, contexto, propuesta v4 (transcripción y respuesta v2) y verificaciones_v4/ (pruebas)
 Data/                    # CSVs OHLCV H1 por activo — fuera de git (se generan en Windows)
 Data_minuto/             # CSVs OHLCV M1 — para simulación intra-vela en X4, fuera de git
@@ -227,6 +228,7 @@ python scripts/X2_fundamentals.py --forzar
 ---
 
 ## Changelog
+- **2026-11-30** — feat(x5-v4): núcleo del simulador X4_v4_recolector y sus pruebas
 - **2026-11-29** — feat(x5-v4): receta única de órdenes y pruebas contra el loop de X1
 - **2026-11-29** — feat(x5-v4): plan por fases, informe de respuesta y P_max = max(High) en X0
 - **2026-11-28** — docs(records): sesión 321, parámetros C1 de búsqueda y de operación
