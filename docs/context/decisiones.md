@@ -910,3 +910,13 @@ Pre-registro: (1) cada configuración se compara contra la actual (`A`=3, `facto
 
 **Investigación web del precio en un salto (2026-11-30). Decisión (Mauricio):** se mantiene la regla actual (precio más bajo de las OE cruzadas) por ahora, aunque sea conservadora; descartado por ahora comprar a la apertura. Lo encontrado: las fuentes dicen que las OE cruzadas se compran todas al primer precio disponible después del salto (la apertura), no al precio más bajo de ellas: [AMarkets, cláusula 6.28](https://www.amarkets.com/about-amarkets/documents/regulations-on-trading-operations-for-mt5-accounts/), [XTB](https://www.xtb.com/int/help-center/orders-execution/market-opening-gap-buy-orders) (según liquidez, puede ser en partes), [MetaQuotes](https://www.metatrader5.com/en/terminal/help/trading/performing_deals) (precio pedido o mejor; no menciona saltos) y la [apertura de Nasdaq](https://nasdaqtrader.com/content/productsservices/trading/crosses/openclose_faqs.pdf) (precio único). Sin verificar con el bróker propio. Comprar a la apertura cambiaría menos de 1 USD por mes en los 4 meses de BTCUSD y haría exacta la suma por soporte.
 
+
+## 2026-11-30 — X5V4-A3: comprobación del simulador y minutos por hora parecida
+
+**Contexto:** las órdenes de X4_v4 son las de X1, pero los 60 minutos al azar daban un resultado 5 veces mayor que con minutos reales cuando A es 1 o 3 (julio a octubre de 2026, BTCUSD). Detalle: X5/verificaciones_v4/A3_resultados.md.
+
+**Decisión (Mauricio):** X4_v4 usa los minutos reales de la hora cuando existen y, si no, los de una hora real parecida en forma y tamaño. Implementado en `Minutos` (X4_v4_recolector). **Descartado:** 60 minutos al azar (en X4_v4).
+
+**Criterios de implementación (Claude):** hora real utilizable con al menos 55 minutos (las incompletas casi nunca calzan con su H1); 30 vecinas; semilla por (semilla, activo, ts); las velas multiplicadas conservan su fecha original. X4 no se tocó (sigue al azar), así el piloto se sigue reproduciendo.
+
+**Pendiente (Mauricio):** (e) cómo recorrer cada minuto; revisar si MT5 entrega minutos de todo el horizonte (el simulador los usa solos al estar en `Data_minuto`; X4, que sortea de todo ese archivo, cambiaría sus resultados). No se recolecta antes de decidir (e).

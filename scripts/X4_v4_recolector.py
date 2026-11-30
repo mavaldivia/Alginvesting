@@ -2,7 +2,8 @@
 X4_v4_recolector.py
 
 Simulador de un periodo para X5 v4: un activo, soportes fijos, velas H1 y, solo cuando hace falta, minutos.
-Las órdenes se deciden con la receta de X1 (`reglas_ordenes`); los datos y los minutos salen de X4.
+Las órdenes se deciden con la receta de X1 (`reglas_ordenes`); los datos y el ajuste de los minutos salen de X4.
+Los minutos son los reales de esa hora o, si no existen, los de una hora real parecida (`Minutos`).
 
 Cómo imita al bróker (igual que X4, salvo que cada compra es una OA aparte):
   - OE → OA cuando el mínimo la toca, a su precio.
@@ -14,15 +15,20 @@ Cómo imita al bróker (igual que X4, salvo que cada compra es una OA aparte):
 Un soporte se identifica por su precio redondeado a 2 decimales, aunque en un salto se compre a otro precio.
 """
 
+import random
 from bisect import bisect_left
 from types import SimpleNamespace
 from typing import NamedTuple
 
+import numpy as np
 import pandas as pd
 
 import config as gc
 import reglas_ordenes as reglas
 import X4_backtester as x4
+
+MIN_VELAS_HORA = 55   # con menos, la hora de Data_minuto está incompleta y casi nunca calza con su vela H1
+HORAS_PARECIDAS = 30
 
 
 class Params(NamedTuple):
@@ -45,11 +51,49 @@ def construir_params(activo: str, a: float, factor_b: float, perdida_max: float,
                   gc.UNITS[activo], gc.APALANCAMIENTO[activo], capital)
 
 
+def _forma(apertura, maximo, minimo, cierre) -> tuple:
+    """(cuerpo en rangos, apertura dentro del rango, tamaño relativo): no cambian al multiplicar la vela."""
+    rango = maximo - minimo
+    return (cierre - apertura) / rango, (apertura - minimo) / rango, np.log(rango / apertura)
+
+
+class Minutos:
+    """Minutos de `Data_minuto` por hora de reloj. A una vela H1 le entrega los de su misma hora si existen; si no, los
+    de una hora real al azar entre las más parecidas en forma y tamaño. En los dos casos ajustados al OHLC de la vela:
+    si la vela viene multiplicada, los minutos quedan multiplicados igual."""
+
+    def __init__(self, datos_m1: pd.DataFrame):
+        datos = datos_m1.sort_values('DateTime').reset_index(drop=True)
+        self.datos = datos[['Open', 'High', 'Low', 'Close']]
+        horas = (datos.assign(hora=datos['DateTime'].dt.floor('h'), fila=datos.index)
+                 .groupby('hora')
+                 .agg(inicio=('fila', 'first'), n=('fila', 'size'), o=('Open', 'first'), h=('High', 'max'),
+                      l=('Low', 'min'), c=('Close', 'last')))
+        horas = horas[(horas['n'] >= MIN_VELAS_HORA) & (horas['h'] > horas['l'])]
+        self.tramos = list(zip(horas['inicio'], horas['inicio'] + horas['n']))
+        self.por_hora = dict(zip(horas.index, self.tramos))
+        self.formas = np.column_stack(_forma(*(horas[col].to_numpy() for col in ('o', 'h', 'l', 'c'))))
+        self.escala = self.formas.std(axis=0)
+
+    def bloque(self, vela, activo: str, ts, semilla) -> pd.DataFrame:
+        """Minutos para la vela H1 `vela` (OHLC) de la hora `ts`."""
+        if vela['High'] == vela['Low']:
+            return pd.DataFrame([vela])
+        tramo = self.por_hora.get(ts)
+        if tramo is None:
+            forma = np.array(_forma(vela['Open'], vela['High'], vela['Low'], vela['Close']))
+            distancia = (((self.formas - forma) / self.escala) ** 2).sum(axis=1)
+            parecidas = np.argsort(distancia, kind='stable')[:HORAS_PARECIDAS].tolist()
+            tramo = self.tramos[random.Random(f'{semilla}|{activo}|{ts.isoformat()}').choice(parecidas)]
+        return x4._escalar_bloque_m1(self.datos.iloc[tramo[0]:tramo[1]], vela)
+
+
 def cargar_datos(activo: str, desde: str = gc.FECHA_INICIAL) -> tuple:
-    """(velas H1 indexadas por DateTime, velas M1) con los cargadores de X4."""
+    """(velas H1 indexadas por DateTime, `Minutos`) con los cargadores de X4."""
     cfg = SimpleNamespace(valores=[activo], fecha_inicio=desde, CARPETA_DATA=gc.CARPETA_DATA,
                           CARPETA_DATA_MINUTO=gc.CARPETA_DATA_MINUTO)
-    return x4._cargar_datos_h1(cfg)[activo], x4._cargar_datos_m1(cfg)[activo]
+    m1 = x4._cargar_datos_m1(cfg)[activo]
+    return x4._cargar_datos_h1(cfg)[activo], None if m1 is None else Minutos(m1)
 
 
 class _OA:
@@ -62,13 +106,14 @@ class _OA:
 class Simulador:
     """Estado de una cuenta que opera `soportes` fijos. `vela` avanza una hora; `correr`, un periodo entero.
 
-    `semilla`: junto con el activo y la hora decide qué tramo de minutos se usa, así dos configuraciones sobre el
-    mismo escenario ven los mismos minutos."""
+    `semilla`: junto con el activo y la hora decide qué hora parecida se usa cuando no hay minutos reales, así dos
+    configuraciones sobre el mismo escenario ven los mismos minutos. El `ts` de cada vela es su fecha original (con
+    ella se buscan los minutos reales), también si los precios vienen multiplicados."""
 
-    def __init__(self, soportes, params: Params, datos_m1: pd.DataFrame | None, semilla):
+    def __init__(self, soportes, params: Params, minutos: Minutos | None, semilla):
         self.p = params
         self.soportes = reglas.normalizar_soportes(soportes)
-        self.datos_m1 = datos_m1 if datos_m1 is not None and len(datos_m1) >= 60 else None
+        self.minutos = minutos
         self.semilla = semilla
         self.L = params.lote * params.units
         self.balance = params.capital
@@ -225,14 +270,14 @@ class Simulador:
 
         if usar_minutos is None:
             usar_minutos = self.necesita_minutos(maximo, minimo, cierre)
-        if usar_minutos and self.datos_m1 is None:
+        if usar_minutos and self.minutos is None:
             self.velas_sin_m1 += 1
             usar_minutos = False
 
         if usar_minutos:
             self.velas_con_minutos += 1
             h1 = {'Open': apertura, 'High': maximo, 'Low': minimo, 'Close': cierre}
-            bloque = x4._bloque_m1(self.datos_m1, h1, self.p.activo, ts, self.semilla)
+            bloque = self.minutos.bloque(h1, self.p.activo, ts, self.semilla)
             for o, h, l, c in bloque[['Open', 'High', 'Low', 'Close']].to_numpy().tolist():
                 self._paso(ts, o, h, l, c)
         else:

@@ -15,5 +15,10 @@ Necesitan los soportes guardados del piloto (`resources/x5/piloto/`). El 4 debe 
 
 El 7 compara, vela por vela, el atajo de los minutos (actual y corregido) contra usar minutos siempre (`[X5V4-A2]`).
 
+El 8 comprueba el simulador (`[X5V4-A3]`); resultados en `A3_resultados.md`. Un paso por corrida:
+`atajo`, `suma`, `piloto`, `minuto`, `reales` o `bloques`.
+
+    caffeinate -i python X5/verificaciones_v4/8_a3_simulador.py piloto resources/x5/v4_a3
+
 Las cifras de los guiones 1 a 6 se midieron antes de que X0 pasara a `P_max = max(High)` (2026-11-29): con el
 código actual, el 4 y el 5 ya no las reproducen tal cual (para eso, X0 del commit `d524cb0`).

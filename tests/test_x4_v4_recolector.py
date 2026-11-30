@@ -19,9 +19,9 @@ import X4_v4_recolector as r  # noqa: E402
 TS = pd.Timestamp('2025-01-01')
 
 
-def simulador(soportes, tope=None, capital=3000.0, datos_m1=None, semilla=1):
+def simulador(soportes, tope=None, capital=3000.0, minutos=None, semilla=1):
     params = r.Params('BTCUSD', 3.0, 1.5, 200.0, tope, 0.01, 0.01, 1, 400, capital)
-    return r.Simulador(soportes, params, datos_m1, semilla)
+    return r.Simulador(soportes, params, minutos, semilla)
 
 
 def hora(sim, n, apertura, maximo, minimo, cierre):
@@ -34,7 +34,15 @@ def minutos_al_azar(semilla=0, n=3000):
         apertura, precio = precio, precio + rng.uniform(-60, 60)
         filas.append((apertura, max(apertura, precio) + rng.uniform(0, 30), min(apertura, precio) - rng.uniform(0, 30),
                       precio))
-    return pd.DataFrame(filas, columns=['Open', 'High', 'Low', 'Close'])
+    return con_fecha(pd.DataFrame(filas, columns=['Open', 'High', 'Low', 'Close']))
+
+
+def con_fecha(m1, desde='2020-01-01'):
+    return m1.assign(DateTime=pd.date_range(desde, periods=len(m1), freq='min'))
+
+
+def hora_de(m1) -> dict:
+    return {'Open': m1.Open.iloc[0], 'High': m1.High.max(), 'Low': m1.Low.min(), 'Close': m1.Close.iloc[-1]}
 
 
 def horas_al_azar(semilla, n=150):
@@ -116,13 +124,45 @@ def test_cuando_hacen_falta_los_minutos():
 
 @pytest.mark.parametrize('tope', [None, 0.3])
 def test_atajo_igual_a_minutos_siempre_y_semilla_repetible(tope):
-    m1 = minutos_al_azar()
+    m1 = r.Minutos(minutos_al_azar())
     soportes = [58000.0 + 170 * i for i in range(25)]
     for semilla in range(12):
         velas = horas_al_azar(semilla)
-        atajo = simulador(soportes, tope, datos_m1=m1, semilla=semilla).correr(velas)
-        siempre = simulador(soportes, tope, datos_m1=m1, semilla=semilla).correr(velas, usar_minutos=True)
-        repetida = simulador(soportes, tope, datos_m1=m1, semilla=semilla).correr(velas)
+        atajo = simulador(soportes, tope, minutos=m1, semilla=semilla).correr(velas)
+        siempre = simulador(soportes, tope, minutos=m1, semilla=semilla).correr(velas, usar_minutos=True)
+        repetida = simulador(soportes, tope, minutos=m1, semilla=semilla).correr(velas)
         assert 0 < atajo['velas_con_minutos'] <= len(velas)
         assert atajo['resultado_usd'] == repetida['resultado_usd']
         pd.testing.assert_frame_equal(atajo['curva'], siempre['curva'])
+
+
+def test_con_minutos_reales_se_usan_esos_tambien_con_la_vela_multiplicada():
+    m1 = minutos_al_azar(n=600)
+    segunda = m1.iloc[60:120].reset_index(drop=True)
+    minutos, ts = r.Minutos(m1), segunda.DateTime.iloc[0]
+    for factor in (1.0, 1.3):
+        vela = {k: v * factor for k, v in hora_de(segunda).items()}
+        pd.testing.assert_frame_equal(minutos.bloque(vela, 'BTCUSD', ts, 1),
+                                      segunda[['Open', 'High', 'Low', 'Close']] * factor)
+
+
+def test_sin_minutos_reales_se_usa_una_hora_parecida():
+    """40 horas que suben y 40 que bajan: a una vela que sube le toca siempre una que sube."""
+    filas = []
+    for i in range(80):
+        paso = (1 if i % 2 else -1) * (5 + i % 7 * 0.1)
+        precios = [60000 + paso * k for k in range(61)]
+        filas += [(a, max(a, b) + 10, min(a, b) - 10, b) for a, b in zip(precios, precios[1:])]
+    minutos = r.Minutos(con_fecha(pd.DataFrame(filas, columns=['Open', 'High', 'Low', 'Close'])))
+    sube = {'Open': 30000.0, 'High': 30170.0, 'Low': 29995.0, 'Close': 30160.0}
+    for semilla in range(20):
+        bloque = minutos.bloque(sube, 'BTCUSD', TS, semilla)
+        assert bloque.Close.iloc[30] > bloque.Close.iloc[10]
+        assert (bloque.High.max(), bloque.Low.min()) == pytest.approx((30170.0, 29995.0))
+        pd.testing.assert_frame_equal(bloque, minutos.bloque(sube, 'BTCUSD', TS, semilla))
+
+
+def test_una_hora_incompleta_no_se_usa():
+    minutos = r.Minutos(minutos_al_azar(n=180).drop(range(60, 70)))   # la segunda hora queda con 50 minutos
+    assert len(minutos.tramos) == 2
+    assert pd.Timestamp('2020-01-01 01:00') not in minutos.por_hora

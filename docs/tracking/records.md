@@ -2658,3 +2658,12 @@ Mauricio: pidió investigar en la web la regla del salto.
 Claude: las fuentes (AMarkets, XTB, MetaQuotes, Nasdaq) indican que se compran todas al primer precio tras el salto (la apertura), no al más bajo de las OE; sin verificar con el bróker propio. Comprar a la apertura cambia menos de 1 USD por mes en BTCUSD y deja exacta la suma por soporte.
 Mauricio: mantener la regla por ahora, aunque sea conservadora. `/guardar`.
 (Cierre: 2026-11-30 13:29)
+
+## SECCIÓN 325
+Mauricio: `/todos`, eligió `[X5V4-A3]` (comprobar que el simulador es correcto).
+Claude: (a) las órdenes son las del loop real de X1 (`tests/test_x4_v4_contra_x1.py`); (b) a (d) con `X5/verificaciones_v4/8_a3_simulador.py`. Hallazgo: los 60 minutos al azar daban un resultado 4 a 6 veces mayor que los reales con `A`=1 y 3.
+Mauricio: usar una hora parecida, y los minutos reales cuando existan; preguntó qué significa dejar (e) como está.
+Claude: clase `Minutos` en `X4_v4_recolector` (X4 sigue al azar); queda en 0,8 a 1,4 veces el real y febrero 2025 del piloto pasa de +1.065 a -1.565 USD. Corrigió que los minutos reales no permiten elegir entre las reglas de (e). 22 pruebas pasan.
+Mauricio: consiguió los minutos desde 2022; dejarlo como primer TO DO (sin créditos), entregará el archivo de BTC y la actualización de X0.
+Claude: agregado `[P0-1]` en `Prioridad_0`. `[X5V4-A3]` sigue abierto: falta decidir (e) (recomendado: por dirección).
+(Cierre: 2026-11-30 17:17)

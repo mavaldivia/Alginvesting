@@ -688,7 +688,7 @@ def _escalar_bloque_m1(bloque_raw: pd.DataFrame, candle_h1) -> pd.DataFrame:
 
 
 def _bloque_m1(datos_m1: pd.DataFrame, candle_h1, activo: str, ts, semilla=None) -> pd.DataFrame:
-    """60 minutos al azar de `datos_m1`, ajustados al OHLC de la vela H1. Lo usa también `X4_v4_recolector`.
+    """60 minutos al azar de `datos_m1`, ajustados al OHLC de la vela H1.
 
     Con `semilla` el bloque depende solo de (semilla, valor, ts): dos vueltas con los mismos parámetros dan el
     mismo premio. Sin ella, aleatorio como siempre."""
