@@ -72,11 +72,11 @@ def _cargar_config_x5():
 def _cargar_datos_h1(cfg) -> dict:
     datos = {}
     for activo in cfg.valores:
-        csv_path = cfg.CARPETA_DATA / f'{activo}.csv'
-        if not csv_path.exists():
-            print(f'  Advertencia: sin datos H1 para {activo} en {csv_path}, skip.')
+        parquet_path = cfg.CARPETA_DATA / f'{activo}.parquet'
+        if not parquet_path.exists():
+            print(f'  Advertencia: sin datos H1 para {activo} en {parquet_path}, skip.')
             continue
-        df = pd.read_csv(csv_path)
+        df = pd.read_parquet(parquet_path)
         df['DateTime'] = pd.to_datetime(df['DateTime'])
         df = (df.sort_values('DateTime')
                 .drop_duplicates(subset=['DateTime'])
@@ -95,9 +95,9 @@ def _cargar_datos_h1(cfg) -> dict:
 def _cargar_datos_m1(cfg) -> dict:
     datos = {}
     for activo in cfg.valores:
-        csv_path = cfg.CARPETA_DATA_MINUTO / f'{activo}.csv'
-        if csv_path.exists():
-            df = pd.read_csv(csv_path)
+        parquet_path = cfg.CARPETA_DATA_MINUTO / f'{activo}.parquet'
+        if parquet_path.exists():
+            df = pd.read_parquet(parquet_path)
             df['DateTime'] = pd.to_datetime(df['DateTime'])
             df = (df.sort_values('DateTime')
                     .drop_duplicates(subset=['DateTime'])

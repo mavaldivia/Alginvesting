@@ -812,8 +812,8 @@ def obtener_ordenes_activas_mt5(valores: list) -> dict:
         return {v: [] for v in valores}
 
 
-def _leer_csv_reintentos(csv_path: Path, intentos: int = 5, espera: float = 0.5) -> pd.DataFrame:
-    """Lee un CSV con reintentos ante OSError transitorios (sync de OneDrive u otro
+def _leer_parquet_reintentos(parquet_path: Path, intentos: int = 5, espera: float = 0.5) -> pd.DataFrame:
+    """Lee un Parquet con reintentos ante OSError transitorios (sync de OneDrive u otro
     proceso escribiendo el mismo archivo), mismo patrón que `json_act`.
 
     Sin esto, una lectura que agarra el archivo a mitad de un sync puede devolver
@@ -821,25 +821,39 @@ def _leer_csv_reintentos(csv_path: Path, intentos: int = 5, espera: float = 0.5)
     como si fuera el histórico completo, perdiendo todo lo anterior en silencio."""
     for intento in range(intentos):
         try:
-            return pd.read_csv(csv_path)
+            return pd.read_parquet(parquet_path, engine="pyarrow")
         except OSError:
             if intento == intentos - 1:
                 raise
             time.sleep(espera)
 
 
-def _guardar_csv_atomico(data: pd.DataFrame, csv_path: Path) -> None:
+def _guardar_parquet_atomico(data: pd.DataFrame, parquet_path: Path) -> None:
     """Escribe a un .tmp y hace os.replace, para que un lector concurrente nunca
     vea el archivo truncado a mitad de escritura (mismo patrón que json_act)."""
-    tmp_path = csv_path.with_suffix(csv_path.suffix + '.tmp')
-    data.to_csv(tmp_path, index=False)
-    os.replace(tmp_path, csv_path)
+    tmp_path = parquet_path.with_suffix(parquet_path.suffix + '.tmp')
+    data.to_parquet(tmp_path, engine="pyarrow", compression="zstd",
+                    compression_level=9, index=False)
+    os.replace(tmp_path, parquet_path)
 
 
-def _mergear_con_historico(df: pd.DataFrame, csv_path: Path) -> pd.DataFrame:
+def _migrar_a_parquet(carpeta: Path) -> None:
+    """Migra históricos existentes, priorizando PKL sobre CSV, sin borrar originales."""
+    for extension in ('.pkl', '.csv'):
+        for origen in carpeta.glob(f'*{extension}'):
+            destino = origen.with_suffix('.parquet')
+            if destino.exists():
+                continue
+            data = pd.read_pickle(origen) if extension == '.pkl' else pd.read_csv(origen)
+            data['DateTime'] = pd.to_datetime(data['DateTime'])
+            _guardar_parquet_atomico(data, destino)
+            console.print(f'  Migrado: {origen.name} → {destino.name} ({len(data)} velas)')
+
+
+def _mergear_con_historico(df: pd.DataFrame, parquet_path: Path) -> pd.DataFrame:
     df['DateTime'] = pd.to_datetime(df['DateTime'])
-    if csv_path.exists():
-        data_old = _leer_csv_reintentos(csv_path)
+    if parquet_path.exists():
+        data_old = _leer_parquet_reintentos(parquet_path)
         data_old['DateTime'] = pd.to_datetime(data_old['DateTime'])
         return (pd.concat([df, data_old])
                 .drop_duplicates(subset=['DateTime'])
@@ -876,11 +890,11 @@ def descargar_datos(valores: list, carpeta_data: Path, verbose: bool = True):
         df.columns = ['DateTime', 'Open', 'High', 'Low', 'Close', 'Tick_Volume', 'Spread', 'Real_Volume']
 
         # Merge con histórico: los datos nuevos tienen prioridad para pisar la última vela abierta
-        csv_path = carpeta_data / f'{valor}.csv'
-        data = _mergear_con_historico(df, csv_path)
-        _guardar_csv_atomico(data, csv_path)
+        parquet_path = carpeta_data / f'{valor}.parquet'
+        data = _mergear_con_historico(df, parquet_path)
+        _guardar_parquet_atomico(data, parquet_path)
         if verbose:
-            console.print(f'  Guardado: {csv_path.name} ({len(data)} velas, último: {df["DateTime"].iloc[-1]})')
+            console.print(f'  Guardado: {parquet_path.name} ({len(data)} velas, último: {df["DateTime"].iloc[-1]})')
 
     mt5.shutdown()
 
@@ -895,10 +909,10 @@ def detectar_gap_bt_eth(carpeta_data: Path, fecha_desde: datetime.datetime,
     `Data/` con historia truncada tras un sync de OneDrive."""
     gap_mas_antiguo = None
     for valor in _CRYPTO:
-        csv_path = carpeta_data / f'{valor}.csv'
-        if not csv_path.exists():
+        parquet_path = carpeta_data / f'{valor}.parquet'
+        if not parquet_path.exists():
             continue
-        df = _leer_csv_reintentos(csv_path)
+        df = _leer_parquet_reintentos(parquet_path)
         df['DateTime'] = pd.to_datetime(df['DateTime'])
         df = df[df['DateTime'] >= fecha_desde].sort_values('DateTime').reset_index(drop=True)
         if len(df) < 2:
@@ -914,16 +928,16 @@ def detectar_gap_bt_eth(carpeta_data: Path, fecha_desde: datetime.datetime,
 def detectar_falta_historico_inicial(carpeta_data: Path, valor: str,
                                       fecha_inicial: datetime.datetime,
                                       margen_dias: int = 5) -> bool:
-    """True si `{valor}.csv` no existe, o si su primera vela es posterior a
+    """True si `{valor}.parquet` no existe, o si su primera vela es posterior a
     `fecha_inicial + margen_dias` — señal de que el activo es nuevo (nunca se corrió
     backfill) y le falta historia desde el comienzo. A diferencia de `detectar_gap_bt_eth`
     (huecos intra-serie, solo BTC/ETH por ser 24/7), esto aplica a cualquier activo: no
     hay ambigüedad de huecos de fin de semana al mirar solo el borde inicial de la serie.
     El margen absorbe que FECHA_INICIAL pueda caer en un día sin vela (feriado/fin de semana)."""
-    csv_path = carpeta_data / f'{valor}.csv'
-    if not csv_path.exists():
+    parquet_path = carpeta_data / f'{valor}.parquet'
+    if not parquet_path.exists():
         return True
-    df = _leer_csv_reintentos(csv_path)
+    df = _leer_parquet_reintentos(parquet_path)
     if len(df) == 0:
         return True
     primera_vela = pd.to_datetime(df['DateTime']).min()
@@ -933,7 +947,7 @@ def detectar_falta_historico_inicial(carpeta_data: Path, valor: str,
 def backfill_historico(valores: list, carpeta_data: Path, fecha_desde: datetime.datetime):
     """Trae el historial H1 completo disponible en el broker desde `fecha_desde` hasta hoy
     (vía copy_rates_range, sin el tope de 1000 velas de descargar_datos) y lo mergea con el
-    CSV existente. Uso puntual (`--backfill`), no se llama desde el loop normal."""
+    Parquet existente. Uso puntual (`--backfill`), no se llama desde el loop normal."""
     import MetaTrader5 as mt5
 
     if not mt5.initialize():
@@ -974,10 +988,10 @@ def backfill_historico(valores: list, carpeta_data: Path, fecha_desde: datetime.
         df['time'] = pd.to_datetime(df['time'], unit='s')
         df.columns = ['DateTime', 'Open', 'High', 'Low', 'Close', 'Tick_Volume', 'Spread', 'Real_Volume']
 
-        csv_path = carpeta_data / f'{valor}.csv'
-        data = _mergear_con_historico(df, csv_path)
-        _guardar_csv_atomico(data, csv_path)
-        console.print(f'  Guardado: {csv_path.name} ({len(data)} velas totales, {len(df)} traídas del broker, '
+        parquet_path = carpeta_data / f'{valor}.parquet'
+        data = _mergear_con_historico(df, parquet_path)
+        _guardar_parquet_atomico(data, parquet_path)
+        console.print(f'  Guardado: {parquet_path.name} ({len(data)} velas totales, {len(df)} traídas del broker, '
                       f'rango {data["DateTime"].min()} → {data["DateTime"].max()})')
 
     mt5.shutdown()
@@ -993,9 +1007,14 @@ def descargar_datos_minuto(valores: list, carpeta_data_minuto: Path, verbose: bo
         if verbose:
             console.print(f'\nDescargando M1 {valor}...')
         mt5.symbol_select(valor, True)
-        rates = mt5.copy_rates_from_pos(valor, mt5.TIMEFRAME_M1, 0, 1000)
+        fecha_desde = datetime.datetime(2022, 1, 1, tzinfo=datetime.timezone.utc)
+        fecha_hasta = datetime.datetime.now(datetime.timezone.utc)
+        rates = mt5.copy_rates_range(
+            valor, mt5.TIMEFRAME_M1,
+            int(fecha_desde.timestamp()), int(fecha_hasta.timestamp())
+        )
 
-        if rates is None:
+        if rates is None or len(rates) == 0:
             if verbose:
                 console.print(f'  Sin datos para {valor}, skip')
             continue
@@ -1010,11 +1029,11 @@ def descargar_datos_minuto(valores: list, carpeta_data_minuto: Path, verbose: bo
 
         df.columns = ['DateTime', 'Open', 'High', 'Low', 'Close', 'Tick_Volume', 'Spread', 'Real_Volume']
 
-        csv_path = carpeta_data_minuto / f'{valor}.csv'
-        data = _mergear_con_historico(df, csv_path)
-        _guardar_csv_atomico(data, csv_path)
+        parquet_path = carpeta_data_minuto / f'{valor}.parquet'
+        data = _mergear_con_historico(df, parquet_path)
+        _guardar_parquet_atomico(data, parquet_path)
         if verbose:
-            console.print(f'  Guardado: {csv_path.name} ({len(data)} velas M1, último: {df["DateTime"].iloc[-1]})')
+            console.print(f'  Guardado: {parquet_path.name} ({len(data)} velas M1, último: {df["DateTime"].iloc[-1]})')
 
     mt5.shutdown()
 
@@ -1131,7 +1150,7 @@ def _preparar_valor_N(valor: str, N: int, carpeta_data: Path,
                       carpeta_n_prod: Path, carpeta_n_bt: Path = None,
                       fecha_hora_max=None, estado_compartido=None, verbose: bool = True,
                       params_soporte: dict = None, warm_start: bool = True):
-    """Carga y prepara todo lo necesario para optimizar un combo (valor, N): CSV,
+    """Carga y prepara todo lo necesario para optimizar un combo (valor, N): Parquet,
     warm start, obtener_df_extremos (el paso caro: calcular_distancias) y FO_ref.
 
     fecha_hora_max: datetime opcional. Si se pasa, modo backtesting — filtra datos hasta
@@ -1157,15 +1176,15 @@ def _preparar_valor_N(valor: str, N: int, carpeta_data: Path,
     if estado_compartido is not None:
         estado_compartido[llave] = (0, 0, 0.0, 'preparando')
 
-    csv_path = carpeta_data / f'{valor}.csv'
-    if not csv_path.exists():
+    parquet_path = carpeta_data / f'{valor}.parquet'
+    if not parquet_path.exists():
         if verbose:
-            print(f'  CSV no encontrado: {csv_path}, skip')
+            print(f'  Parquet no encontrado: {parquet_path}, skip')
         if estado_compartido is not None:
-            estado_compartido[llave] = (0, 0, 0.0, 'sin CSV')
+            estado_compartido[llave] = (0, 0, 0.0, 'sin Parquet')
         return None
 
-    df = pd.read_csv(csv_path)
+    df = _leer_parquet_reintentos(parquet_path)
     df = df.sort_values('DateTime').drop_duplicates(subset=['DateTime']).reset_index(drop=True)
     df['DateTime'] = pd.to_datetime(df['DateTime'])
     df = df[df['DateTime'] >= FECHA_INICIAL].reset_index(drop=True)
@@ -1432,7 +1451,7 @@ _FASES = {
     'enviando al pool': 'Enviando al pool de procesos',
     'preparando': 'Preparando',
     'iniciando': 'Iniciando optimizador',
-    'sin CSV': 'Sin CSV',
+    'sin Parquet': 'Sin Parquet',
     'sin datos': 'Sin datos',
     'rango degenerado': 'Rango de precio degenerado',
     'actualizando data (hora)': 'Actualizando data por hora',
@@ -1541,14 +1560,14 @@ def _info_previa_combo(v: str, n: int, carpeta_data: Path, carpeta_n_prod: Path)
     """Diagnóstico pre-corrida (rango de precios, warm start, FO previa) para un combo —
     se imprime desde el hilo del activo (proceso principal) porque los workers del
     ProcessPoolExecutor tienen stdout silenciado (ver comentario al inicio del archivo)."""
-    csv_path = carpeta_data / f'{v}.csv'
+    parquet_path = carpeta_data / f'{v}.parquet'
     lineas_out = [f'\n{"="*55}\nProcesando {v} N={n}']
-    if not csv_path.exists():
-        lineas_out.append(f'  CSV no encontrado: {csv_path}')
+    if not parquet_path.exists():
+        lineas_out.append(f'  Parquet no encontrado: {parquet_path}')
         with _stdout_lock:
             console.print('\n'.join(lineas_out))
         return
-    df_info = pd.read_csv(csv_path, usecols=['DateTime', 'Close'])
+    df_info = _leer_parquet_reintentos(parquet_path)[['DateTime', 'Close']]
     df_info['DateTime'] = pd.to_datetime(df_info['DateTime'])
     df_info = (df_info.sort_values('DateTime').drop_duplicates(subset=['DateTime'])
                .reset_index(drop=True))
@@ -1726,12 +1745,12 @@ def _ciclo_activo(valor: str, n_list: list, carpeta_data: Path, carpeta_data_min
                     except Exception as e:
                         _log_error(CARPETA_LOGS, f'Descarga M1 falló para {valor}, continuando', e)
 
-                csv_h1 = carpeta_data / f'{valor}.csv'
-                if csv_h1.exists():
+                parquet_h1 = carpeta_data / f'{valor}.parquet'
+                if parquet_h1.exists():
                     try:
                         for n in n_list:
                             estado_compartido[f'{valor}_{n}'] = (0, 0, None, 'actualizando X3')
-                        df_v = pd.read_csv(csv_h1)
+                        df_v = _leer_parquet_reintentos(parquet_h1)
                         n_prod = n_sizes_ejecucion.get(valor, 120)
                         json_path = carpeta_n_prod / f'{valor}_{n_prod}.json'
                         conjunto_n_v = (set(json.load(open(json_path)))
@@ -1844,7 +1863,7 @@ if __name__ == '__main__':
     parser.add_argument('--backfill', type=str, default=None, metavar='YYYY-MM-DD',
                         help='Trae historial H1 completo desde esta fecha vía MT5 '
                              '(copy_rates_range, sin tope de 1000 velas), lo mergea '
-                             'con el CSV existente y termina. No entra al loop.')
+                             'con el Parquet existente y termina. No entra al loop.')
     args = parser.parse_args()
 
     if T_UPDATE_CICLO_X0 % T_UPDATE_O0 != 0:
@@ -1854,6 +1873,9 @@ if __name__ == '__main__':
     CARPETA_DATA.mkdir(parents=True, exist_ok=True)
     CARPETA_DATA_MINUTO.mkdir(parents=True, exist_ok=True)
     CARPETA_N_PROD.mkdir(parents=True, exist_ok=True)
+
+    _migrar_a_parquet(CARPETA_DATA)
+    _migrar_a_parquet(CARPETA_DATA_MINUTO)
 
     if args.backfill:
         fecha_desde = datetime.datetime.strptime(args.backfill, '%Y-%m-%d')

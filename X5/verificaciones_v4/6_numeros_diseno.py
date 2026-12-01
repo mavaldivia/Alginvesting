@@ -8,7 +8,7 @@ for mes, g in d.groupby('mes'):
     print(mes, 'configuraciones que pierden pero con suma > 0:', int(((g.resultado_usd < 0) & (g.suma > 0)).sum()),
           '| misma mejor configuracion:', g.resultado_usd.idxmax() == g.suma.idxmax())
 
-x = pd.read_csv('Data/BTCUSD.csv', parse_dates=['DateTime']).drop_duplicates('DateTime')
+x = pd.read_parquet('Data/BTCUSD.parquet').drop_duplicates('DateTime')
 x = x.sort_values('DateTime').set_index('DateTime')['2022-01-01':]
 for t, t2 in [('2022-12-01', '2025-02-01'), ('2025-01-01', '2022-12-01')]:
     c, w = x[:t].Close.iloc[-1], x[t2:].iloc[:720]

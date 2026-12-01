@@ -31,7 +31,7 @@ CLAUDE.md, docs        ←─────────────     (no tiene 
 
 | Archivo | Propósito |
 |---|---|
-| `X0_data_supports.py` | **Etapa 1**: Descarga/actualiza CSVs de precios vía MT5 + llama X2 (score fundamental) y X3 (features técnicas). **Etapa 2**: Encuentra los N soportes/resistencias óptimos y los guarda en `resources/conjuntos_N/` como JSON. `--opcion 0/1/2` |
+| `X0_data_supports.py` | **Etapa 1**: Descarga/actualiza los Parquet de precios (H1 y M1) vía MT5 + llama X2 (score fundamental) y X3 (features técnicas). **Etapa 2**: Encuentra los N soportes/resistencias óptimos y los guarda en `resources/conjuntos_N/` como JSON. `--opcion 0/1/2` |
 | `X1_trading.py` | Loop semi-automático (`while True`): lee soportes, gestiona buy limits en MT5, trailing stop, y cierra posiciones si pérdida > `PERDIDA_MAX`. Usa los parámetros estáticos de `config.py` (`TIPO_EJECUCION = "est"`). |
 | `reglas_ordenes.py` | Receta única de órdenes: las decisiones de X1 como funciones sin bróker, para el simulador X5 v4. X1 manda y todavía no la importa (`[X5V4-F1]`): si cambia una regla en X1, cambiarla aquí; `tests/` corre el loop real de X1 sobre un MetaTrader5 simulado y detecta la diferencia. Reglas: `docs/plans/x5v4_reglas_ordenes.md`. |
 | `X4_v4_recolector.py` | Simulador de un periodo para X5 v4 (un activo, soportes fijos, sin stop-out, spread 0): decide con `reglas_ordenes`, toma de X4 la carga de datos y el ajuste de los minutos (`_escalar_bloque_m1`) y usa minutos solo si el orden dentro de la hora cambia el resultado: los reales de esa hora o, si no existen, los de una hora real parecida (clase `Minutos`; X4 sigue con 60 minutos al azar). Cada compra es una OA aparte. Pruebas: `tests/test_x4_v4_recolector.py`. Todavía no muestrea ni guarda (`[X5V4-A4]`/`[A5]`). |
@@ -50,8 +50,8 @@ X4 (backtesting) y X5 (surrogate model / exploración) nunca reimplementan el al
 
 | Carpeta | Contenido |
 |---|---|
-| `Data/` | CSVs OHLCV H1 por activo (BTCUSD, ETHUSD, TSLA, GOOGL, NVDA, AMZN, MSFT) — actualizados por X0, fuera de git |
-| `Data_minuto/` | CSVs OHLCV M1 por activo — usados por X4 para simulación intra-vela; se alimentan incrementalmente igual que `Data/`. Fuera de git (regenerables). |
+| `Data/` | Parquet OHLCV H1 por activo (`{VALOR}.parquet`) (BTCUSD, ETHUSD, TSLA, GOOGL, NVDA, AMZN, MSFT) — actualizados por X0, fuera de git |
+| `Data_minuto/` | Parquet OHLCV M1 por activo, desde 2022 — usados por X4 para simulación intra-vela; se alimentan incrementalmente igual que `Data/`. Fuera de git (regenerables). |
 | `resources/conjuntos_N/` | JSONs por activo — `{VALOR}_{N}.json` (soportes producción, leído por X1, flusheado cada `T_UPDATE_O0` min), `{VALOR}_{N}_bt.json` (cache bt: `{datetime: [soportes], ...}`) — generados, fuera de git |
 | `resources/x0/` | `logs/` (JSONs de convergencia por combo) y `plots/` (FO, Soportes) — generados en Windows, fuera de git |
 | `resources/x2/` | Scores fundamentales (`scores.json`), historial (`x2_history.json`), guard de día (`x2_last_run.json`) — generados en Windows, fuera de git |
@@ -184,7 +184,7 @@ valores = ['BTCUSD', 'ETHUSD', 'TSLA', 'GOOGL', 'NVDA', 'AMZN', 'MSFT']
 ## Entorno
 
 - Conda: `revenAI` (Python 3.11)
-- Librerías clave: `MetaTrader5`, `yfinance`, `pandas`, `numpy`, `matplotlib`, `mplfinance`
+- Librerías clave: `MetaTrader5`, `yfinance`, `pandas`, `pyarrow`, `numpy`, `matplotlib`, `mplfinance`
 - En Windows: requiere MT5 instalado y cuenta de broker configurada
 - En Mac: desarrollo solo (MT5 no disponible en macOS)
 

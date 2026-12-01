@@ -920,3 +920,11 @@ Pre-registro: (1) cada configuración se compara contra la actual (`A`=3, `facto
 **Criterios de implementación (Claude):** hora real utilizable con al menos 55 minutos (las incompletas casi nunca calzan con su H1); 30 vecinas; semilla por (semilla, activo, ts); las velas multiplicadas conservan su fecha original. X4 no se tocó (sigue al azar), así el piloto se sigue reproduciendo.
 
 **Pendiente (Mauricio):** (e) cómo recorrer cada minuto; revisar si MT5 entrega minutos de todo el horizonte (el simulador los usa solos al estar en `Data_minuto`; X4, que sortea de todo ese archivo, cambiaría sus resultados). No se recolecta antes de decidir (e).
+
+## 2026-11-30 — Datos de precios en Parquet (H1 y M1)
+
+**Decisión (Mauricio):** X0 guarda y lee `Data/` y `Data_minuto/` en Parquet (zstd 9), migra los CSV/PKL existentes sin borrarlos y trae los minutos desde 2022-01-01 con `copy_rates_range`. X4 (y X4_v4 a través de él) lee Parquet, sin respaldo a CSV. **Descartado:** CSV.
+
+**Al integrar (Claude):** el X0 entregado partía de una copia anterior; se volvieron a aplicar `P_max = max(High)` y la duración con `time.monotonic()`.
+
+**Datos de BTCUSD revisados:** H1 43.039 velas (2022-01-01 03:00 a 2026-12-01 00:00); M1 2.580.758 (2022-01-01 00:00 a 2026-11-30 20:14). El OHLC calza salvo la hora incompleta del final de los minutos; 65 velas H1 tienen menos de 55 minutos (4 sin ninguno).

@@ -2672,3 +2672,12 @@ Claude: agregado `[P0-1]` en `Prioridad_0`. `[X5V4-A3]` sigue abierto: falta dec
 Mauricio: pidió que `docs/context/prompts.md` esté en `.gitignore`. `/guardar`.
 Claude: lo agregó a `.gitignore` y lo sacó del seguimiento de git (el archivo queda en el Mac). Al hacer `git pull` en Windows se borra la copia de allá; las versiones antiguas siguen en el historial de GitHub.
 (Cierre: 2026-11-30 22:21)
+
+## SECCIÓN 327
+Mauricio: revisó los pendientes con `/todos` y eligió `[P0-1]`; dejó un X0 nuevo y los minutos de BTCUSD en Parquet, pidió moverlos y avisó que minutos y velas por hora quedan en `.parquet`. Luego dejó las velas por hora en `Data/`.
+Claude: reemplazó `scripts/X0_data_supports.py` y movió el parquet a `Data_minuto/`. El X0 entregado partía de una copia antigua, así que volvió a aplicar `P_max = max(High)` y la duración con `time.monotonic()`.
+Claude: X4 (y X4_v4 a través de él) y dos verificaciones leen Parquet. H1 (43.039 velas) y minutos (2.580.758) calzan; carga de 0,8 s y 1,2 GB; 22 pruebas pasan; X3 da la misma salida.
+Claude: dejó anotado que X0 vuelve a pedir todos los minutos desde 2022 en cada ciclo (propuso pedir solo desde el último guardado y bajar la compresión) y que en Windows conviene descartar el X0 local antes de `git pull`.
+Mauricio: borró el resto de `Data/`; las pruebas se hacen solo con BTC. Con `/cerrado`, aprobó mover la repetición de las comprobaciones con minutos reales a `[X5V4-A3]`.
+Claude: cerró `[P0-1]` en `done.md` y sumó a `[X5V4-A3]` la repetición de (b) a (d) y la comparación con la hora parecida.
+(Cierre: 2026-11-30 22:31)

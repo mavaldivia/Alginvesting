@@ -44,7 +44,7 @@ Detalle de cada ítem en [`docs/tracking/todos.md`](docs/tracking/todos.md), sec
 ### Flujo actual (parámetros estáticos de `config.py`)
 
 ```
-X0 — Etapa 1: Descarga/actualiza CSVs OHLCV desde MT5
+X0 — Etapa 1: Descarga/actualiza OHLCV H1 y M1 (Parquet) desde MT5
 X0 — Etapa 2: Búsqueda de N soportes óptimos por activo → resources/conjuntos_N/{VALOR}_{N}.json
 X1 — Loop: Lee soportes → Gestiona buy limits → Trailing stop → Cierra si pérdida > PERDIDA_MAX
              (parámetros de config.py — estáticos)
@@ -122,8 +122,8 @@ scripts/
   agregar_valor.ipynb    # Interrogatorio para integrar un activo nuevo: escribe en config.py y X2_fundamentals.py
 tests/                   # MetaTrader5 simulado, pruebas de la receta contra el loop de X1 y del simulador X5 v4 (`python -m pytest tests -q`)
 X5/                      # X5 nuevo: informe, contexto, propuesta v4 (transcripción y respuesta v2) y verificaciones_v4/ (pruebas)
-Data/                    # CSVs OHLCV H1 por activo — fuera de git (se generan en Windows)
-Data_minuto/             # CSVs OHLCV M1 — para simulación intra-vela en X4 y X4_v4, fuera de git
+Data/                    # Parquet OHLCV H1 por activo — fuera de git (se generan en Windows)
+Data_minuto/             # Parquet OHLCV M1 — para simulación intra-vela en X4 y X4_v4, fuera de git
 resources/               # Todo generado en Windows, fuera de git
   conjuntos_N/           # {VALOR}_{N}.json (producción) y {VALOR}_{N}_bt.json (cache backtesting)
   x0/logs/               # Logs de convergencia por combo {valor}_{N}.jsonl (append-only) + diag_conjunto_N/ (diagnóstico de crashes por tamaño de conjunto_N) + errores.log (traceback completo de errores del ciclo principal)
@@ -191,7 +191,7 @@ conda activate revenAI
 
 Requiere MetaTrader5 instalado (solo Windows) con cuenta de broker configurada.
 
-Librerías clave: `MetaTrader5`, `yfinance`, `pandas`, `numpy`, `matplotlib`, `mplfinance`, `rich`
+Librerías clave: `MetaTrader5`, `yfinance`, `pandas`, `pyarrow`, `numpy`, `matplotlib`, `mplfinance`, `rich`
 
 ---
 
@@ -212,7 +212,7 @@ python scripts/X0_data_supports.py --opcion 2
 python scripts/X0_data_supports.py --ciclos 5
 
 # Backfill puntual: trae historial H1 completo desde una fecha vía MT5
-# (copy_rates_range, sin el tope de 1000 velas), mergea con el CSV existente y termina
+# (copy_rates_range, sin el tope de 1000 velas), mergea con el Parquet existente y termina
 python scripts/X0_data_supports.py --backfill 2015-01-01
 
 # Ejecutar loop de trading
@@ -228,6 +228,7 @@ python scripts/X2_fundamentals.py --forzar
 ---
 
 ## Changelog
+- **2026-11-30** — feat(x0,x4): precios H1 y minutos en Parquet y cierre de P0-1
 - **2026-11-30** — chore(git): docs/context/prompts.md fuera de git
 - **2026-11-30** — feat(x5-v4): comprobación del simulador y minutos reales o de hora parecida
 - **2026-11-30** — feat(x5-v4): núcleo del simulador X4_v4_recolector y sus pruebas

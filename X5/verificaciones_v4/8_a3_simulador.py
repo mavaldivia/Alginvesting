@@ -38,7 +38,7 @@ def iniciar():
     global H1, M1, MINUTOS
     with contextlib.redirect_stdout(io.StringIO()):
         H1, MINUTOS = r.cargar_datos(ACTIVO)
-    M1 = pd.read_csv(gc.CARPETA_DATA_MINUTO / f'{ACTIVO}.csv', parse_dates=['DateTime'])
+    M1 = pd.read_parquet(gc.CARPETA_DATA_MINUTO / f'{ACTIVO}.parquet')
 
 
 class Fuente:
