@@ -1031,13 +1031,13 @@ def trailing_stop(actual_OA: list, valor: str, a: float, b: float,
     return sl_modificado
 
 
-def cerrar_posicion(orden, valor: str, lotajes: dict):
-    """Cierra una posición abierta a precio de mercado (bid)."""
+def cerrar_posicion(orden, valor: str):
+    """Cierra una posición abierta a precio de mercado (bid), con su propio volumen."""
     precio = obtener_precio_actual(valor, modo='B')
     request = {
         'action': mt5.TRADE_ACTION_DEAL,
         'symbol': valor,
-        'volume': lotajes[valor],
+        'volume': orden.volume,
         'type': mt5.ORDER_TYPE_SELL,
         'position': orden.ticket,
         'price': precio,
@@ -1055,8 +1055,7 @@ def cerrar_posicion(orden, valor: str, lotajes: dict):
         print(f'  Posición cerrada por perdida_max: {_fmt_valor(valor)} ticket={orden.ticket}  lotaje={orden.volume}  @ {precio:.2f}')
 
 
-def controlar_perdida_max(actual_OA: list, valor: str,
-                           lotajes: dict, perdida_max: float):
+def controlar_perdida_max(actual_OA: list, valor: str, perdida_max: float):
     """Cierra cualquier posición abierta cuya pérdida actual supere perdida_max USD.
 
     perdida_max se escala por el multiplicador de lotaje real de esa posición
@@ -1071,7 +1070,7 @@ def controlar_perdida_max(actual_OA: list, valor: str,
         perdida = (Pi - P0) * L
         if perdida > perdida_max_efectivo:
             print(f'  PERDIDA_MAX alcanzada: {_fmt_valor(valor)} lotaje={orden.volume} Pi={Pi:.2f} P0={P0:.2f} pérdida={perdida:.2f} USD')
-            cerrar_posicion(orden, valor, lotajes)
+            cerrar_posicion(orden, valor)
 
 
 def informacion(valores: list, n_sizes: dict, a: dict):
@@ -1277,7 +1276,7 @@ if __name__ == '__main__':
                             pausar_reemplazo_global_prev = True
 
                         # D: Cierre por pérdida máxima
-                        controlar_perdida_max(actual_OA, valor, LOTAJES, PERDIDA_MAX[valor])
+                        controlar_perdida_max(actual_OA, valor, PERDIDA_MAX[valor])
 
                     except FileNotFoundError as e:
                         # Conjunto_N aún no generado por X0 (activo nuevo o config.py

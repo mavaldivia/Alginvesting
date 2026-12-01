@@ -154,9 +154,6 @@
 - [ ] **[X5V4-F1] X1 usa la receta**: mismas órdenes que antes (pruebas de `[A1]`), en rama aparte. Actualizar `CLAUDE.md`, que hoy dice que X4 no reimplementa la lógica de X1. (I:8 C:4 H:7 → 1.87) [dep: X5V4-E2]
   - Claude: cambiar X1 y mostrar las pruebas.
   - Mauricio: aprobar antes de unir a `master`.
-- [ ] **[X5V4-F2] Lote al cerrar por pérdida máxima (X1)**: `cerrar_posicion` vende el lote de `config.py` y no el de la posición. **Por confirmar**; no depende del resto y se puede adelantar. (I:6 C:1 H:3 → 4.24) [dep: —]
-  - Claude: usar el volumen de la posición y probarlo.
-  - Mauricio: decidir si se corrige.
 - [ ] **[X5V4-F3] Parámetros dinámicos a X1, demo y real**: publicar las decisiones para que X1 las lea (con respaldo a `config.py`), probar en cuenta demo y recién después en real. (I:9 C:4 H:6 → 1.84) [dep: X5V4-F1]
   - Claude: implementar la publicación y la lista de qué mirar.
   - Mauricio: correr en Windows en demo y confirmar el paso a real.

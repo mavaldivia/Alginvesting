@@ -120,7 +120,7 @@ scripts/
   limpiar_estructura.py  # Limpieza segura de carpetas fuera de la arquitectura vigente (útil en Windows tras reorganizar; ver --help)
   estructura_valida.json # Estructura de referencia (validas/opacas) para limpiar_estructura.py
   agregar_valor.ipynb    # Interrogatorio para integrar un activo nuevo: escribe en config.py y X2_fundamentals.py
-tests/                   # MetaTrader5 simulado, pruebas de la receta contra el loop de X1, del simulador X5 v4 y de la descarga de ticks (`python -m pytest tests -q`)
+tests/                   # MetaTrader5 simulado, pruebas de la receta contra el loop de X1, del simulador X5 v4, de la descarga de ticks y del cierre por pérdida máxima de X1 (`python -m pytest tests -q`)
 X5/                      # X5 nuevo: informe, contexto, propuesta v4 (transcripción y respuesta v2) y verificaciones_v4/ (pruebas)
 Data/                    # Parquet OHLCV H1 por activo — fuera de git (se generan en Windows)
 Data_minuto/             # Parquet OHLCV M1 — para simulación intra-vela en X4 y X4_v4, fuera de git
@@ -234,6 +234,7 @@ python scripts/X2_fundamentals.py --forzar
 ---
 
 ## Changelog
+- **2026-12-01** — fix(x1): cierre por pérdida máxima vende el volumen de la posición (X5V4-F2)
 - **2026-12-01** — feat(x0,x5-v4): ticks en Data_ticks y simulador con minutos reales por dirección
 - **2026-11-30** — feat(x0,x4): precios H1 y minutos en Parquet y cierre de P0-1
 - **2026-11-30** — chore(git): docs/context/prompts.md fuera de git

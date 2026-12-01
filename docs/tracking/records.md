@@ -2693,3 +2693,11 @@ Mauricio: aprobó bajar ticks, agregados a X0 como los minutos en `Data_ticks/`,
 Claude: `descargar_datos_ticks` en X0 (`--ticks`, BTCUSD desde 2026-09-01, solo lo que falta; probada con MetaTrader5 falso, no en Windows). `X4_v4` recorre cada vela según su dirección: 400 configuraciones iguales al recorrido completo, 29 pruebas pasan.
 Mauricio: `/guardar`. `[X5V4-A3]` sigue abierto hasta comparar la regla con los ticks.
 (Cierre: 2026-12-01 00:27)
+
+## SECCIÓN 329
+Mauricio: `/todos`, sección X5_V4 (27 pendientes), y pidió trabajar el ítem 1 (`[X5V4-A3]`), luego el 2 (`[X5V4-A4]`) mientras llegan los ticks, y finalmente `[X5V4-F2]`.
+Claude: verificó que `X5V4-A2` está `[x]` y mostró las labores de A3. `Data_ticks/` no existe en el Mac, así que falta medir con ticks qué regla de recorrido de cada minuto se acerca más (punto (e)); depende de que Mauricio corra `X0 --ticks` en Windows. A4 depende de A3 abierto: no se avanzó, se ofrecieron F2, F5 y C1 (sin dependencias pendientes).
+Mauricio: eligió `[X5V4-F2]`.
+Claude: confirmó el defecto: `cerrar_posicion` vendía `lotajes[valor]` de `config.py` y no el volumen de la posición (`scripts/X1_trading.py:1040`). Ahora usa `orden.volume`; se quitó el parámetro `lotajes` de `cerrar_posicion` y de `controlar_perdida_max`. Prueba nueva `tests/test_x1_cierre_perdida_max.py` (posición con el doble del lote de `config.py`): falla con el código viejo (0,01 en vez de 0,02) y pasa con el arreglo; 30 pruebas pasan sobre MetaTrader5 simulado, no probado en Windows. Al comprobar el fallo dejé X1 con la versión vieja y la restauración falló una vez; se restauró desde el respaldo y el diff final es solo el cambio.
+Mauricio: `/guardar`. `[X5V4-F2]` se movió de `todos.md` a `done.md`; A3 queda abierto y A4 sin trabajar.
+(Cierre: 2026-12-01 19:56)
