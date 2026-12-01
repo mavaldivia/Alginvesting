@@ -44,7 +44,7 @@ Detalle de cada ítem en [`docs/tracking/todos.md`](docs/tracking/todos.md), sec
 ### Flujo actual (parámetros estáticos de `config.py`)
 
 ```
-X0 — Etapa 1: Descarga/actualiza OHLCV H1 y M1 (Parquet) desde MT5
+X0 — Etapa 1: Descarga/actualiza OHLCV H1 y M1, y ticks de VALORES_TICKS (Parquet), desde MT5
 X0 — Etapa 2: Búsqueda de N soportes óptimos por activo → resources/conjuntos_N/{VALOR}_{N}.json
 X1 — Loop: Lee soportes → Gestiona buy limits → Trailing stop → Cierra si pérdida > PERDIDA_MAX
              (parámetros de config.py — estáticos)
@@ -113,17 +113,18 @@ scripts/
   market_status.py       # Estado de mercado por activo (abierto/pre-market/cerrado; acciones USA por horario NY + tick fresco) y próximo cambio de estado, vía MT5
   X4_backtester.py       # Backtester histórico (vela a vela, con intra-vela M1)
   X4B_crear_version_backtesting.py  # Scaffolding de una versión de X4
-  X4_v4_recolector.py    # Simulador de un periodo para X5 v4: soportes fijos, decide con reglas_ordenes, minutos reales o de hora parecida (todavía no muestrea ni guarda)
+  X4_v4_recolector.py    # Simulador de un periodo para X5 v4: soportes fijos, decide con reglas_ordenes, minutos reales y cada vela recorrida según su dirección (todavía no muestrea ni guarda)
   X5_piloto.py           # Piloto de X5: soportes semanales guardados + grilla de A, factor_B, pérdida máxima y tope de OA sobre X4
   reglas_ordenes.py      # Receta única de órdenes: las decisiones de X1 sin bróker, para el simulador X5 v4 (X1 aún no la importa)
   config.py              # Parámetros centralizados (rutas, VALORES, n_sizes, algoritmo, trading)
   limpiar_estructura.py  # Limpieza segura de carpetas fuera de la arquitectura vigente (útil en Windows tras reorganizar; ver --help)
   estructura_valida.json # Estructura de referencia (validas/opacas) para limpiar_estructura.py
   agregar_valor.ipynb    # Interrogatorio para integrar un activo nuevo: escribe en config.py y X2_fundamentals.py
-tests/                   # MetaTrader5 simulado, pruebas de la receta contra el loop de X1 y del simulador X5 v4 (`python -m pytest tests -q`)
+tests/                   # MetaTrader5 simulado, pruebas de la receta contra el loop de X1, del simulador X5 v4 y de la descarga de ticks (`python -m pytest tests -q`)
 X5/                      # X5 nuevo: informe, contexto, propuesta v4 (transcripción y respuesta v2) y verificaciones_v4/ (pruebas)
 Data/                    # Parquet OHLCV H1 por activo — fuera de git (se generan en Windows)
 Data_minuto/             # Parquet OHLCV M1 — para simulación intra-vela en X4 y X4_v4, fuera de git
+Data_ticks/              # Parquet de ticks (Bid/Ask) de VALORES_TICKS — fuera de git
 resources/               # Todo generado en Windows, fuera de git
   conjuntos_N/           # {VALOR}_{N}.json (producción) y {VALOR}_{N}_bt.json (cache backtesting)
   x0/logs/               # Logs de convergencia por combo {valor}_{N}.jsonl (append-only) + diag_conjunto_N/ (diagnóstico de crashes por tamaño de conjunto_N) + errores.log (traceback completo de errores del ciclo principal)
@@ -163,6 +164,8 @@ Otros/                   # Fuera de foco hoy: docs supersedidos, Alginvesting_ba
 | `T_UPDATE_CICLO_X0` | 60 (min) | Cadencia de refresco de data/X2/X3/distancias en producción |
 | `N_MAX_MODELS` | `len(VALORES)` (7) | Tope de combos corriendo a la vez en el pool de procesos compartido (None/0 = sin tope) |
 | `FECHA_INICIAL` | 2022-01-01 | Inicio de la ventana de precios usada para buscar soportes |
+| `VALORES_TICKS` | `['BTCUSD']` | Activos de los que X0 descarga ticks a `Data_ticks/` (lista vacía = ninguno) |
+| `FECHA_INICIAL_TICKS` | 2026-09-01 | Desde cuándo trae ticks la primera descarga |
 | `W_TENDENCIA` | 0.20 | Peso del score_tendencia en X2 |
 | `DIAS_TENDENCIA` | 30 | Ventana de comparación histórica en X2 |
 
@@ -179,7 +182,7 @@ Desarrollo + refactor  →  git push   →    git pull
                                           python scripts/X2_fundamentals.py
 ```
 
-MT5 solo disponible en Windows. El desarrollo ocurre en Mac. `Data/`, `Data_minuto/` y `resources/` están fuera de git: se generan y mantienen desde Windows. El backtesting (X4) se ejecuta en Mac, con copias de `Data/` y `Data_minuto/`; Windows se usa solo para lo que requiere MT5. Ver [`docs/context/guia_git_v2.md`](docs/context/guia_git_v2.md).
+MT5 solo disponible en Windows. El desarrollo ocurre en Mac. `Data/`, `Data_minuto/`, `Data_ticks/` y `resources/` están fuera de git: se generan y mantienen desde Windows. El backtesting (X4) se ejecuta en Mac, con copias de `Data/` y `Data_minuto/`; Windows se usa solo para lo que requiere MT5. Ver [`docs/context/guia_git_v2.md`](docs/context/guia_git_v2.md).
 
 ---
 
@@ -201,10 +204,10 @@ Librerías clave: `MetaTrader5`, `yfinance`, `pandas`, `pyarrow`, `numpy`, `matp
 # Solo actualizar precios (sin recalcular soportes)
 python scripts/X0_data_supports.py --opcion 0
 
-# Actualizar precios + recalcular soportes
+# Recalcular soportes sin actualizar precios
 python scripts/X0_data_supports.py --opcion 1
 
-# Recalcular soportes sin actualizar precios
+# Actualizar precios + recalcular soportes (por defecto)
 python scripts/X0_data_supports.py --opcion 2
 
 # Por defecto corre en loop infinito (cada activo, de forma independiente).
@@ -214,6 +217,9 @@ python scripts/X0_data_supports.py --ciclos 5
 # Backfill puntual: trae historial H1 completo desde una fecha vía MT5
 # (copy_rates_range, sin el tope de 1000 velas), mergea con el Parquet existente y termina
 python scripts/X0_data_supports.py --backfill 2015-01-01
+
+# Solo ticks de VALORES_TICKS (Data_ticks/), y termina
+python scripts/X0_data_supports.py --ticks
 
 # Ejecutar loop de trading
 python scripts/X1_trading.py
@@ -228,6 +234,7 @@ python scripts/X2_fundamentals.py --forzar
 ---
 
 ## Changelog
+- **2026-12-01** — feat(x0,x5-v4): ticks en Data_ticks y simulador con minutos reales por dirección
 - **2026-11-30** — feat(x0,x4): precios H1 y minutos en Parquet y cierre de P0-1
 - **2026-11-30** — chore(git): docs/context/prompts.md fuera de git
 - **2026-11-30** — feat(x5-v4): comprobación del simulador y minutos reales o de hora parecida

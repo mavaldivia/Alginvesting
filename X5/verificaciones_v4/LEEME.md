@@ -16,7 +16,8 @@ Necesitan los soportes guardados del piloto (`resources/x5/piloto/`). El 4 debe 
 El 7 compara, vela por vela, el atajo de los minutos (actual y corregido) contra usar minutos siempre (`[X5V4-A2]`).
 
 El 8 comprueba el simulador (`[X5V4-A3]`); resultados en `A3_resultados.md`. Un paso por corrida:
-`atajo`, `suma`, `piloto`, `minuto`, `reales` o `bloques`.
+`atajo`, `suma`, `piloto`, `minuto`, `reales`, `proporcion` o `referencia`. El paso `bloques`, de cuando existía la hora parecida, está en el
+commit `6fc1c49`.
 
     caffeinate -i python X5/verificaciones_v4/8_a3_simulador.py piloto resources/x5/v4_a3
 

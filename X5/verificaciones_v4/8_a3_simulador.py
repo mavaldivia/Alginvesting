@@ -5,6 +5,8 @@
     piloto  (d) los 4 meses del piloto: de X4 al simulador, una diferencia a la vez
     minuto  (e) cuánto cambia el resultado según cómo se recorra cada minuto
     reales  (e) lo mismo contra minutos reales (2026-07 a 2026-10)
+    referencia  el simulador (por dirección, con atajos) contra el recorrido completo de cada minuto
+    proporcion  cuántas horas necesitan los minutos y cuánto pesa el orden dentro de cada minuto
 """
 import contextlib
 import copy
@@ -20,7 +22,6 @@ from pathlib import Path
 
 sys.path.insert(0, 'scripts')
 
-import numpy as np
 import pandas as pd
 
 import config as gc
@@ -29,6 +30,7 @@ import X4_v4_recolector as r
 import X5_piloto as piloto
 
 ACTIVO = 'BTCUSD'
+PROCESOS = 4  # con 5 años de minutos cada proceso ocupa cerca de 1 GB
 MESES_PILOTO = piloto.MESES
 CAPITAL = 3000.0
 H1 = M1 = MINUTOS = None
@@ -43,13 +45,13 @@ def iniciar():
 
 class Fuente:
     """Otra forma de elegir los minutos, para compararla con la del simulador (`MINUTOS`). Sin argumento: 60 minutos
-    al azar, como X4 (y como X4_v4 hasta el 2026-11-30)."""
+    al azar, como X4."""
 
-    def __init__(self, funcion=None):
-        self.funcion = funcion
+    def __init__(self, funcion=None, semilla=1):
+        self.funcion, self.semilla = funcion, semilla
 
-    def bloque(self, vela, activo, ts, semilla):
-        return (self.funcion or x4._bloque_m1)(M1, vela, activo, ts, semilla)
+    def bloque(self, vela, ts):
+        return (self.funcion or x4._bloque_m1)(M1, vela, ACTIVO, ts, self.semilla)
 
 
 def velas_del_mes(mes: str) -> pd.DataFrame:
@@ -63,7 +65,7 @@ def soportes_piloto(mes: str) -> list:
 
 
 def en_paralelo(funcion, tareas: list) -> list:
-    with ProcessPoolExecutor(7, initializer=iniciar) as ex:
+    with ProcessPoolExecutor(PROCESOS, initializer=iniciar) as ex:
         salida = []
         for i, res in enumerate(ex.map(funcion, tareas), 1):
             salida.append(res)
@@ -89,8 +91,7 @@ def configuracion_al_azar(i: int, con_tope: bool = True) -> dict:
 
 def simulador(c: dict, soportes=None, clase=r.Simulador, minutos=None, **extra):
     params = r.construir_params(ACTIVO, c['a'], c['factor_b'], c['pm'], c['tope'])
-    return clase(soportes if soportes is not None else c['soportes'], params, minutos or MINUTOS,
-                 c.get('semilla', c.get('i', 1)), **extra)
+    return clase(soportes if soportes is not None else c['soportes'], params, minutos or MINUTOS, **extra)
 
 
 # ─── (b) Atajo contra minutos siempre ──────────────────────────────────────────
@@ -182,6 +183,35 @@ def resumir_atajo(t: pd.DataFrame):
     print(t.loc[t.ejemplos != '[]', ['i', 'mes', 'A', 'tope', 'ejemplos']].head(8).to_string(index=False))
 
 
+def comparar_referencia(i: int) -> dict:
+    """El simulador contra una referencia sin atajos: todas las horas con minutos y cada minuto recorrido entero."""
+    c = configuracion_al_azar(i)
+    velas = velas_del_mes(c['mes'])
+    ref = simulador(c, clase=Recorrido, regla='direccion').correr(velas, usar_minutos=True)
+    sim = simulador(c).correr(velas)
+    tabla = ['compras', 'cerrado_usd', 'abierto_usd', 'peor_flotante_usd']
+    return {'i': i, 'mes': c['mes'], 'dif_usd': sim['resultado_usd'] - ref['resultado_usd'],
+            'operaciones': len(ref['operaciones']),
+            'ordenes_distintas': operaciones_de(sim) != operaciones_de(ref),
+            'soportes_distintos': int(((sim['soportes'][tabla] - ref['soportes'][tabla]).abs().max(axis=1) > 1e-6).sum()),
+            'max_oa_distinto': sim['max_oa'] != ref['max_oa']}
+
+
+def operaciones_de(res: dict) -> list:
+    t = res['operaciones']
+    return sorted(zip(t['soporte'], t['precio_apertura'].astype(float).round(6),
+                      t['precio_cierre'].astype(float).fillna(-1).round(6), t['motivo'].fillna(''),
+                      t['ts_apertura'].astype(str)))
+
+
+def referencia(salida: Path, n: int = 400):
+    t = pd.DataFrame(en_paralelo(comparar_referencia, list(range(n))))
+    t.to_csv(salida / 'a3_referencia.csv', index=False)
+    print(f'\nconfiguraciones={len(t)} operaciones={int(t.operaciones.sum())} | con órdenes distintas='
+          f'{int(t.ordenes_distintas.sum())}, soportes distintos={int(t.soportes_distintos.sum())}, máximo de OA '
+          f'distinto={int(t.max_oa_distinto.sum())}, mayor diferencia={t.dif_usd.abs().max():.4f} USD')
+
+
 # ─── (c) N soportes contra la suma de cada uno ─────────────────────────────────
 
 def comparar_suma(tarea) -> dict:
@@ -207,7 +237,7 @@ def comparar_suma(tarea) -> dict:
 
 def suma(salida: Path, n: int = 40):
     iniciar()
-    tareas = [(f'piloto {m}', {'mes': m, 'a': 3.0, 'factor_b': 0.5, 'pm': 200.0, 'tope': None, 'semilla': 1,
+    tareas = [(f'piloto {m}', {'mes': m, 'a': 3.0, 'factor_b': 0.5, 'pm': 200.0, 'tope': None,
                                'soportes': soportes_piloto(m)}) for m in MESES_PILOTO]
     tareas += [(f'azar {i}', configuracion_al_azar(i, con_tope=False)) for i in range(1000, 1000 + n)]
     t = pd.DataFrame(en_paralelo(comparar_suma, tareas))
@@ -227,8 +257,8 @@ def suma(salida: Path, n: int = 40):
 class ComoX4(r.Simulador):
     """El simulador con conductas de X4 encendidas. Con todas debe dar exactamente lo que da X4."""
 
-    def __init__(self, soportes, params, datos_m1, semilla, x4_flags=frozenset(), cfg=None):
-        super().__init__(soportes, params, datos_m1, semilla)
+    def __init__(self, soportes, params, datos_m1, x4_flags=frozenset(), cfg=None):
+        super().__init__(soportes, params, datos_m1)
         self.x = set(x4_flags)
         self.cfg_x4 = cfg
         if 'decimales' in self.x:
@@ -258,6 +288,8 @@ class ComoX4(r.Simulador):
     def _paso(self, ts, apertura, maximo, minimo, cierre):
         if not self.x:
             return super()._paso(ts, apertura, maximo, minimo, cierre)
+        if self.x == {'sin_direccion'}:
+            return self._tramo(ts, apertura, maximo, minimo, cierre)
         if 'al_cierre' not in self.x:
             maximo, minimo = max(maximo, cierre), min(minimo, cierre)
         self._llenar_oe(ts, apertura, minimo)
@@ -294,15 +326,16 @@ class ComoX4(r.Simulador):
         super().vela(ts, apertura, maximo, minimo, cierre, usar_minutos)
 
 
-TODAS = ('atajo_x4', 'decimales', 'pm_con_stop', 'oe_con_oa', 'fundir', 'al_cierre')
+TODAS = ('atajo_x4', 'decimales', 'pm_con_stop', 'oe_con_oa', 'fundir', 'al_cierre', 'sin_direccion')
 ESCALONES = [  # (nombre, conductas de X4 que quedan, usar_minutos, minutos al azar como X4)
     ('+ minutos siempre (en vez del atajo de X4)', TODAS[1:], True, True),
     ('+ soportes y stop a 2 decimales', TODAS[2:], True, True),
     ('+ pérdida máxima solo si no hay stop', TODAS[3:], True, True),
     ('+ sin OE mientras es OA', TODAS[4:], True, True),
     ('+ una OA por cada OE de un salto', TODAS[5:], True, True),
-    ('+ O0→OE al instante (máximo, no cierre)', (), True, True),
-    ('+ minutos reales o de hora parecida', (), True, False),
+    ('+ O0→OE al instante (máximo, no cierre)', TODAS[6:], True, True),
+    ('+ minutos reales', TODAS[6:], True, False),
+    ('+ recorrido por dirección', (), True, False),
     ('+ atajo del simulador (= X4_v4)', (), None, False),
 ]
 
@@ -330,7 +363,7 @@ def escalera_del_mes(tarea) -> list:
     params = r.construir_params(ACTIVO, 3.0, 0.5, 200.0, None)
 
     def emular(conductas, usar, al_azar=True):
-        sim = ComoX4(soportes, params, Fuente() if al_azar else MINUTOS, 1, x4_flags=conductas, cfg=cfg)
+        sim = ComoX4(soportes, params, Fuente() if al_azar else MINUTOS, x4_flags=conductas, cfg=cfg)
         res = sim.correr(velas, usar_minutos=usar)
         return {'resultado': res['resultado_usd'], 'cerradas': int(res['operaciones']['ts_cierre'].notna().sum()),
                 'max_OA': int(res['curva']['n_OA'].max())}
@@ -344,7 +377,7 @@ def escalera_del_mes(tarea) -> list:
              ('X4 con los soportes del día 1 fijos', propio),
              ('+ sin stop-out ni freno por margen', holgado)]
     filas += [(nombre, emular(*resto)) for nombre, *resto in ESCALONES]
-    limpio = r.Simulador(soportes, params, MINUTOS, 1).correr(velas)
+    limpio = r.Simulador(soportes, params, MINUTOS).correr(velas)
     return [{'mes': mes, 'orden': i, 'paso': nombre, **{k: v[k] for k in ('resultado', 'cerradas', 'max_OA')},
              'copia_menos_x4': copia['resultado'] - holgado['resultado'],
              'copia_cerradas_x4': f"{copia['cerradas']}/{holgado['cerradas']}",
@@ -376,13 +409,13 @@ class Recorrido(r.Simulador):
     `direccion` (baja: apertura, máximo, mínimo, cierre; sube: apertura, mínimo, máximo, cierre), o siempre
     el mínimo o el máximo primero."""
 
-    def __init__(self, soportes, params, minutos, semilla, regla='actual'):
-        super().__init__(soportes, params, minutos, semilla)
+    def __init__(self, soportes, params, minutos, regla='actual'):
+        super().__init__(soportes, params, minutos)
         self.regla = regla
 
     def _paso(self, ts, apertura, maximo, minimo, cierre):
         if self.regla == 'actual':
-            return super()._paso(ts, apertura, maximo, minimo, cierre)
+            return self._tramo(ts, apertura, maximo, minimo, cierre)
         maximo, minimo = max(maximo, cierre), min(minimo, cierre)
         alto_primero = self.regla == 'max_primero' or (self.regla == 'direccion' and cierre < apertura)
         previo = apertura
@@ -395,7 +428,7 @@ class Recorrido(r.Simulador):
             previo = precio
 
     def _punto(self, ts, precio):
-        super()._paso(ts, precio, precio, precio, precio)
+        self._tramo(ts, precio, precio, precio, precio)
 
     def _bajar(self, ts, desde, hasta):
         """Al bajar, cada OE se compra en su precio y cada stop se toca en el suyo. La pérdida máxima se sigue mirando
@@ -415,7 +448,7 @@ class Recorrido(r.Simulador):
 
 def correr_regla(tarea) -> dict:
     mes, a, factor_b = tarea
-    c = {'mes': mes, 'a': a, 'factor_b': factor_b, 'pm': 200.0, 'tope': None, 'semilla': 1,
+    c = {'mes': mes, 'a': a, 'factor_b': factor_b, 'pm': 200.0, 'tope': None,
          'soportes': soportes_piloto(mes)}
     velas = velas_del_mes(mes)
     fila = {'mes': mes, 'A': a, 'factor_B': factor_b}
@@ -465,8 +498,7 @@ def comparar_reales(tarea) -> dict:
         fila[f'real_{regla}'] = simulador(c, clase=Recorrido, minutos=Fuente(minutos_reales),
                                           regla=regla).correr(velas, True)['resultado_usd']
         fila[f'azar_{regla}'] = sum(
-            simulador({**c, 'semilla': s}, clase=Recorrido, minutos=Fuente(),
-                      regla=regla).correr(velas, True)['resultado_usd']
+            simulador(c, clase=Recorrido, minutos=Fuente(semilla=s), regla=regla).correr(velas, True)['resultado_usd']
             for s in (1, 2, 3)) / 3
     return fila
 
@@ -486,103 +518,78 @@ def reales(salida: Path):
         print(f'  minutos al azar, {x:12s}: sesgo {d.mean():+8.1f} | error absoluto {d.abs().mean():8.1f}')
 
 
-# ─── Por qué los minutos al azar se alejan de los reales ───────────────────────
+# ─── ¿Cuántas horas necesitan los minutos? ─────────────────────────────────────
 
-BOLSA = {}  # horas de reloj completas de Data_minuto, para elegir un tramo parecido a la hora
+class Conteo(r.Simulador):
+    """Anota la ganancia de cada OA → OC hecha con un stop subido en esa misma vela de minuto."""
 
+    def __init__(self, soportes, params, minutos):
+        super().__init__(soportes, params, minutos)
+        self.mismo_minuto = []
 
-def forma(o, h, l, c) -> tuple:
-    """(cuerpo / rango, apertura dentro del rango, tamaño relativo)."""
-    return (c - o) / (h - l), (o - l) / (h - l), np.log((h - l) / o)
-
-
-def armar_bolsa():
-    M1_POR_HORA.update(dict(tuple(M1.groupby(M1['DateTime'].dt.floor('h')))))
-    horas, formas, filas = [], [], []
-    for ts, b in M1_POR_HORA.items():
-        alto, bajo = b['High'].max(), b['Low'].min()
-        if len(b) >= 55 and alto > bajo:
-            horas.append(ts)
-            formas.append(forma(b['Open'].iloc[0], alto, bajo, b['Close'].iloc[-1]))
-            filas.append(b)
-    formas = np.array(formas)
-    BOLSA.update(mes=np.array([t.strftime('%Y-%m') for t in horas]), formas=formas, escala=formas.std(axis=0),
-                 filas=filas)
+    def _paso(self, ts, apertura, maximo, minimo, cierre):
+        stops = {s: pos.stop for s, pos in self.oa.items()}
+        hechas = len(self.operaciones)
+        self._tramo(ts, apertura, maximo, minimo, cierre)  # la regla anterior, sin considerar el orden
+        for soporte, _, compra, _, venta, motivo, _ in self.operaciones[hechas:]:
+            previo = stops.get(soporte)
+            if motivo == 'trailing_stop' and not (previo and min(minimo, cierre) <= previo):
+                self.mismo_minuto.append((venta - compra) * self.L)
 
 
-def bloque_parecido(columnas: int):
-    """Un tramo al azar entre las 30 horas reales más parecidas a la hora, siempre de otro mes."""
-    def elegir(datos_m1, h1, activo, ts, semilla=None):
-        if h1['High'] == h1['Low']:
-            return pd.DataFrame([h1])
-        x = np.array(forma(h1['Open'], h1['High'], h1['Low'], h1['Close']))
-        d = (((BOLSA['formas'] - x) / BOLSA['escala'])[:, :columnas] ** 2).sum(axis=1)
-        d[BOLSA['mes'] == ts.strftime('%Y-%m')] = np.inf
-        i = random.Random(f'{semilla}|{activo}|{ts.isoformat()}').choice(np.argsort(d)[:30].tolist())
-        return x4._escalar_bloque_m1(BOLSA['filas'][i], h1)
-    return elegir
-
-
-def comparar_bloques(tarea) -> dict:
-    mes, a, factor_b, juego = tarea
-    if not BOLSA:
-        armar_bolsa()
+def medir_proporcion(tarea) -> dict:
+    juego, mes, a, factor_b = tarea
     velas = velas_del_mes(mes)
-    rng = random.Random(f'bloques|{mes}|{juego}')
-    base = velas if juego == 'densos' else H1[H1.index < pd.Timestamp(f'{mes}-01')]
-    c = {'mes': mes, 'a': a, 'factor_b': factor_b, 'pm': 200.0, 'tope': None,
-         'soportes': [rng.uniform(base['Low'].min(), base['High'].max()) for _ in range(180)]}
-
-    def correr(regla, minutos, semilla=1, usar=True):
-        return simulador({**c, 'semilla': semilla}, clase=Recorrido, minutos=minutos,
-                         regla=regla).correr(velas, usar)['resultado_usd']
-
-    sin_el_mes = r.Minutos(M1[M1['DateTime'].dt.strftime('%Y-%m') != mes])  # el simulador, sin los reales del mes
-    fila = {'mes': mes, 'A': a, 'factor_B': factor_b, 'juego': juego}
-    for regla in ('actual', 'direccion'):
-        fila[f'reales | {regla}'] = correr(regla, Fuente(minutos_reales))
-        for nombre, fuente in (('al azar (como X4)', Fuente()), ('parecido en forma', Fuente(bloque_parecido(2))),
-                               ('X4_v4 sin los reales del mes', sin_el_mes)):
-            fila[f'{nombre} | {regla}'] = sum(correr(regla, fuente, s) for s in (1, 2)) / 2
-    fila['sin minutos (H1) | direccion'] = correr('direccion', Fuente(), usar=False)
-    return fila
-
-
-def recorrido_por_tamano():
-    """Cuánto se mueve el precio dentro de la hora (suma de los cuerpos de los minutos, en rangos de la hora)."""
-    armar_bolsa()
-    filas = []
-    for ts, v in velas_del_mes('2026-08').iterrows():
-        real = M1_POR_HORA.get(ts)
-        if real is None or len(real) < 55 or v['High'] == v['Low']:
-            continue
-        rango = v['High'] - v['Low']
-        azar = x4._bloque_m1(M1, v, ACTIVO, ts, 1)
-        filas.append((rango, *((b['Close'] - b['Open']).abs().sum() / rango for b in (real, azar))))
-    t = pd.DataFrame(filas, columns=['rango_usd', 'real', 'al_azar'])
-    t['cuarto'] = pd.qcut(t['rango_usd'], 4, labels=['1 (chicas)', '2', '3', '4 (grandes)'])
-    print('\nRecorrido dentro de la hora en 2026-08, por tamaño de la hora (mediana)')
-    print(t.groupby('cuarto', observed=True)[['rango_usd', 'real', 'al_azar']].median().round(2).to_string())
+    if juego == 'X0 (piloto)':
+        soportes = soportes_piloto(mes)
+    else:
+        rng = random.Random(f'proporcion|{mes}')
+        base = H1[H1.index < pd.Timestamp(f'{mes}-01')]
+        soportes = [rng.uniform(base['Low'].min(), base['High'].max()) for _ in range(180)]
+    c = {'mes': mes, 'a': a, 'factor_b': factor_b, 'pm': 200.0, 'tope': None, 'soportes': soportes}
+    sim = simulador(c, clase=Conteo)
+    cuenta = Counter()
+    for ts, o, h, l, cl in velas[['Open', 'High', 'Low', 'Close']].itertuples():
+        copia = clonar(sim)
+        copia.mismo_minuto = []
+        if copia._maximo_previo is None or o > copia._maximo_previo:
+            copia._decidir(o, o)
+        necesita = copia.necesita_minutos(h, l, cl)
+        hechas = len(sim.operaciones)
+        sim.vela(ts, o, h, l, cl, usar_minutos=True)
+        if necesita:  # ¿con la vela por hora sola habría quedado distinto?
+            cuenta['necesita'] += 1
+            copia._paso(ts, o, h, l, cl)
+            cuenta['cambia'] += (estado(copia) != estado(sim)
+                                 or operaciones(copia.operaciones) != operaciones(sim.operaciones[hechas:]))
+    hoy = sim.resultado(velas['Close'].iloc[-1])
+    direccion = simulador(c, clase=Recorrido, regla='direccion').correr(velas, usar_minutos=True)
+    return {'juego': juego, 'mes': mes, 'A': a, 'factor_B': factor_b, 'horas': len(velas),
+            'necesita': cuenta['necesita'], 'cambia': cuenta['cambia'],
+            'cerradas': int(hoy['operaciones']['ts_cierre'].notna().sum()),
+            'cerradas_mismo_minuto': len(sim.mismo_minuto), 'usd_mismo_minuto': sum(sim.mismo_minuto),
+            'resultado_hoy': hoy['resultado_usd'], 'resultado_direccion': direccion['resultado_usd']}
 
 
-def bloques(salida: Path):
-    iniciar()
-    recorrido_por_tamano()
-    tareas = [(m, a, fb, j) for a, fb in PARAMETROS[:3] for m in MESES_REALES for j in ('densos', 'como_A4')]
-    t = pd.DataFrame(en_paralelo(comparar_bloques, tareas))
-    t.to_csv(salida / 'a3_e_bloques.csv', index=False)
-    metodos = [c for c in t.columns if ' | ' in c]
+def proporcion(salida: Path):
+    meses = [str(m) for m in pd.period_range('2022-03', '2026-10', freq='M')]
+    tareas = [(j, m, a, fb) for a, fb in PARAMETROS
+              for j, ms in (('X0 (piloto)', MESES_PILOTO), ('al azar, 56 meses', meses)) for m in ms]
+    t = pd.DataFrame(en_paralelo(medir_proporcion, tareas))
+    t.to_csv(salida / 'a3_proporcion.csv', index=False)
     for juego, g in t.groupby('juego'):
-        print(f'\nSoportes {juego}: suma de los 4 meses (USD)')
-        print(g.groupby('A')[metodos].sum().round(0).T.to_string())
-    print('\nContra "reales | direccion", por caso: resultado total / total real, y error absoluto medio (USD)')
-    ref = t['reales | direccion']
-    for m in metodos:
-        print(f'  {m:40s} {t[m].sum() / ref.sum():5.2f} veces | error {(t[m] - ref).abs().mean():7.0f}')
+        s = g.groupby('A').sum(numeric_only=True)
+        res = pd.DataFrame({'horas que necesitan minutos (%)': 100 * s.necesita / s.horas,
+                            'horas en que cambian algo (%)': 100 * s.cambia / s.horas,
+                            'OC': s.cerradas, 'OC con stop del mismo minuto': s.cerradas_mismo_minuto,
+                            'su ganancia (USD)': s.usd_mismo_minuto, 'resultado hoy (USD)': s.resultado_hoy,
+                            'resultado por dirección (USD)': s.resultado_direccion})
+        print(f'\nSoportes {juego}: sumas de {g.mes.nunique()} meses')
+        print(res.round(1).T.to_string())
 
 
 if __name__ == '__main__':
     paso, carpeta_salida = sys.argv[1], Path(sys.argv[2])
     carpeta_salida.mkdir(parents=True, exist_ok=True)
-    {'atajo': atajo, 'suma': suma, 'piloto': correr_piloto, 'minuto': minuto, 'reales': reales,
-     'bloques': bloques}[paso](carpeta_salida)
+    {'atajo': atajo, 'suma': suma, 'piloto': correr_piloto, 'minuto': minuto, 'reales': reales, 'proporcion': proporcion,
+     'referencia': referencia}[paso](carpeta_salida)

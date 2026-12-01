@@ -26,6 +26,7 @@ for _stream in (sys.stdout, sys.stderr):
 BASE_DIR = Path(__file__).parent.parent
 CARPETA_DATA = BASE_DIR / 'Data'
 CARPETA_DATA_MINUTO = BASE_DIR / 'Data_minuto'
+CARPETA_DATA_TICKS = BASE_DIR / 'Data_ticks'    # {valor}.parquet: DateTime, Bid, Ask
 CARPETA_N_PROD = BASE_DIR / 'resources' / 'conjuntos_N'
 CARPETA_PLOTS = BASE_DIR / 'resources' / 'x0' / 'plots'
 CARPETA_LOGS = BASE_DIR / 'resources' / 'x0' / 'logs'
@@ -78,6 +79,10 @@ n_sizes_ejecucion = {
 # ─── Datos históricos ─────────────────────────────────────────────────────────
 
 FECHA_INICIAL = '2022-01-01'    # inicio del período considerado para calcular soportes
+
+# Ticks (cada cambio de Bid/Ask): pesan mucho más que los minutos. Lista vacía = no descargar.
+VALORES_TICKS = ['BTCUSD']
+FECHA_INICIAL_TICKS = '2026-09-01'
 
 # ─── Calidad del algoritmo de búsqueda de soportes ────────────────────────────
 # Ver CLAUDE.md "Parámetros del algoritmo — efecto de cada uno" para el detalle

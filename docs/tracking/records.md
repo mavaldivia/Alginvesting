@@ -2681,3 +2681,15 @@ Claude: dejó anotado que X0 vuelve a pedir todos los minutos desde 2022 en cada
 Mauricio: borró el resto de `Data/`; las pruebas se hacen solo con BTC. Con `/cerrado`, aprobó mover la repetición de las comprobaciones con minutos reales a `[X5V4-A3]`.
 Claude: cerró `[P0-1]` en `done.md` y sumó a `[X5V4-A3]` la repetición de (b) a (d) y la comparación con la hora parecida.
 (Cierre: 2026-11-30 22:31)
+
+## SECCIÓN 328
+Mauricio: vía `/todos`, tomó `[X5V4-A3]`. Con minutos desde 2022 pidió usar siempre datos reales y eliminar la hora parecida.
+Claude: la quitó de `X4_v4` (las 61 horas incompletas usan sus minutos) y repitió (a) a (d) sin diferencias. Con minutos al azar, X4 convierte febrero de 2025 en ganancia (+884 contra -1.449 USD).
+Mauricio: preguntó cuántas horas necesitan minutos y pidió anotar en el TO DO de X4 que use minutos reales ("todo X4" era el TO DO, no cambiar X4).
+Claude: anotó el ítem sin tocar X4. Corrigió su propio "10,9 %": con `A`=3 son 24 a 30 % de las horas y 6 de cada 10 OC dependen del orden dentro del minuto.
+Mauricio: pidió explicar paso a paso la regla anterior contra "por dirección".
+Claude: lo mostró con un activo ficticio y se retractó de haber dicho que la ganancia de la regla anterior no existía: los dos recorridos son posibles.
+Mauricio: aprobó bajar ticks, agregados a X0 como los minutos en `Data_ticks/`, y usar por ahora "por dirección".
+Claude: `descargar_datos_ticks` en X0 (`--ticks`, BTCUSD desde 2026-09-01, solo lo que falta; probada con MetaTrader5 falso, no en Windows). `X4_v4` recorre cada vela según su dirección: 400 configuraciones iguales al recorrido completo, 29 pruebas pasan.
+Mauricio: `/guardar`. `[X5V4-A3]` sigue abierto hasta comparar la regla con los ticks.
+(Cierre: 2026-12-01 00:27)

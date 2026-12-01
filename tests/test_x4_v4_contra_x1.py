@@ -42,7 +42,7 @@ class SimuladorConRegistro(r.Simulador):
     """Anota lo mismo que anota el bróker simulado."""
 
     def __init__(self, soportes, params, registro):
-        super().__init__(soportes, params, None, 0)
+        super().__init__(soportes, params, None)
         self.registro, self.ciclo, self._stops = registro, 0, {}
 
     def _anotar(self, accion, soporte, dato=0):

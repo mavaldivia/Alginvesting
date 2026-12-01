@@ -1,7 +1,8 @@
 """
 X0_data_supports.py
 
-Etapa 1 (--opcion 0 o 2): Descarga velas OHLCV H1 (Data/) y M1 (Data_minuto/) desde MetaTrader5.
+Etapa 1 (--opcion 0 o 2): Descarga velas OHLCV H1 (Data/), M1 (Data_minuto/) y ticks (Data_ticks/, solo
+VALORES_TICKS) desde MetaTrader5.
 Etapa 2 (--opcion 1 o 2): Busca N soportes/resistencias óptimos por activo usando un optimizador
                            de búsqueda local y guarda los resultados en resources/conjuntos_N/.
 
@@ -9,6 +10,7 @@ Uso:
     python X0_data_supports.py               # opcion=2: ambas etapas
     python X0_data_supports.py --opcion 0    # solo descarga de datos
     python X0_data_supports.py --opcion 1    # solo búsqueda de soportes
+    python X0_data_supports.py --ticks       # solo ticks, y termina
 """
 
 import argparse
@@ -54,8 +56,8 @@ except ImportError:
 warnings.filterwarnings('ignore')
 
 from config import (
-    CARPETA_DATA, CARPETA_DATA_MINUTO, CARPETA_N_PROD, CARPETA_PLOTS, CARPETA_LOGS,
-    VALORES, FECHA_INICIAL, soporte_de_orden,
+    CARPETA_DATA, CARPETA_DATA_MINUTO, CARPETA_DATA_TICKS, CARPETA_N_PROD, CARPETA_PLOTS, CARPETA_LOGS,
+    VALORES, FECHA_INICIAL, VALORES_TICKS, FECHA_INICIAL_TICKS, soporte_de_orden,
     K, N_EXP, BLOQUE_DISTANCIAS, parametros_soportes,
     M, M_COARSE, M_AFINADO, M_SALTO, LAMBDA, MAX_ITERS, MAX_CAMBIOS,
     T_UPDATE_O0, T_UPDATE_CICLO_X0,
@@ -1038,6 +1040,73 @@ def descargar_datos_minuto(valores: list, carpeta_data_minuto: Path, verbose: bo
     mt5.shutdown()
 
 
+def descargar_datos_ticks(valores: list, carpeta_data_ticks: Path, verbose: bool = True):
+    """Como `descargar_datos_minuto`, con ticks (cada cambio de Bid/Ask): un Parquet por activo con DateTime, Bid, Ask.
+
+    Como pesan mucho más, no vuelve a pedir todo: parte del último tick guardado (la primera vez, de
+    FECHA_INICIAL_TICKS) y pide por semanas. Si una semana falla, guarda hasta ahí y la reintenta en la próxima
+    corrida, para que el archivo no quede con huecos. No se quitan repetidos por hora: en el mismo milisegundo puede
+    haber varios ticks. Cambiar FECHA_INICIAL_TICKS no trae historia anterior a la ya guardada: para eso, borrar el
+    Parquet."""
+    import MetaTrader5 as mt5
+
+    if not mt5.initialize():
+        raise RuntimeError(f'MT5 initialize() falló: {mt5.last_error()}')
+
+    utc = datetime.timezone.utc
+    for valor in valores:
+        if verbose:
+            console.print(f'\nDescargando ticks {valor}...')
+        mt5.symbol_select(valor, True)
+        parquet_path = carpeta_data_ticks / f'{valor}.parquet'
+        data_old = _leer_parquet_reintentos(parquet_path) if parquet_path.exists() else None
+        if data_old is None:
+            fecha_desde = datetime.datetime.strptime(FECHA_INICIAL_TICKS, '%Y-%m-%d').replace(tzinfo=utc)
+        else:  # el último segundo guardado se vuelve a pedir completo
+            ultimo = data_old['DateTime'].max().floor('s')
+            data_old = data_old[data_old['DateTime'] < ultimo]
+            fecha_desde = ultimo.to_pydatetime().replace(tzinfo=utc)
+        # La hora del servidor del bróker va adelantada respecto de UTC: se pide hasta mañana.
+        fecha_hasta = datetime.datetime.now(utc) + datetime.timedelta(days=1)
+
+        tramos = []
+        while fecha_desde < fecha_hasta:
+            fin = min(fecha_desde + datetime.timedelta(days=7), fecha_hasta)
+            for intento in range(3):  # mientras el terminal baja la historia del bróker devuelve None o vacío
+                ticks = mt5.copy_ticks_range(valor, fecha_desde, fin, mt5.COPY_TICKS_INFO)
+                if ticks is not None and len(ticks) > 0:
+                    break
+                if intento < 2:
+                    time.sleep(2)
+            if ticks is None or len(ticks) == 0:
+                if verbose:
+                    console.print(f'  {valor}: sin ticks entre {fecha_desde:%Y-%m-%d} y {fin:%Y-%m-%d} '
+                                  f'(last_error={mt5.last_error()})')
+                if not tramos and data_old is None:
+                    fecha_desde = fin  # el bróker puede no guardar historia tan antigua: se sigue con la semana siguiente
+                    continue
+                break
+            df = pd.DataFrame(ticks)
+            df = pd.DataFrame({'DateTime': pd.to_datetime(df['time_msc'], unit='ms'), 'Bid': df['bid'], 'Ask': df['ask']})
+            tramos.append(df[df['DateTime'] < pd.Timestamp(fin.replace(tzinfo=None))])
+            if verbose:
+                console.print(f'  hasta {fin:%Y-%m-%d}: {len(tramos[-1]):,} ticks')
+            fecha_desde = fin
+
+        if not tramos:
+            if verbose:
+                console.print(f'  Sin ticks nuevos para {valor}, skip')
+            continue
+
+        data = pd.concat(([] if data_old is None else [data_old]) + tramos, ignore_index=True)
+        _guardar_parquet_atomico(data, parquet_path)
+        if verbose:
+            console.print(f'  Guardado: {parquet_path.name} ({len(data):,} ticks, desde {data["DateTime"].iloc[0]} '
+                          f'hasta {data["DateTime"].iloc[-1]})')
+
+    mt5.shutdown()
+
+
 # ─── Etapa 2: Búsqueda de soportes óptimos ───────────────────────────────────
 
 def _leer_json_reintentos(path: Path, intentos: int = 10, espera: float = 0.2) -> dict:
@@ -1744,6 +1813,13 @@ def _ciclo_activo(valor: str, n_list: list, carpeta_data: Path, carpeta_data_min
                         descargar_datos_minuto([valor], carpeta_data_minuto, verbose=es_primera_hora)
                     except Exception as e:
                         _log_error(CARPETA_LOGS, f'Descarga M1 falló para {valor}, continuando', e)
+                    if valor in VALORES_TICKS:
+                        for n in n_list:
+                            estado_compartido[f'{valor}_{n}'] = (0, 0, None, 'actualizando data (ticks)')
+                        try:
+                            descargar_datos_ticks([valor], CARPETA_DATA_TICKS, verbose=es_primera_hora)
+                        except Exception as e:
+                            _log_error(CARPETA_LOGS, f'Descarga de ticks falló para {valor}, continuando', e)
 
                 parquet_h1 = carpeta_data / f'{valor}.parquet'
                 if parquet_h1.exists():
@@ -1864,6 +1940,8 @@ if __name__ == '__main__':
                         help='Trae historial H1 completo desde esta fecha vía MT5 '
                              '(copy_rates_range, sin tope de 1000 velas), lo mergea '
                              'con el Parquet existente y termina. No entra al loop.')
+    parser.add_argument('--ticks', action='store_true',
+                        help='Descarga solo los ticks de VALORES_TICKS (Data_ticks/) y termina. No entra al loop.')
     args = parser.parse_args()
 
     if T_UPDATE_CICLO_X0 % T_UPDATE_O0 != 0:
@@ -1872,6 +1950,7 @@ if __name__ == '__main__':
 
     CARPETA_DATA.mkdir(parents=True, exist_ok=True)
     CARPETA_DATA_MINUTO.mkdir(parents=True, exist_ok=True)
+    CARPETA_DATA_TICKS.mkdir(parents=True, exist_ok=True)
     CARPETA_N_PROD.mkdir(parents=True, exist_ok=True)
 
     _migrar_a_parquet(CARPETA_DATA)
@@ -1880,6 +1959,10 @@ if __name__ == '__main__':
     if args.backfill:
         fecha_desde = datetime.datetime.strptime(args.backfill, '%Y-%m-%d')
         backfill_historico(VALORES, CARPETA_DATA, fecha_desde)
+        sys.exit(0)
+
+    if args.ticks:
+        descargar_datos_ticks(VALORES_TICKS, CARPETA_DATA_TICKS)
         sys.exit(0)
 
     t_inicio_script = time.time()

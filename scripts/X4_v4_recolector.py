@@ -3,9 +3,11 @@ X4_v4_recolector.py
 
 Simulador de un periodo para X5 v4: un activo, soportes fijos, velas H1 y, solo cuando hace falta, minutos.
 Las órdenes se deciden con la receta de X1 (`reglas_ordenes`); los datos y el ajuste de los minutos salen de X4.
-Los minutos son los reales de esa hora o, si no existen, los de una hora real parecida (`Minutos`).
+Los minutos son siempre los reales de esa hora (`Minutos`).
 
-Cómo imita al bróker (igual que X4, salvo que cada compra es una OA aparte):
+Cómo imita al bróker (igual que X4, salvo que cada compra es una OA aparte y el orden dentro de la vela):
+  - Cada vela (hora o minuto) se recorre según su dirección: si baja, apertura → máximo → mínimo → cierre; si no,
+    apertura → mínimo → máximo → cierre. Es un supuesto (provisorio hasta compararlo con ticks, `[X5V4-A3]`).
   - OE → OA cuando el mínimo la toca, a su precio.
   - Salto: las OE en o sobre la apertura pasan todas a OA, al precio más bajo de ellas.
   - Una OE puesta con el máximo de la vela y que el cierre deja sobre el precio pasa a OA en esa misma vela.
@@ -15,20 +17,15 @@ Cómo imita al bróker (igual que X4, salvo que cada compra es una OA aparte):
 Un soporte se identifica por su precio redondeado a 2 decimales, aunque en un salto se compre a otro precio.
 """
 
-import random
 from bisect import bisect_left
 from types import SimpleNamespace
 from typing import NamedTuple
 
-import numpy as np
 import pandas as pd
 
 import config as gc
 import reglas_ordenes as reglas
 import X4_backtester as x4
-
-MIN_VELAS_HORA = 55   # con menos, la hora de Data_minuto está incompleta y casi nunca calza con su vela H1
-HORAS_PARECIDAS = 30
 
 
 class Params(NamedTuple):
@@ -51,40 +48,23 @@ def construir_params(activo: str, a: float, factor_b: float, perdida_max: float,
                   gc.UNITS[activo], gc.APALANCAMIENTO[activo], capital)
 
 
-def _forma(apertura, maximo, minimo, cierre) -> tuple:
-    """(cuerpo en rangos, apertura dentro del rango, tamaño relativo): no cambian al multiplicar la vela."""
-    rango = maximo - minimo
-    return (cierre - apertura) / rango, (apertura - minimo) / rango, np.log(rango / apertura)
-
-
 class Minutos:
-    """Minutos de `Data_minuto` por hora de reloj. A una vela H1 le entrega los de su misma hora si existen; si no, los
-    de una hora real al azar entre las más parecidas en forma y tamaño. En los dos casos ajustados al OHLC de la vela:
-    si la vela viene multiplicada, los minutos quedan multiplicados igual."""
+    """Minutos reales de `Data_minuto` por hora de reloj, ajustados al OHLC de la vela H1 que se simula: si la vela
+    viene multiplicada, quedan multiplicados igual. Una hora incompleta usa los minutos que tiene; nunca se
+    reemplazan por los de otra hora."""
 
     def __init__(self, datos_m1: pd.DataFrame):
         datos = datos_m1.sort_values('DateTime').reset_index(drop=True)
         self.datos = datos[['Open', 'High', 'Low', 'Close']]
-        horas = (datos.assign(hora=datos['DateTime'].dt.floor('h'), fila=datos.index)
-                 .groupby('hora')
-                 .agg(inicio=('fila', 'first'), n=('fila', 'size'), o=('Open', 'first'), h=('High', 'max'),
-                      l=('Low', 'min'), c=('Close', 'last')))
-        horas = horas[(horas['n'] >= MIN_VELAS_HORA) & (horas['h'] > horas['l'])]
-        self.tramos = list(zip(horas['inicio'], horas['inicio'] + horas['n']))
-        self.por_hora = dict(zip(horas.index, self.tramos))
-        self.formas = np.column_stack(_forma(*(horas[col].to_numpy() for col in ('o', 'h', 'l', 'c'))))
-        self.escala = self.formas.std(axis=0)
+        n = datos.groupby(datos['DateTime'].dt.floor('h')).size()
+        fin = n.cumsum()
+        self.por_hora = dict(zip(n.index, zip(fin - n, fin)))
 
-    def bloque(self, vela, activo: str, ts, semilla) -> pd.DataFrame:
-        """Minutos para la vela H1 `vela` (OHLC) de la hora `ts`."""
-        if vela['High'] == vela['Low']:
-            return pd.DataFrame([vela])
+    def bloque(self, vela, ts) -> pd.DataFrame | None:
+        """Minutos de la hora `ts` ajustados a `vela` (OHLC), o None si esa hora no tiene ninguno."""
         tramo = self.por_hora.get(ts)
         if tramo is None:
-            forma = np.array(_forma(vela['Open'], vela['High'], vela['Low'], vela['Close']))
-            distancia = (((self.formas - forma) / self.escala) ** 2).sum(axis=1)
-            parecidas = np.argsort(distancia, kind='stable')[:HORAS_PARECIDAS].tolist()
-            tramo = self.tramos[random.Random(f'{semilla}|{activo}|{ts.isoformat()}').choice(parecidas)]
+            return None
         return x4._escalar_bloque_m1(self.datos.iloc[tramo[0]:tramo[1]], vela)
 
 
@@ -106,15 +86,13 @@ class _OA:
 class Simulador:
     """Estado de una cuenta que opera `soportes` fijos. `vela` avanza una hora; `correr`, un periodo entero.
 
-    `semilla`: junto con el activo y la hora decide qué hora parecida se usa cuando no hay minutos reales, así dos
-    configuraciones sobre el mismo escenario ven los mismos minutos. El `ts` de cada vela es su fecha original (con
-    ella se buscan los minutos reales), también si los precios vienen multiplicados."""
+    El `ts` de cada vela es su fecha original (con ella se buscan los minutos), también si los precios vienen
+    multiplicados."""
 
-    def __init__(self, soportes, params: Params, minutos: Minutos | None, semilla):
+    def __init__(self, soportes, params: Params, minutos: Minutos | None):
         self.p = params
         self.soportes = reglas.normalizar_soportes(soportes)
         self.minutos = minutos
-        self.semilla = semilla
         self.L = params.lote * params.units
         self.balance = params.capital
         self.oe: set = set()
@@ -194,7 +172,39 @@ class Simulador:
         self.operaciones.append((soporte, pos.ts, pos.precio, ts, precio, motivo, pos.en_salto))
 
     def _paso(self, ts, apertura: float, maximo: float, minimo: float, cierre: float):
-        """Una vela (hora o minuto): compras, trailing stop, cierres y, al final, O0 → OE mirando el máximo."""
+        """Una vela (hora o minuto) recorrida según su dirección."""
+        maximo, minimo = max(maximo, cierre), min(minimo, cierre)
+        if not self.necesita_minutos(maximo, minimo, cierre):  # ningún orden cambia el resultado: de una vez
+            self._tramo(ts, apertura, maximo, minimo, cierre)
+            return
+        self._punto(ts, apertura)
+        previo = apertura
+        for precio in (maximo, minimo, cierre) if cierre < apertura else (minimo, maximo, cierre):
+            if precio < previo:
+                self._bajar(ts, previo, precio)
+            else:
+                self._punto(ts, precio)
+            previo = precio
+
+    def _punto(self, ts, precio: float, mirar_perdida_max: bool = True):
+        self._tramo(ts, precio, precio, precio, precio, mirar_perdida_max)
+
+    def _bajar(self, ts, desde: float, hasta: float):
+        """Al bajar, cada OE se compra en su precio y cada stop se toca en el suyo. La pérdida máxima se mira solo en
+        los 4 precios de la vela."""
+        precio = desde
+        while True:
+            niveles = [s for s in self.oe if hasta < s < precio]
+            niveles += [pos.stop for pos in self.oa.values() if hasta < pos.stop < precio]
+            if not niveles:
+                break
+            precio = max(niveles)
+            self._punto(ts, precio, mirar_perdida_max=False)
+        self._punto(ts, hasta)
+
+    def _tramo(self, ts, apertura: float, maximo: float, minimo: float, cierre: float,
+               mirar_perdida_max: bool = True):
+        """Compras, trailing stop, cierres y, al final, O0 → OE mirando el máximo, sin considerar el orden."""
         # El cierre puede quedar fuera del rango: el ajuste de minutos de X4 fija el del último minuto con el de la
         # hora. Ese precio también se recorrió.
         maximo, minimo = max(maximo, cierre), min(minimo, cierre)
@@ -208,7 +218,7 @@ class Simulador:
             # Con stop puesto no se mira la pérdida máxima: el stop queda sobre el precio de compra y el bróker
             # cierra ahí antes de que el precio llegue a la pérdida máxima.
             if not pos.stop:
-                if self._perdida_max(minimo, pos.precio):
+                if mirar_perdida_max and self._perdida_max(minimo, pos.precio):
                     self._cerrar(s, minimo, ts, 'perdida_max')
             elif minimo <= pos.stop:
                 self._cerrar(s, pos.stop, ts, 'trailing_stop')
@@ -225,7 +235,7 @@ class Simulador:
     # ─── ¿Hace falta mirar los minutos? ───────────────────────────────────────
 
     def necesita_minutos(self, maximo: float, minimo: float, cierre: float) -> bool:
-        """True si el orden de los precios dentro de la hora puede cambiar el resultado."""
+        """True si el orden de los precios dentro de la vela (hora o minuto) puede cambiar el resultado."""
         # Sin posición: el soporte puede pasar a OE y a OA en la misma hora.
         for s in self.soportes[bisect_left(self.soportes, minimo):]:
             if not self._distancia_ok(s, maximo):
@@ -270,14 +280,16 @@ class Simulador:
 
         if usar_minutos is None:
             usar_minutos = self.necesita_minutos(maximo, minimo, cierre)
-        if usar_minutos and self.minutos is None:
-            self.velas_sin_m1 += 1
-            usar_minutos = False
-
+        bloque = None
         if usar_minutos:
+            if self.minutos is not None:
+                h1 = {'Open': apertura, 'High': maximo, 'Low': minimo, 'Close': cierre}
+                bloque = self.minutos.bloque(h1, ts)
+            if bloque is None:
+                self.velas_sin_m1 += 1
+
+        if bloque is not None:
             self.velas_con_minutos += 1
-            h1 = {'Open': apertura, 'High': maximo, 'Low': minimo, 'Close': cierre}
-            bloque = self.minutos.bloque(h1, self.p.activo, ts, self.semilla)
             for o, h, l, c in bloque[['Open', 'High', 'Low', 'Close']].to_numpy().tolist():
                 self._paso(ts, o, h, l, c)
         else:

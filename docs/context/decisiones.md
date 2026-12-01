@@ -928,3 +928,15 @@ Pre-registro: (1) cada configuración se compara contra la actual (`A`=3, `facto
 **Al integrar (Claude):** el X0 entregado partía de una copia anterior; se volvieron a aplicar `P_max = max(High)` y la duración con `time.monotonic()`.
 
 **Datos de BTCUSD revisados:** H1 43.039 velas (2022-01-01 03:00 a 2026-12-01 00:00); M1 2.580.758 (2022-01-01 00:00 a 2026-11-30 20:14). El OHLC calza salvo la hora incompleta del final de los minutos; 65 velas H1 tienen menos de 55 minutos (4 sin ninguno).
+
+## 2026-11-30 — X5V4-A3: siempre minutos reales
+
+**Decisión (Mauricio):** el simulador usa siempre los minutos reales de la hora. **Descartado:** la hora real parecida, decidida el mismo día cuando había 5 meses de minutos.
+
+**Criterios de implementación (Claude):** una hora incompleta usa los minutos que tiene (61 de 43.039 con menos de 55); una hora sin ninguno se procesa como vela H1 y queda en `velas_sin_m1` (hoy 4, posteriores al último minuto descargado). Sin hora parecida no hay azar: se quitó `semilla` del simulador, y de `[A4]` y `[A6]` la semilla de los minutos. En otros activos sin minutos de todo el horizonte (`[X5V4-F4]`) esas horas irían como vela H1: revisar `velas_sin_m1` antes de usarlos.
+
+## 2026-11-30 — X5V4-A3 (e): recorrido por dirección y ticks en X0
+
+**Decisión (Mauricio):** por ahora el simulador recorre cada vela según su dirección (baja: apertura, máximo, mínimo, cierre; si no: apertura, mínimo, máximo, cierre) y X0 descarga ticks a `Data_ticks/` para compararlo con datos reales. **Descartado por ahora:** aplicar compras, stop y cierres sin considerar el orden. Es un supuesto: con 4 precios no se sabe el orden, y la regla anterior también es posible en un minuto que baja.
+
+**Implementación (Claude):** `Simulador._tramo` es la mecánica de antes; `_paso` la usa de una vez si ningún orden cambia el resultado (`necesita_minutos`) y, si no, recorre los precios. X4 no se tocó. Ticks: `descargar_datos_ticks`, como la de minutos, un Parquet por activo (DateTime, Bid, Ask), `COPY_TICKS_INFO`, solo `VALORES_TICKS` desde `FECHA_INICIAL_TICKS` (BTCUSD, 2026-09-01: cerca de 12 millones de ticks, 95 MB). Distinto de minutos: pide solo lo que falta, por semanas y sin quitar repetidos por hora. **Descartado:** un archivo por día. Sin probar contra MetaTrader5 real.
