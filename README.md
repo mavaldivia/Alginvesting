@@ -228,6 +228,7 @@ python scripts/X2_fundamentals.py --forzar
 ---
 
 ## Changelog
+- **2026-11-30** — chore(git): docs/context/prompts.md fuera de git
 - **2026-11-30** — feat(x5-v4): comprobación del simulador y minutos reales o de hora parecida
 - **2026-11-30** — feat(x5-v4): núcleo del simulador X4_v4_recolector y sus pruebas
 - **2026-11-29** — feat(x5-v4): receta única de órdenes y pruebas contra el loop de X1

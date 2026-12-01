@@ -2667,3 +2667,8 @@ Claude: clase `Minutos` en `X4_v4_recolector` (X4 sigue al azar); queda en 0,8 a
 Mauricio: consiguió los minutos desde 2022; dejarlo como primer TO DO (sin créditos), entregará el archivo de BTC y la actualización de X0.
 Claude: agregado `[P0-1]` en `Prioridad_0`. `[X5V4-A3]` sigue abierto: falta decidir (e) (recomendado: por dirección).
 (Cierre: 2026-11-30 17:17)
+
+## SECCIÓN 326
+Mauricio: pidió que `docs/context/prompts.md` esté en `.gitignore`. `/guardar`.
+Claude: lo agregó a `.gitignore` y lo sacó del seguimiento de git (el archivo queda en el Mac). Al hacer `git pull` en Windows se borra la copia de allá; las versiones antiguas siguen en el historial de GitHub.
+(Cierre: 2026-11-30 22:21)
