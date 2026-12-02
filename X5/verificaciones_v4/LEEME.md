@@ -21,5 +21,11 @@ commit `6fc1c49`.
 
     caffeinate -i python X5/verificaciones_v4/8_a3_simulador.py piloto resources/x5/v4_a3
 
+El 9 mide el recorrido de cada vela contra operar sobre los ticks (`Data_ticks/BTCUSD.parquet`, `[X5V4-A3]`). Un paso por
+corrida: `verificar` (el atajo sobre ticks contra tick por tick), `orden` (acierto del orden de los extremos por minuto) y
+`simulacion` (132 casos, cerca de 25 minutos con 4 procesos); resultados en `A3_resultados.md`.
+
+    caffeinate -i python X5/verificaciones_v4/9_a3_ticks.py simulacion resources/x5/v4_a3_ticks
+
 Las cifras de los guiones 1 a 6 se midieron antes de que X0 pasara a `P_max = max(High)` (2026-11-29): con el
 código actual, el 4 y el 5 ya no las reproducen tal cual (para eso, X0 del commit `d524cb0`).
