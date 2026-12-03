@@ -986,3 +986,11 @@ Pre-registro: (1) cada configuración se compara contra la actual (`A`=3, `facto
 **Medición (Claude):** 10 iteraciones de BTCUSD real (`T` = 365, 5 configuraciones): 372 KB, unos 37 KB por iteración (50.000 iteraciones: cerca de 2 GB). Con 4 procesos, los resultados son idénticos a los de 1 proceso y a los de una corrida reanudada en dos partes.
 
 **Límite (Claude):** `valor_min_usd` y `caida_max_usd` se miden en los cierres horarios de la cuenta, no dentro de la hora (el simulador no anota el peor valor de la cuenta intra-vela). Para la cola de pérdidas de `[X5V4-C1]` puede subestimar; decidir antes de usarlo si importa.
+
+## 2026-12-02 — X5V4-A6: tamaño de la recolección y lo que mostró la corrida corta
+
+**Decisión (Mauricio):** recolectar **25.000 iteraciones** de BTCUSD (semilla 0) en una primera etapa y, si la revisión de `[X5V4-A7]` sale limpia, extender a 50.000 repitiendo el comando con `--n 50000` (corre solo los ids 25.000 a 49.999; exige misma semilla y sin cambios en `X5_sampleo_config.py`). Descartado: 50.000 directo, porque con `T` = 365 hay solo 3 o 4 años de historia independiente y más iteraciones no agregan tanto como parece.
+
+**Medición (Claude):** 500 iteraciones, 6 procesos, resumidas con `scripts/X5V4_resumen.py`: 1,8 a 2,3 s por iteración en tiempo real (10,5 s de CPU por proceso); 50.000 iteraciones toman 25 a 32 h y pesan cerca de 1 GB (unos 20 KB por iteración). Un parcial medido mientras corrían otros procesos dio 3,6 s: la velocidad depende de qué más use el Mac.
+
+**Hallazgos para decisiones posteriores (Claude):** (1) el tope se activa en 78 a 89 % de las configuraciones que lo tienen; con tope no hay cuentas quemadas y la caída máxima media baja de unos 2.700 a entre 1.330 y 1.710 USD, a cambio de un resultado medio menor (unos 870 contra 1.285 USD): insumo de `[X5V4-C1]`. (2) Sin tope se quema el 18,4 % de las configuraciones (17 % de las iteraciones tiene al menos una), normalmente hacia el día 90. (3) Solo el 42,5 % de las configuraciones no activa el tope ni cruza 2 o más OE en un salto: la opción 2 de `[X5V4-B3]` (una fila por soporte) es exacta solo para ellas.

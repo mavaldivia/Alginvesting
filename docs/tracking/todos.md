@@ -76,10 +76,7 @@
 
 **Fase A — `X4_v4_recolector`: simular como X1 y juntar datos**
 
-- [ ] **[X5V4-A6] Corrida corta: velocidad, ruido y tamaño**: unas 500 iteraciones; medir segundos por iteración y cuánto pesa el tope. Con eso fijar cuántas iteraciones recolectar (referencia actual: cerca de 50.000 por 30 horas). (I:8 C:2 H:9 → 4.24) [dep: X5V4-A5]
-  - Claude: preparar la corrida y el resumen.
-  - Mauricio: correr en Mac con `caffeinate -i` y decidir el tamaño.
-- [ ] **[X5V4-A7] Recolección completa**: correr las iteraciones decididas y revisar la calidad (rangos cubiertos, sin repetidos ni filas rotas). (I:9 C:2 H:10 → 4.74) [dep: X5V4-A6]
+- [ ] **[X5V4-A7] Recolección completa**: correr las iteraciones decididas (decidido en `[A6]`: 25.000 primero, unas 12 a 16 h, y extender a 50.000 con `--n` mayor si la revisión sale limpia) y revisar la calidad (rangos cubiertos, sin repetidos ni filas rotas). (I:9 C:2 H:10 → 4.74) [dep: X5V4-A6]
   - Claude: script de control de calidad.
   - Mauricio: dejar corriendo la recolección.
 
