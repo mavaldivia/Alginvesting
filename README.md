@@ -238,6 +238,7 @@ python scripts/X2_fundamentals.py --forzar
 ---
 
 ## Changelog
+- **2026-12-03** — docs(todos): sección main declarada en el TO DO (X5_V4) para /todos main
 - **2026-12-02** — feat(x5-v4): resumen de la corrida corta y tamaño de la recolección fijado en 25.000 (A6)
 - **2026-12-02** — feat(x5-v4): guardado de iteraciones en Parquet por lotes, reanudable y en paralelo (A5)
 - **2026-12-02** — feat(x5-v4): sampleo de una iteración con horizonte y rangos configurables (A4)

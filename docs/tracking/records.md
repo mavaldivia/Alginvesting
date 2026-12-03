@@ -2736,3 +2736,8 @@ Claude: mientras corría, escribió `scripts/X5V4_resumen.py` (velocidad por hor
 Mauricio: decidió 25.000 en una primera etapa y extender a 50.000 si la revisión de A7 sale limpia; invocó /guardar.
 Claude: cerró `[X5V4-A6]` (a `done.md`), ajustó `[X5V4-A7]` con el tamaño decidido, registró la decisión y los hallazgos en `decisiones.md` y mencionó el script en `CLAUDE.md`.
 (Cierre: 2026-12-02 23:19)
+
+## SECCIÓN 335
+Mauricio: Ejecutó `/todos`; antes de elegir sección pidió editar la skill: una sección de cada proyecto se declara como main, `/todos main` va directo a ella, si no existe pregunta cuál dejar como main, y se puede cambiar en cualquier momento. En Alginvesting el main es X5_V4.
+Claude: Mostró la tabla de secciones con pendientes (X5_V4 22, X5 12, X4 2, Backlog 2, Definir si hacer 2). Editó `~/.claude/skills/todos/SKILL.md` (sección "Sección main", regla en el paso 2, descripción), declaró `**Sección main** (`/todos main`): X5_V4` en `docs/tracking/todos.md` (la declaración vive en el TO DO de cada proyecto, no en la skill) y actualizó la entrada de `/todos` en `_contexto_global/skills_summary.md`. No se trabajó ningún ítem concreto del TO DO.
+(Cierre: 2026-12-03 13:15)

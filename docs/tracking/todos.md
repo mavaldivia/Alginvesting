@@ -4,6 +4,8 @@
 
 **Convención de labores** (en todo el archivo): cada ítem lleva, cuando corresponde, sub-líneas `Claude:` (lo que hago yo, en Mac) y `Mauricico:` (lo que ejecuta/decide Mauricico, típicamente en Windows con MT5/datos reales, o decisiones que le competen). Si uno de los dos no tiene labor en ese ítem, no se escribe esa línea.
 
+**Sección main** (`/todos main`): X5_V4
+
 ### Prioridad_0
 
 ### X1 — Robustez y estabilidad
