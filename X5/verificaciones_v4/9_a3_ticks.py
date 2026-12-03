@@ -252,5 +252,7 @@ def resumen(t: pd.DataFrame):
 
 if __name__ == '__main__':
     paso, carpeta_salida = sys.argv[1], Path(sys.argv[2])
+    if len(sys.argv) > 3:  # pares `A/factor_B` separados por coma, ej. 2/0.35,5/0.5
+        PARAMETROS = [tuple(float(x) for x in par.split('/')) for par in sys.argv[3].split(',')]
     carpeta_salida.mkdir(parents=True, exist_ok=True)
     {'verificar': verificar, 'orden': orden, 'simulacion': simulacion}[paso](carpeta_salida)

@@ -2709,3 +2709,10 @@ Claude: resultado. Por dirección es la regla más cercana a los ticks (acierta 
 Mauricio: aprobó la opción 1 (subir el mínimo de A en el sampleo tras medir A=2, 5 y 7 contra ticks) y la recolección; pidió escribirlo en los to dos y ejecutar /guardar.
 Claude: agregó `[X5V4-A3b]` (medir A=2, 5 y 7 y fijar el mínimo, con criterio de corte propuesto de 25 USD por caso) antes de `[X5V4-A4]`, que ahora depende de él y toma el mínimo de A de ahí; cerró `[X5V4-A3]` pasándolo a `done.md` y anotó la decisión en `decisiones.md`.
 (Cierre: 2026-12-02 07:26)
+
+## SECCIÓN 331
+Mauricio: abrió con /todos, eligió la sección X5_V4 y el ítem `[X5V4-A3b]` (mínimo de `A`); confirmó el criterio de corte (error < 25 USD por caso y orden preservado) y que corriera `A` / `factor_B` = 2 / 0,35, 5 / 0,5 y 7 / 0,5 contra ticks.
+Claude: verificó la dependencia `[X5V4-A3]`, agregó a `9_a3_ticks.py` un tercer argumento con los pares `A/factor_B` y corrió las 99 simulaciones (la primera corrida falló por usar el Python equivocado; se relanzó con el de `revenAI`). Error medio por caso con la regla por dirección: 242, 31 y 32 USD para `A` = 2, 5 y 7; el criterio daba mínimo `A` = 10.
+Mauricio: preguntó qué problema tenía `A` = 1 y luego decidió `A` mínimo = 1 con la regla simple de recorrido por dirección (vela que baja O→H→L→C, vela que sube O→L→H→C), por considerar 10 demasiado.
+Claude: explicó que esa regla es la ya vigente y que con `A` bajo el simulador con minutos gana de más (+825 USD por caso con `A` = 1) y ordena mal los valores de `A`. Aceptó la decisión; registró en `decisiones.md` (con la advertencia y el punto abierto de verificar finalistas contra ticks en `[X5V4-C6]`), agregó la sección (f) a `A3_resultados.md`, pasó A3b a `done.md` y dejó `A` [1, 20] en `[X5V4-A4]`.
+(Cierre: 2026-12-02 22:04)

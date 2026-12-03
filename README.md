@@ -30,7 +30,7 @@ Detalle de cada ítem en [`docs/tracking/todos.md`](docs/tracking/todos.md), sec
 
 | Fase | Ítems | Qué logra |
 |---|---|---|
-| **A. Recolector** | A1 a A3 (hechos), A3b a A7 | `X4_v4_recolector` simula como X1, sortea iteraciones, guarda todo y junta los datos |
+| **A. Recolector** | A1 a A3b (hechos), A4 a A7 | `X4_v4_recolector` simula como X1, sortea iteraciones, guarda todo y junta los datos |
 | **B. Datos** | B1 a B5 | Define `s_t` y `h_t`, arma las tablas y separa entrenamiento de prueba |
 | **C. Parámetros rápidos** | C1 a C6 | Mide el techo, entrena la red que evalúa y la que decide, y verifica en el simulador |
 | **D. Soportes** | D1 a D4 | Aprende el `η_t` óptimo y decide si X0 y los parámetros lentos siguen |
@@ -234,6 +234,7 @@ python scripts/X2_fundamentals.py --forzar
 ---
 
 ## Changelog
+- **2026-12-02** — feat(x5-v4): mínimo de A = 1 medido contra ticks y cierre del ítem A3b
 - **2026-12-02** — feat(x5-v4): recorrido de la vela medido contra ticks y ítem A3b para fijar el mínimo de A
 - **2026-12-01** — fix(x1): cierre por pérdida máxima vende el volumen de la posición (X5V4-F2)
 - **2026-12-01** — feat(x0,x5-v4): ticks en Data_ticks y simulador con minutos reales por dirección

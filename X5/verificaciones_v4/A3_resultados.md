@@ -141,3 +141,26 @@ Con `A` = 1 y 3, la mayoría de las OC de la regla anterior dependía del orden 
 **Alcance.** Solo BTCUSD; (d) y (e) por regla, solo los 4 meses del piloto; (e) contra ticks, 11 meses de 2026 con soportes al
 azar (no de X0), sin tope, pérdida máxima 200 y spread 0. Los ticks son la referencia más fina que hay, no el mercado real: X1
 revisa el precio cada cierto tiempo, no en cada tick.
+
+## (f) Mínimo de `A`: `A` = 2, 5 y 7 contra ticks (`[X5V4-A3b]`, 2026-12-02)
+
+Mismo montaje que (e) (11 meses × 3 juegos de soportes al azar, 33 casos por fila, 180 soportes, pérdida máxima 200, sin
+tope), con `python 9_a3_ticks.py simulacion resources/x5/v4_a3b_ticks 2/0.35,5/0.5,7/0.5`; CSV en `resources/x5/v4_a3b_ticks/`.
+Regla vigente (por dirección), error por caso contra los ticks (USD; sesgo positivo = el simulador gana de más), con `A` = 1,
+3, 10 y 20 de (e) para completar:
+
+| `A` / `factor_B` | Ticks (suma de 33) | Por dirección (suma de 33) | Sesgo | Error absoluto medio | ¿< 25 USD? |
+|---|---|---|---|---|---|
+| 1 / 0,2 | -44.125 | -16.914 | +825 | 825 | no |
+| 2 / 0,35 | -41.897 | -33.911 | +242 | 242 | no |
+| 3 / 0,5 | -40.759 | -37.554 | +97 | 107 | no |
+| 5 / 0,5 | -45.240 | -45.141 | +3,0 | 31,4 | no (por 6 USD) |
+| 7 / 0,5 | -46.561 | -45.821 | +22,4 | 32,2 | no (por 7 USD) |
+| 10 / 0,5 | -43.368 | -43.464 | -3 | 13 | sí |
+| 20 / 0,7 | -42.257 | -42.337 | -2 | 2,4 | sí |
+
+- **Orden contra ticks.** De `A` = 5 en adelante el orden del simulador coincide con el de los ticks (20, 10, 5, 7). Con
+  `A` ≤ 3 se invierte: el simulador pone `A` = 1 primero (los ticks lo ponen quinto) y `A` = 2 sobre `A` = 3 (los ticks, al revés).
+- **El error de `A` = 5 y 7 es residual.** La regla "orden real del minuto" (`oraculo`, lo mejor que puede hacer cualquier
+  regla de 4 precios) da 27,5 y 24,7 USD: casi todo lo que queda ocurre dentro del minuto, no por la regla elegida.
+- **`factor_B` cambia entre filas** (0,2 / 0,35 / 0,5 / 0,7), así que las comparaciones entre `A` mezclan los dos parámetros.
