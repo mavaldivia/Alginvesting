@@ -29,5 +29,10 @@ corrida: `verificar` (el atajo sobre ticks contra tick por tick), `orden` (acier
 
 Tercer argumento opcional: pares `A/factor_B` separados por coma (ej. `2/0.35,5/0.5`) en vez de los de `8_a3_simulador.py`; se usó en `[X5V4-A3b]`.
 
+El 10 mide qué variables candidatas de `s_t` (`scripts/X5V4_estado.py`) se relacionan con el futuro y con el resultado de las
+iteraciones recolectadas (`[X5V4-B1]`); necesita `resources/x5/v4/BTCUSD_s0/` y escribe tablas CSV en `resources/x5/v4_b1/`.
+
+    caffeinate -i python X5/verificaciones_v4/10_b1_estado.py
+
 Las cifras de los guiones 1 a 6 se midieron antes de que X0 pasara a `P_max = max(High)` (2026-11-29): con el
 código actual, el 4 y el 5 ya no las reproducen tal cual (para eso, X0 del commit `d524cb0`).

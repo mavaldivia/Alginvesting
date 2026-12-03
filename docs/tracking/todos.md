@@ -79,14 +79,11 @@
 **Fase A — `X4_v4_recolector`: simular como X1 y juntar datos**
 
 - [ ] **[X5V4-A7] Recolección completa**: correr las iteraciones decididas (decidido en `[A6]`: 25.000 primero, unas 12 a 16 h, y extender a 50.000 con `--n` mayor si la revisión sale limpia) y revisar la calidad (rangos cubiertos, sin repetidos ni filas rotas). (I:9 C:2 H:10 → 4.74) [dep: X5V4-A6]
-  - Claude: script de control de calidad.
-  - Mauricio: dejar corriendo la recolección.
+  - Claude: script de control de calidad (`scripts/X5V4_control.py`, `tests/test_x5v4_control.py`; **hecho el 2026-12-03**, corrido sobre las 25.000: 48 OK, 0 fallas, 3 avisos explicados: 500 iteraciones de otro commit sin diferencia en la simulación, 1 configuración con 2 velas sin minutos y 45 iteraciones con dos soportes en el mismo centavo, que el simulador junta en uno).
+  - Mauricio: 25.000 recolectadas (2026-12-03); queda decidir si se extiende a 50.000 (`--n 50000`) tras probar con estas. El ítem se cierra con esa decisión.
 
 **Fase B — Preparar los datos para las redes**
 
-- [ ] **[X5V4-B1] Definir el estado `s_t`**: solo datos hasta `t−1`: X3, caída desde el máximo, volatilidad, tendencia, rango, volumen y otros derivados, en porcentajes (no en dólares) y en tiempo (no en velas). X2 no tiene historia antes de junio de 2026: queda fuera del entrenamiento y se puede sumar a futuro. Partir con 5 a 10 variables y ampliar si aportan. Prueba: borrar el futuro no cambia ningún valor. (I:9 C:4 H:9 → 2.25) [dep: X5V4-A5]
-  - Claude: proponer las variables con su fórmula y evidencia, e implementarlas.
-  - Mauricio: aprobar la lista.
 - [ ] **[X5V4-B2] Definir el escenario `h_t`**: vector que describe lo que pasa en [`t`, `t+T`] en las velas trasladadas: retorno, volatilidad, mayor caída, mayor subida, rango, tiempo bajo el precio inicial. (I:8 C:3 H:8 → 2.67) [dep: X5V4-A4]
   - Claude: proponer y calcular.
   - Mauricio: aprobar la lista.
