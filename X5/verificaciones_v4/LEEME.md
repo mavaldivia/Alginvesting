@@ -34,5 +34,10 @@ iteraciones recolectadas (`[X5V4-B1]`); necesita `resources/x5/v4/BTCUSD_s0/` y 
 
     caffeinate -i python X5/verificaciones_v4/10_b1_estado.py
 
+El 11 hace lo mismo para las candidatas de `h_t` (`scripts/X5V4_escenario.py`, `[X5V4-B2]`): redundancia, relación con el
+nivel del resultado, con la configuración ganadora y con el efecto de cada parámetro; escribe en `resources/x5/v4_b2/`.
+
+    caffeinate -i python X5/verificaciones_v4/11_b2_escenario.py
+
 Las cifras de los guiones 1 a 6 se midieron antes de que X0 pasara a `P_max = max(High)` (2026-11-29): con el
 código actual, el 4 y el 5 ya no las reproducen tal cual (para eso, X0 del commit `d524cb0`).

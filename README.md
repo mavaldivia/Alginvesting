@@ -119,6 +119,7 @@ scripts/
   X5V4_resumen.py        # Resumen de una corrida de X5 v4: velocidad, tamaño en disco, peso del tope y cuentas quemadas (solo lee; sirve con la recolección en marcha)
   X5V4_control.py        # Control de calidad de una recolección de X5 v4: lotes, filas rotas, repetidos y rangos cubiertos (sale con código 1 si hay fallas)
   X5V4_estado.py         # Estado s_t de X5 v4: variables causales en días y en proporción al precio; lista base ESTADO_BASE (5 variables) y catálogo de 23 candidatas
+  X5V4_escenario.py      # Escenario h_t de X5 v4: resumen del futuro [t2, t2 + T) en proporción al precio inicial (9 candidatas; la lista base la aprueba Mauricio en B2)
   X5_sampleo_config.py   # Parámetros configurables del sampleo: horizonte T (365 días), cantidades y rangos de los 8 parámetros C1
   X5_piloto.py           # Piloto de X5: soportes semanales guardados + grilla de A, factor_B, pérdida máxima y tope de OA sobre X4
   reglas_ordenes.py      # Receta única de órdenes: las decisiones de X1 sin bróker, para el simulador X5 v4 (X1 aún no la importa)
@@ -240,6 +241,7 @@ python scripts/X2_fundamentals.py --forzar
 ---
 
 ## Changelog
+- **2026-12-03** — feat(x5-v4): escenario h_t con 9 candidatas y evidencia para elegir la lista (B2)
 - **2026-12-03** — feat(x5-v4): control de calidad de las 25.000 iteraciones y estado s_t con su lista base (A7, B1)
 - **2026-12-03** — docs(todos): sección main declarada en el TO DO (X5_V4) para /todos main
 - **2026-12-02** — feat(x5-v4): resumen de la corrida corta y tamaño de la recolección fijado en 25.000 (A6)
