@@ -954,3 +954,25 @@ Pre-registro: (1) cada configuración se compara contra la actual (`A`=3, `facto
 **Decisión (Mauricio):** mínimo de `A` = 1 (rango de `A` en `[X5V4-A4]`: 1 a 20), con la regla simple de recorrido por dirección (vela que baja: apertura, máximo, mínimo, cierre; vela que sube: apertura, mínimo, máximo, cierre), que es la ya vigente. Descartado: mínimo 10 (lo que daba el criterio) y 5. Esto reemplaza la opción 1 del 2026-12-02 ("subir el mínimo después de medir").
 
 **Advertencia (Claude, aceptada):** la regla propuesta es la que se midió, y con `A` bajo sigue ganando de más (con `A` = 1, +825 USD por caso y 6 % menos operaciones cerradas que los ticks). Las iteraciones con `A` bajo llevan ese sesgo y un modelo entrenado con ellas tenderá a preferir `A` bajo. **Abierto:** al elegir finalistas con `A` bajo en `[X5V4-C6]`, verificarlos contra ticks (solo existen desde 2026-01-01).
+
+## 2026-12-02 — X5V4-A4: sampleo de una iteración
+
+**Decisiones (Mauricio):** (1) sin tope de posiciones en 1 de cada 3 configuraciones (el resto, fracción uniforme en [0,5; 1]); (2) el código va en un módulo aparte, `scripts/X5V4_sampleo.py`; (3) cada iteración tiene su propio generador, derivado de (semilla base, índice), para que reanudar o correr en paralelo no cambie los sorteos; (4) 5 configuraciones rápidas por cada (`t`, `t2`, `N`, `η_t`), que `[X5V4-A6]` puede revisar al medir el costo.
+
+**Criterios de implementación (Claude):** `t` es la última vela cerrada y usa solo datos con índice <= `t`; `C_t` es su cierre, así la primera vela trasladada abre en el cierre de `t`. `[X5V4-B1]` dice "datos hasta `t−1`": es otra forma de nombrar lo mismo, usar la misma convención al definir `s_t`. `T` = 30 días fijos (720 velas en BTCUSD) y no un mes de calendario, para que el resultado de cada iteración se mida sobre el mismo largo; la ventana es [`t2`, `t2 + T`). Solo se trasladan los precios: el simulador no usa el volumen. Rangos: `N` 40 a 180, `A` 1 a 20, `factor_B` 0,2 a 0,7, `PERDIDA_MAX` 100 a 300 (constantes del módulo).
+
+## 2026-12-02 — X5V4-A4: `T` = 90 días y parámetros del sampleo en un archivo de configuración
+
+**Decisión (Mauricio):** como una iteración de 5 configuraciones con 30 días tardaba 0,2 a 1,7 s, `T` sube de 30 a 90 días y pasa a ser configurable. Todo lo configurable del sampleo (`T_DIAS`, `MESES_PREVIOS`, `K_CONFIGS`, `CAPITAL`, `P_SIN_TOPE` y los rangos de los 8 parámetros de primera categoría) vive en `scripts/X5_sampleo_config.py`. Reemplaza el "`T` = 1 mes" del 2026-11-29 y el "30 días fijos" de la entrada anterior.
+
+**Resultado (Claude):** con `T` = 90, 10 iteraciones de BTCUSD tardan en promedio 2,2 s (0,5 a 4,6 s) por 5 configuraciones; `[X5V4-A6]` mide el costo real. Cada iteración guarda su `T` (`Iteracion.T`) porque cambiarlo entre corridas mezcla horizontes distintos.
+
+**Provisorio (Claude):** los rangos de `K` (0,5 a 2), `N_EXP` (0,5 a 3) y `LAMBDA` (1/1000 a 1/2) no se usan en el sampleo (los soportes son al azar); quedan declarados para `[X5V4-D4]`. Los dos primeros vienen del `X5_PARAM_RANGES` del X5 anterior; el de `LAMBDA` se ensanchó porque el anterior (1/1000 a 1/50) no cubría el valor de producción (1/5). Sin evidencia todavía: se fijan con argumento en D4.
+
+## 2026-12-02 — X5V4-A4: `T` = 365 días
+
+**Decisión (Mauricio):** `T_DIAS` sube de 90 a 365 en `scripts/X5_sampleo_config.py`. Reemplaza el 90 de la entrada anterior.
+
+**Resultado (Claude):** 10 iteraciones de BTCUSD real con 5 configuraciones cada una tardan en promedio 5 s (1,3 a 10,7 s), contra 2,2 s con 90 días. Las pruebas del sampleo pasan.
+
+**Advertencia (Claude):** con `T` = 365 los inicios posibles de `t2` van de 2022-03 a 2025-12 (unos 3,7 años), así que casi todas las iteraciones ven futuros que se superponen en gran parte: de hecho hay unos 3 o 4 años independientes de historia. Los datos serán menos independientes entre sí de lo que sugiere el número de iteraciones, y la validación por tiempo de `[X5V4-B4]` tendrá pocos tramos (con la caída y el hueco de `T`). También cambia lo que mide la cuenta: un año seguido con 3.000 USD y `PERDIDA_MAX` de 100 a 300 llega más a menudo al estado quemado. Abierto: revisar en `[X5V4-A6]` la proporción de iteraciones quemadas y el costo total.

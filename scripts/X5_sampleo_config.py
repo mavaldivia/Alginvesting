@@ -1,0 +1,32 @@
+"""
+X5_sampleo_config.py
+
+Parámetros configurables del sampleo de X5 v4 (`scripts/X5V4_sampleo.py`, `[X5V4-A4]`). Se leen al llamar a `muestrear`:
+cambiar un valor aquí cambia la siguiente iteración, sin tocar el código. Cambiarlos entre corridas mezcla iteraciones
+con reglas distintas: `[X5V4-A5]` guarda `T` por iteración, y el resto queda en la versión del código y de este archivo.
+
+Los ocho parámetros de primera categoría (C1) se sortean uniformes dentro de su rango (mínimo, máximo).
+"""
+
+# ─── Horizonte y puntos de la iteración ────────────────────────────────────────
+
+T_DIAS = 365         # largo del futuro simulado, en días corridos (24 velas por día en BTCUSD)
+MESES_PREVIOS = 2    # historia mínima antes del primer `t` (`t1 = t0 + MESES_PREVIOS`)
+K_CONFIGS = 5        # configuraciones rápidas sorteadas sobre un mismo (`t`, `t2`, `N`, `η_t`)
+CAPITAL = 3000.0     # USD con que parte cada cuenta
+
+# ─── Rangos de los parámetros C1 ───────────────────────────────────────────────
+
+# Rápidos (G_fast): los que cambian en C2 y que el simulador usa.
+A_RANGO = (1.0, 20.0)             # USD a lotaje mínimo; piso 1 decidido en `[X5V4-A3b]`
+FACTOR_B_RANGO = (0.2, 0.7)       # B = factor_B · A
+PERDIDA_MAX_RANGO = (100.0, 300.0)  # USD por cada MIN_LOTAJES
+TOPE_RANGO = (0.5, 1.0)           # fracción de la cuenta para el tope de OA (MAX_OA)
+P_SIN_TOPE = 1 / 3                # probabilidad de que una configuración no tenga tope (como X1 hoy)
+
+# Lentos (G_slow): N define cuántos soportes se sortean; K, N_EXP y LAMBDA actúan sobre la función objetivo de X0 y el
+# sampleo no los usa (los soportes son al azar). Quedan declarados para `[X5V4-D4]`.
+N_RANGO = (40, 180)               # enteros, ambos extremos incluidos
+K_RANGO = (0.5, 2.0)              # del `X5_PARAM_RANGES` del X5 anterior (producción: 1)
+N_EXP_RANGO = (0.5, 3.0)          # del `X5_PARAM_RANGES` del X5 anterior (producción: 1,3)
+LAMBDA_RANGO = (1 / 1000, 1 / 2)  # PROVISORIO: el rango anterior (1/1000 a 1/50) no cubría la producción (1/5)
