@@ -76,8 +76,6 @@
 
 **Fase A — `X4_v4_recolector`: simular como X1 y juntar datos**
 
-- [ ] **[X5V4-A5] Guardar todo lo necesario**: en `resources/x5/v4/` (fuera de git). **Por iteración**: id, semilla, versión del código, `t`, `t2`, `T`, `N`, soportes, `G_fast`, valor final de la cuenta, cerrado, abierto, valor mínimo y mayor caída dentro del periodo, máximo de posiciones, si el tope se activó, si se habría quemado, número de operaciones (permite cobrar spread después), curva diaria de la cuenta. **Por soporte**: precio, distancia al precio en `t`, compras, ganancia cerrada, resultado abierto, mayor pérdida flotante. Reanudable, en paralelo, escritura atómica y avance con tiempo estimado. (I:9 C:3 H:10 → 3.16) [dep: X5V4-A4]
-  - Claude: implementar el guardado y la reanudación.
 - [ ] **[X5V4-A6] Corrida corta: velocidad, ruido y tamaño**: unas 500 iteraciones; medir segundos por iteración y cuánto pesa el tope. Con eso fijar cuántas iteraciones recolectar (referencia actual: cerca de 50.000 por 30 horas). (I:8 C:2 H:9 → 4.24) [dep: X5V4-A5]
   - Claude: preparar la corrida y el resumen.
   - Mauricio: correr en Mac con `caffeinate -i` y decidir el tamaño.

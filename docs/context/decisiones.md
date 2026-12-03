@@ -976,3 +976,13 @@ Pre-registro: (1) cada configuración se compara contra la actual (`A`=3, `facto
 **Resultado (Claude):** 10 iteraciones de BTCUSD real con 5 configuraciones cada una tardan en promedio 5 s (1,3 a 10,7 s), contra 2,2 s con 90 días. Las pruebas del sampleo pasan.
 
 **Advertencia (Claude):** con `T` = 365 los inicios posibles de `t2` van de 2022-03 a 2025-12 (unos 3,7 años), así que casi todas las iteraciones ven futuros que se superponen en gran parte: de hecho hay unos 3 o 4 años independientes de historia. Los datos serán menos independientes entre sí de lo que sugiere el número de iteraciones, y la validación por tiempo de `[X5V4-B4]` tendrá pocos tramos (con la caída y el hueco de `T`). También cambia lo que mide la cuenta: un año seguido con 3.000 USD y `PERDIDA_MAX` de 100 a 300 llega más a menudo al estado quemado. Abierto: revisar en `[X5V4-A6]` la proporción de iteraciones quemadas y el costo total.
+
+## 2026-12-02 — X5V4-A5: guardado de las iteraciones en Parquet por lotes
+
+**Decisión (Mauricio):** formato Parquet por lote (descartado: SQLite único, porque varios procesos escribiendo a la vez se bloquean entre sí y el análisis con pandas igual exige exportar).
+
+**Criterios de implementación (Claude):** `scripts/X5V4_recolectar.py`, en `resources/x5/v4/{ACTIVO}_s{SEMILLA}/`, tres tablas (`iteraciones`, `configs`, `soportes`) con un archivo `lote_{i0}_{i1}.parquet` por lote de 20 iteraciones. Escritura vía temporal oculto y `os.replace`; `configs` se escribe al final y confirma el lote, lo huérfano de las otras tablas se borra al arrancar. Cada iteración es función de (semilla, id), así que repetir un lote da lo mismo y reanudar es repetir el comando (con un `--n` mayor agrega iteraciones). `manifiesto.json` guarda activo, semilla y `X5_sampleo_config`: si cambian entre corridas se corta (no se mezclan reglas); la versión del código (commit, con `+sin_commit` si `scripts/` tiene cambios) va por iteración. La curva diaria es una lista de `T_dias` valores por configuración (día k desde `t2`), no una fila por día.
+
+**Medición (Claude):** 10 iteraciones de BTCUSD real (`T` = 365, 5 configuraciones): 372 KB, unos 37 KB por iteración (50.000 iteraciones: cerca de 2 GB). Con 4 procesos, los resultados son idénticos a los de 1 proceso y a los de una corrida reanudada en dos partes.
+
+**Límite (Claude):** `valor_min_usd` y `caida_max_usd` se miden en los cierres horarios de la cuenta, no dentro de la hora (el simulador no anota el peor valor de la cuenta intra-vela). Para la cola de pérdidas de `[X5V4-C1]` puede subestimar; decidir antes de usarlo si importa.

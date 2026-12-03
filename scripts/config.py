@@ -32,6 +32,7 @@ CARPETA_PLOTS = BASE_DIR / 'resources' / 'x0' / 'plots'
 CARPETA_LOGS = BASE_DIR / 'resources' / 'x0' / 'logs'
 CARPETA_LOGS_X1 = BASE_DIR / 'resources' / 'x1' / 'logs'
 CARPETA_FUNDAMENTALS = BASE_DIR / 'resources' / 'x2'
+CARPETA_X5_V4 = BASE_DIR / 'resources' / 'x5' / 'v4'    # una subcarpeta por (activo, semilla): X5V4_recolectar.py
 
 # ─── Activos y universo de soportes ───────────────────────────────────────────
 

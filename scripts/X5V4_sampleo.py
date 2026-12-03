@@ -1,7 +1,8 @@
 """
 X5V4_sampleo.py
 
-Sampleo de una iteración de X5 v4 (`[X5V4-A4]`): qué simular, sin simularlo ni guardarlo (eso es `[X5V4-A5]`).
+Sampleo de una iteración de X5 v4 (`[X5V4-A4]`): qué simular, sin simularlo ni guardarlo (eso es `X5V4_recolectar.py`,
+`[X5V4-A5]`).
 Horizonte, rangos y cantidades se leen de `X5_sampleo_config`.
 
 Una iteración sortea, con un generador propio de (`semilla`, `i`) (reproducible, reanudable y paralelizable):
@@ -35,6 +36,7 @@ class Iteracion(NamedTuple):
     velas: pd.DataFrame  # OHLC trasladado, indexado por la fecha original
     factor: float        # C_t / O_t2
     T: pd.Timedelta
+    precio_t: float      # C_t, cierre de la vela t
 
 
 def muestrear(velas: pd.DataFrame, activo: str, semilla: int, i: int, k: int | None = None) -> Iteracion:
@@ -61,9 +63,10 @@ def muestrear(velas: pd.DataFrame, activo: str, semilla: int, i: int, k: int | N
         configs.append(r.construir_params(activo, a, factor_b, perdida_max, tope, cfg.CAPITAL))
 
     t2 = idx[pos_t2]
-    factor = float(velas['Close'].iloc[pos_t] / velas['Open'].iloc[pos_t2])
+    precio_t = float(velas['Close'].iloc[pos_t])
+    factor = precio_t / float(velas['Open'].iloc[pos_t2])
     futuro = velas[(idx >= t2) & (idx < t2 + T)][OHLC] * factor
-    return Iteracion(i, semilla, idx[pos_t], t2, soportes, configs, futuro, factor, T)
+    return Iteracion(i, semilla, idx[pos_t], t2, soportes, configs, futuro, factor, T, precio_t)
 
 
 def correr(it: Iteracion, minutos: r.Minutos | None) -> list:

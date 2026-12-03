@@ -30,7 +30,7 @@ Detalle de cada ítem en [`docs/tracking/todos.md`](docs/tracking/todos.md), sec
 
 | Fase | Ítems | Qué logra |
 |---|---|---|
-| **A. Recolector** | A1 a A4 (hechos), A5 a A7 | `X4_v4_recolector` simula como X1, sortea iteraciones, guarda todo y junta los datos |
+| **A. Recolector** | A1 a A5 (hechos), A6 y A7 | `X4_v4_recolector` simula como X1, sortea iteraciones, guarda todo y junta los datos |
 | **B. Datos** | B1 a B5 | Define `s_t` y `h_t`, arma las tablas y separa entrenamiento de prueba |
 | **C. Parámetros rápidos** | C1 a C6 | Mide el techo, entrena la red que evalúa y la que decide, y verifica en el simulador |
 | **D. Soportes** | D1 a D4 | Aprende el `η_t` óptimo y decide si X0 y los parámetros lentos siguen |
@@ -114,7 +114,8 @@ scripts/
   X4_backtester.py       # Backtester histórico (vela a vela, con intra-vela M1)
   X4B_crear_version_backtesting.py  # Scaffolding de una versión de X4
   X4_v4_recolector.py    # Simulador de un periodo para X5 v4: soportes fijos, decide con reglas_ordenes, minutos reales y cada vela recorrida según su dirección (no muestrea ni guarda)
-  X5V4_sampleo.py        # Sampleo de una iteración de X5 v4: t, t2, N, soportes al azar, configuraciones rápidas y velas trasladadas (todavía no guarda)
+  X5V4_sampleo.py        # Sampleo de una iteración de X5 v4: t, t2, N, soportes al azar, configuraciones rápidas y velas trasladadas (no simula ni guarda)
+  X5V4_recolectar.py     # Recolector de X5 v4: corre las iteraciones del sampleo con el simulador y las guarda en resources/x5/v4/{ACTIVO}_s{SEMILLA}/ (Parquet por lotes, atómico, reanudable y en paralelo)
   X5_sampleo_config.py   # Parámetros configurables del sampleo: horizonte T (365 días), cantidades y rangos de los 8 parámetros C1
   X5_piloto.py           # Piloto de X5: soportes semanales guardados + grilla de A, factor_B, pérdida máxima y tope de OA sobre X4
   reglas_ordenes.py      # Receta única de órdenes: las decisiones de X1 sin bróker, para el simulador X5 v4 (X1 aún no la importa)
@@ -122,7 +123,7 @@ scripts/
   limpiar_estructura.py  # Limpieza segura de carpetas fuera de la arquitectura vigente (útil en Windows tras reorganizar; ver --help)
   estructura_valida.json # Estructura de referencia (validas/opacas) para limpiar_estructura.py
   agregar_valor.ipynb    # Interrogatorio para integrar un activo nuevo: escribe en config.py y X2_fundamentals.py
-tests/                   # MetaTrader5 simulado, pruebas de la receta contra el loop de X1, del simulador X5 v4, de la descarga de ticks y del cierre por pérdida máxima de X1 (`python -m pytest tests -q`)
+tests/                   # MetaTrader5 simulado, pruebas de la receta contra el loop de X1, del simulador X5 v4, de su sampleo y su guardado, de la descarga de ticks y del cierre por pérdida máxima de X1 (`python -m pytest tests -q`)
 X5/                      # X5 nuevo: informe, contexto, propuesta v4 (transcripción y respuesta v2) y verificaciones_v4/ (pruebas)
 Data/                    # Parquet OHLCV H1 por activo — fuera de git (se generan en Windows)
 Data_minuto/             # Parquet OHLCV M1 — para simulación intra-vela en X4 y X4_v4, fuera de git
@@ -236,6 +237,7 @@ python scripts/X2_fundamentals.py --forzar
 ---
 
 ## Changelog
+- **2026-12-02** — feat(x5-v4): guardado de iteraciones en Parquet por lotes, reanudable y en paralelo (A5)
 - **2026-12-02** — feat(x5-v4): sampleo de una iteración con horizonte y rangos configurables (A4)
 - **2026-12-02** — feat(x5-v4): mínimo de A = 1 medido contra ticks y cierre del ítem A3b
 - **2026-12-02** — feat(x5-v4): recorrido de la vela medido contra ticks y ítem A3b para fijar el mínimo de A
