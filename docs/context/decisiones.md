@@ -1004,3 +1004,12 @@ Pre-registro: (1) cada configuración se compara contra la actual (`A`=3, `facto
 **Evidencia (Claude, BTCUSD, `X5/verificaciones_v4/10_b1_estado.py`):** solo la volatilidad se relaciona de forma estable con el futuro (`vol_7d` contra la volatilidad de los 365 días siguientes: Spearman +0,28, mismo signo en 3 de 4 años); rango y volumen relativo con el resultado medio de las configuraciones (+0,16 y +0,10, 3 de 4 años). Tendencia, distancia a la media y caída desde el máximo no muestran relación estable (Spearman entre 0,00 y +0,08 con el retorno futuro, varios con el signo contrario en los 4 años). Con `T` = 365 los futuros de `t2` cercanos se solapan y hay 4 años calendario: la evidencia sirve para descartar y ordenar, no para demostrar.
 
 **Convención:** `t` es la última vela cerrada (la del sampleo); `s_t` usa velas con fecha <= `t`, la "información hasta t−1" de la propuesta. En la recolección `t` y `t2` son independientes: `s_t` se relaciona con el futuro solo a través de `s_t2` (insumo de `[X5V4-B5]`).
+
+## 2026-12-04 — X5V4-C1a: la cuenta quemada se cierra al quemarse
+
+**Decisión (Mauricio):** en el objetivo (ΔP&L a 365 días), una cuenta que se quema (`ts_quemado`: stop-out o valor ≤ 0) se cierra ahí y queda penalizada con lo que perdió: su ΔP&L es el valor de la cuenta al cierre del día en que se quemó (mínimo 0) menos el capital. El "peor mes" de esas cuentas se mide con la curva congelada desde ese día.
+
+**Descartado:** (a) dejar que el simulador siga operando con saldo negativo (no es real: el bróker liquida; hasta −24.598 con 3.000 de capital); (b) −capital fijo (da casi lo mismo, −3.000 contra −2.747 de promedio, pero tira información). El valor exacto en el instante de la quema no se guarda (solo cierres diarios): es una aproximación.
+
+**Evidencia (Claude, BTCUSD, 50.000 iteraciones):** `X5/verificaciones_v4/12_c1_riesgo.py` y `X5/verificaciones_v4/C1_resultados.md`. Sin tope se quema el 17,7 % de las cuentas; con tope, 0 %.
+

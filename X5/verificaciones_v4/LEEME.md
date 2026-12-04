@@ -41,3 +41,8 @@ nivel del resultado, con la configuración ganadora y con el efecto de cada par�
 
 Las cifras de los guiones 1 a 6 se midieron antes de que X0 pasara a `P_max = max(High)` (2026-11-29): con el
 código actual, el 4 y el 5 ya no las reproducen tal cual (para eso, X0 del commit `d524cb0`).
+
+El 12 pone números a las opciones de `[X5V4-C1]` (objetivo y riesgo): efecto de cada parámetro, con y sin tope, caída mensual y peso de la cola
+(α y λ) sobre todas las iteraciones recolectadas; resultados en `C1_resultados.md`, tablas en `resources/x5/v4_c1/`.
+
+    caffeinate -i python X5/verificaciones_v4/12_c1_riesgo.py

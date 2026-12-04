@@ -241,6 +241,7 @@ python scripts/X2_fundamentals.py --forzar
 ---
 
 ## Changelog
+- **2026-12-04** — feat(x5-v4): estudio de riesgo de las 50.000 iteraciones y C1 dividido en decisiones acotadas (C1a a C1e)
 - **2026-12-03** — feat(x5-v4): escenario h_t con 9 candidatas y evidencia para elegir la lista (B2)
 - **2026-12-03** — feat(x5-v4): control de calidad de las 25.000 iteraciones y estado s_t con su lista base (A7, B1)
 - **2026-12-03** — docs(todos): sección main declarada en el TO DO (X5_V4) para /todos main

@@ -81,7 +81,7 @@
 - [ ] **[X5V4-A7] Recolección completa**: correr las iteraciones decididas (decidido en `[A6]`: 25.000 primero, unas 12 a 16 h, y extender a 50.000 con `--n` mayor si la revisión sale limpia) y revisar la calidad (rangos cubiertos, sin repetidos ni filas rotas). (I:9 C:2 H:10 → 4.74) [dep: X5V4-A6]
   - Claude: script de control de calidad (`scripts/X5V4_control.py`, `tests/test_x5v4_control.py`; **hecho el 2026-12-03**, corrido sobre las 25.000: 48 OK, 0 fallas, 3 avisos explicados: 500 iteraciones de otro commit sin diferencia en la simulación, 1 configuración con 2 velas sin minutos y 45 iteraciones con dos soportes en el mismo centavo, que el simulador junta en uno).
   - Mauricio: 25.000 recolectadas (2026-12-03); **decidió extender a 50.000** y dejó corriendo `X5V4_recolectar.py --n 50000` (semilla 0, 6 procesos, 2026-12-03). El ítem se cierra cuando termine y `X5V4_control.py` salga limpio sobre las 50.000.
-  - Claude: al terminar la corrida, volver a correr `scripts/X5V4_control.py` y `scripts/X5V4_resumen.py` sobre las 50.000 y cerrar el ítem.
+  - Claude: corrida terminada (50.000, 2026-12-04); `X5V4_control.py` sobre las 50.000: 47 OK, 3 avisos, 0 fallas; `X5V4_resumen.py` corrido. Solo falta cerrar el ítem (moverlo a `done.md`).
 
 **Fase B — Preparar los datos para las redes**
 
@@ -100,17 +100,22 @@
 
 **Fase C — Redes para los parámetros rápidos (tu C2)**
 
-- [ ] **[X5V4-C1] Fijar objetivo y riesgo**: objetivo ya decidido (ΔP&L; lo cerrado es informativo). Falta: cuántos de los peores casos mirar en la pérdida condicional en la cola (CVaR; **propuesta**: 10 %), cuánto castigarlos, qué caída mensual toleras y si X1 sigue sin tope. (I:9 C:2 H:10 → 4.74) [dep: —]
-  - Claude: mostrar con los datos qué cambia con cada opción.
+- [ ] **[X5V4-C1b] ¿X1 sigue sin tope?** **Conclusión**: sin tope quema 17,7 % de las cuentas (con tope, 0 %) y en el año malo pierde casi el doble (2025: −1.432 contra −784 con tope 0,50–0,67); solo gana más en los años buenos (2024: +2.711 contra +1.478). **Propuesta**: no dejarlo fijo sin tope; que el tope lo decida la red según el estado (`[C5]`). Evidencia: `X5/verificaciones_v4/C1_resultados.md` (50.000 iteraciones, cuenta quemada cerrada al quemarse). (I:9 C:1 H:9 → 9.00) [dep: —]
+  - Mauricio: decidir sí o no.
+- [ ] **[X5V4-C1c] Criterio de riesgo y cuánto castigar la cola**. **Conclusión**: la pérdida condicional en la cola al 10 % (CVaR 10 %) con peso λ = 0,5 y "media − k·desviación" con k entre 0,5 y 1 eligen la misma familia de G_fast: tope 0,50–0,67 y pérdida máxima 167–300 (media +730 a +926, CVaR 10 % −1.400 a −1.580). **Propuesta**: CVaR 10 % con λ = 0,5 (castiga solo las pérdidas grandes; la desviación también castiga ganar mucho) y el % de cuentas quemadas como dato aparte. Evidencia: `X5/verificaciones_v4/C1_resultados.md` (50.000 iteraciones, cuenta quemada cerrada al quemarse). (I:8 C:1 H:9 → 8.49) [dep: X5V4-C1b]
+  - Mauricio: decidir criterio y λ.
+- [ ] **[X5V4-C1d] Caída mensual tolerada**. **Conclusión**: con los rangos de hoy ninguna G_fast baja de −55 % de peor mes en 1 de cada 10 futuros (la cuenta pasa de 3.000 a 1.343 en 30 días); un límite de 30 % deja sin candidatas. Bajar el mínimo de `TOPE_RANGO` exigiría otra recolección y, extrapolado, tope 0,2 daría ≈ −40 %. **Propuesta**: no fijarlo como límite; medirlo como dato en `[C6]`. Evidencia: `X5/verificaciones_v4/C1_resultados.md` (50.000 iteraciones, cuenta quemada cerrada al quemarse). (I:5 C:1 H:6 → 5.48) [dep: X5V4-C1c]
   - Mauricio: decidir.
-- [ ] **[X5V4-C2] Rivales a vencer**: mejor configuración fija y un modelo simple (regresión o árboles sumados) con las mismas entradas que las redes. (I:8 C:3 H:9 → 2.83) [dep: X5V4-B4, X5V4-C1]
+- [ ] **[X5V4-C1e] Pérdida máxima**. **Conclusión**: con tope es de segundo orden (media ±10 %, 0 % quemadas, mejor entre 175 y 250). Sin tope es una perilla de riesgo: de 112 a 287, media y desviación suben ≈ 52 % y las cuentas quemadas pasan de 10 % a 22 %, y su mejor valor cambia con el año (2024: +1.021, 2025: −392 al subirla). **Propuesta**: que la red decida la pérdida máxima junto con el tope; si queda fija con tope, usar 175–250. Evidencia: `X5/verificaciones_v4/C1_resultados.md` (50.000 iteraciones, cuenta quemada cerrada al quemarse). (I:6 C:1 H:6 → 6.00) [dep: X5V4-C1b]
+  - Mauricio: decidir.
+- [ ] **[X5V4-C2] Rivales a vencer**: mejor configuración fija y un modelo simple (regresión o árboles sumados) con las mismas entradas que las redes. (I:8 C:3 H:9 → 2.83) [dep: X5V4-B4, X5V4-C1b, X5V4-C1c]
   - Claude: calcular y reportar.
 - [ ] **[X5V4-C3] Techo y distribución de lo óptimo (decide si se sigue)**: para cada `t`, con `m` escenarios (≥ 50), cuál habría sido la mejor `y*` conociendo `h` y cómo se distribuyen `z*` y `y*`. Si casi no supera a la mejor fija, se detiene y se replantea. (I:10 C:3 H:10 → 3.33) [dep: X5V4-C2]
   - Claude: calcularlo; anotar antes el criterio de corte en `decisiones.md`.
   - Mauricio: fijar el criterio de corte.
 - [ ] **[X5V4-C4] Red evaluadora**: red neuronal de propagación hacia adelante (FFNN) `(s_t, h_t, y_t) → z_{t+T}` (ΔP&L y, como apoyo, mayor caída). Recibe también `s_t` y `h_t`, no solo `y_t`. Debe ganarle al modelo simple de `[C2]` fuera de muestra. (I:10 C:5 H:9 → 1.90) [dep: X5V4-C3]
   - Claude: entrenar, validar y reportar errores por tipo de mes.
-- [ ] **[X5V4-C5] Red decisora (tu "backpropagation desde adelante al centro")**: `s_t → y_t` = (`A`, `factor_B`, `PERDIDA_MAX`, tope), con salida en forma de S para respetar mínimo y máximo y un límite de cuánto cambia por paso (tu función `f_p`). Se entrena a través de la evaluadora congelada, promediando los `m` escenarios (con los pesos de `[B5]` si se aprueban) y castigando los peores. (I:10 C:6 H:8 → 1.49) [dep: X5V4-C4, X5V4-B5]
+- [ ] **[X5V4-C5] Red decisora (tu "backpropagation desde adelante al centro")**: `s_t → y_t` = (`A`, `factor_B`, `PERDIDA_MAX`, tope), con salida en forma de S para respetar mínimo y máximo y un límite de cuánto cambia por paso (tu función `f_p`). Se entrena a través de la evaluadora congelada, promediando los `m` escenarios (con los pesos de `[B5]` si se aprueban) y castigando los peores. (I:10 C:6 H:8 → 1.49) [dep: X5V4-C4, X5V4-B5, X5V4-C1d, X5V4-C1e]
   - Claude: implementar y entrenar.
 - [ ] **[X5V4-C6] Verificar con el simulador, no con la red**: correr en `X4_v4` lo que la decisora elige, fuera de muestra, contra la mejor fija y el modelo simple. Si no les gana, no hay dinamismo. (I:10 C:3 H:8 → 2.98) [dep: X5V4-C5]
   - Claude: correr y reportar.

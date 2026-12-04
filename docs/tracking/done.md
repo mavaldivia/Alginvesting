@@ -208,3 +208,7 @@
 ### X5V4 — X5V4_estado.py
 
 - [x] **[X5V4-B1] Definir el estado `s_t`** (2026-12-03): `scripts/X5V4_estado.py` calcula 23 variables candidatas causales (ventanas de 7, 30 y 56 días corridos, en proporción al precio; `calcular_estado`) y fija la lista base `ESTADO_BASE` aprobada por Mauricio (opción A): `vol_7d`, `vol_56d`, `rango_30d`, `vol_rel` y `dd_30d`. Pruebas en `tests/test_x5v4_estado.py` (borrar el futuro no cambia ningún valor, ventanas incompletas en NaN, fórmulas a mano). Evidencia en `X5/verificaciones_v4/10_b1_estado.py` y `B1_resultados.md`: solo la volatilidad (+0,28 con la del año siguiente), el rango y el volumen relativo muestran relación estable; tendencia y caída desde el máximo no (`dd_30d` entra por el mecanismo de riesgo y se prueba su aporte antes de entrenar). Con `T` = 365 la evidencia sirve para descartar, no para demostrar. Decisión en `docs/context/decisiones.md`.
+
+### X5V4 — 12_c1_riesgo.py
+
+- [x] **[X5V4-C1a] Tratamiento de la cuenta quemada** (2026-12-04): decidido por Mauricio: la cuenta se cierra al quemarse y su ΔP&L es lo que valía ese día (mínimo 0) menos el capital, no lo que el simulador siga operando con saldo negativo (promedio −2.747; con −3.000 fijo daba casi lo mismo). Aplicado en `X5/verificaciones_v4/12_c1_riesgo.py`; números en `X5/verificaciones_v4/C1_resultados.md`.
