@@ -30,9 +30,9 @@ Detalle de cada ítem en [`docs/tracking/todos.md`](docs/tracking/todos.md), sec
 
 | Fase | Ítems | Qué logra |
 |---|---|---|
-| **A. Recolector** | A1 a A6 (hechos), A7 (25.000 recolectadas y revisadas; falta decidir las 50.000) | `X4_v4_recolector` simula como X1, sortea iteraciones, guarda todo y junta los datos |
+| **A. Recolector** | A1 a A7 (hechos: 50.000 iteraciones de BTCUSD recolectadas y revisadas) | `X4_v4_recolector` simula como X1, sortea iteraciones, guarda todo y junta los datos |
 | **B. Datos** | B1 (hecho), B2 a B5 | Define `s_t` y `h_t`, arma las tablas y separa entrenamiento de prueba |
-| **C. Parámetros rápidos** | C1 a C6 | Mide el techo, entrena la red que evalúa y la que decide, y verifica en el simulador |
+| **C. Parámetros rápidos** | C1a (hecho), C1b a C1e, C2 a C6 | Mide el techo, entrena la red que evalúa y la que decide, y verifica en el simulador |
 | **D. Soportes** | D1 a D4 | Aprende el `η_t` óptimo y decide si X0 y los parámetros lentos siguen |
 | **E. Ritmos y examen** | E1 y E2 | Fija C0, C1 y C2 y prueba todo con cuenta continua |
 | **F. Producción** | F1 a F5 | X1 usa la receta, demo, real, otros activos y límite de órdenes en X1 |
@@ -241,6 +241,7 @@ python scripts/X2_fundamentals.py --forzar
 ---
 
 ## Changelog
+- **2026-12-04** — feat(x5-v4): cierre de la recolección de 50.000 iteraciones de BTCUSD (A7)
 - **2026-12-04** — feat(x5-v4): estudio de riesgo de las 50.000 iteraciones y C1 dividido en decisiones acotadas (C1a a C1e)
 - **2026-12-03** — feat(x5-v4): escenario h_t con 9 candidatas y evidencia para elegir la lista (B2)
 - **2026-12-03** — feat(x5-v4): control de calidad de las 25.000 iteraciones y estado s_t con su lista base (A7, B1)

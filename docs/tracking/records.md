@@ -2761,3 +2761,8 @@ Claude: Escribió `X5/verificaciones_v4/12_c1_riesgo.py` (tablas en `resources/x
 Mauricio: Pide meter lo anterior en los to dos y estudiarlo paso a paso.
 Claude: Dividió C1 en C1b (¿X1 sin tope?), C1c (criterio de riesgo y λ), C1d (caída mensual) y C1e (pérdida máxima), cada uno con conclusión, propuesta y decisión pendiente; C2 y C5 ahora dependen de ellos. C1a (cuenta quemada) pasó a `done.md` y a `docs/context/decisiones.md`. A7 queda listo para cerrar. Siguiente: partir por C1b.
 (Cierre: 2026-12-04 13:08)
+
+## SECCIÓN 339
+Mauricio: invocó `/todos`, eligió la sección X5_V4 y luego avisó que `[X5V4-A7]` (recolección completa) ya estaba lista, pidiendo confirmar.
+Claude: mostró el conteo (24 pendientes) y los próximos 3 (A7, B2, B3); verificó que `resources/x5/v4/BTCUSD_s0/` tiene 2.500 lotes por tabla (50.000 iteraciones) y movió A7 a `done.md` (subsección `X4 — X4_v4_recolector.py`), quitándolo de `todos.md` junto con la cabecera "Fase A", que quedó vacía. Quedan 23 pendientes; el siguiente es B2 (a la espera de la aprobación de la lista de `h_t`), y B3 ya tiene resuelta su dependencia con A7.
+(Cierre: 2026-12-04 13:16)

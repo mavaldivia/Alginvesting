@@ -76,13 +76,6 @@
 > **Se resuelve en orden secuencial** (A1, A2, …); cada ítem lleva `[dep: ...]`. Se superpone con la sección X5 (`[X5-4]`, `[X5-5]`, `[X5-7]`), que no se modifica hasta que Mauricio decida si sigue vigente.
 > **Decisiones tomadas (2026-11-28 y 29)**: una sola receta de órdenes para X1 y el simulador, y **X1 manda**; no se cambia cómo se imita al bróker (sin cambiar precio de compra en un salto ni de cierre por pérdida máxima; en un salto se compran todas las OE cruzadas, al precio más bajo de ellas); **spread = 0** por ahora; minutos solo cuando son necesarios, con un tramo al azar ajustado a la hora; objetivo = cambio del valor de la cuenta (ΔP&L), no ΔP&L + Δcerrado; `P_max` = `max(High)` (**hecho** en X0, sin commit); `N` de 40 a 180; `A` de 1 a 20 (mínimo 1, decidido por Mauricio el 2026-12-02 en `[A3b]`); tope de posiciones como **fracción 0,5 a 1, más el caso sin tope**; `t2` hasta `tF − T`; velas trasladadas multiplicando; `T` = 365 días (era 1 mes; configurable en `scripts/X5_sampleo_config.py`, que reúne también los rangos de los 8 parámetros C1); guardar todo lo necesario. Todo parte con BTCUSD.
 
-**Fase A — `X4_v4_recolector`: simular como X1 y juntar datos**
-
-- [ ] **[X5V4-A7] Recolección completa**: correr las iteraciones decididas (decidido en `[A6]`: 25.000 primero, unas 12 a 16 h, y extender a 50.000 con `--n` mayor si la revisión sale limpia) y revisar la calidad (rangos cubiertos, sin repetidos ni filas rotas). (I:9 C:2 H:10 → 4.74) [dep: X5V4-A6]
-  - Claude: script de control de calidad (`scripts/X5V4_control.py`, `tests/test_x5v4_control.py`; **hecho el 2026-12-03**, corrido sobre las 25.000: 48 OK, 0 fallas, 3 avisos explicados: 500 iteraciones de otro commit sin diferencia en la simulación, 1 configuración con 2 velas sin minutos y 45 iteraciones con dos soportes en el mismo centavo, que el simulador junta en uno).
-  - Mauricio: 25.000 recolectadas (2026-12-03); **decidió extender a 50.000** y dejó corriendo `X5V4_recolectar.py --n 50000` (semilla 0, 6 procesos, 2026-12-03). El ítem se cierra cuando termine y `X5V4_control.py` salga limpio sobre las 50.000.
-  - Claude: corrida terminada (50.000, 2026-12-04); `X5V4_control.py` sobre las 50.000: 47 OK, 3 avisos, 0 fallas; `X5V4_resumen.py` corrido. Solo falta cerrar el ítem (moverlo a `done.md`).
-
 **Fase B — Preparar los datos para las redes**
 
 - [ ] **[X5V4-B2] Definir el escenario `h_t`**: vector que describe lo que pasa en [`t`, `t+T`] en las velas trasladadas: retorno, volatilidad, mayor caída, mayor subida, rango, tiempo bajo el precio inicial. (I:8 C:3 H:8 → 2.67) [dep: X5V4-A4]
