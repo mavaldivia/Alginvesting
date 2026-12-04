@@ -217,3 +217,19 @@
 ### X5V4 — 12_c1_riesgo.py
 
 - [x] **[X5V4-C1a] Tratamiento de la cuenta quemada** (2026-12-04): decidido por Mauricio: la cuenta se cierra al quemarse y su ΔP&L es lo que valía ese día (mínimo 0) menos el capital, no lo que el simulador siga operando con saldo negativo (promedio −2.747; con −3.000 fijo daba casi lo mismo). Aplicado en `X5/verificaciones_v4/12_c1_riesgo.py`; números en `X5/verificaciones_v4/C1_resultados.md`.
+
+### X5V4 — 13_politica_tabulada.py
+
+- [x] **[X5V4-P1] ¿Sirve cambiar la configuración rápida según el estado?** (2026-12-04): política tabulada "tramo de `s2` → celda (pérdida máxima × tope)", probada fuera de muestra por semestres con purga, a 90 y 365 días (`X5/verificaciones_v4/13_politica_tabulada.py`, `P1_resultados.md`). La mejor celda es la misma en los 30 casos (pérdida máxima 233–300, tope 0,50–0,67) y la política pierde contra la fija (Δ medio de J −262 a 0; placebo ≈ 0). El estado no cambia la mejor configuración en BTCUSD; la mejor celda está en el borde del rango (`[X5V4-P3]`).
+- [x] **[X5V4-C1b] ¿X1 sigue sin tope?** (2026-12-04): no; tope 0,60 de la cuenta (decidido por Claude con la evidencia de `C1_resultados.md`, Mauricio delegó lo técnico). Entra a X1 con `[X5V4-P2]`.
+- [x] **[X5V4-C1c] Criterio de riesgo** (2026-12-04): J = 0,5·media + 0,5·CVaR 10 %, con el % de cuentas quemadas como dato aparte.
+- [x] **[X5V4-C1d] Caída mensual tolerada** (2026-12-04): no se fija como límite; se mide como dato.
+- [x] **[X5V4-C1e] Pérdida máxima** (2026-12-04): 250 con tope (X1 hoy usa 200); el ranking sube hasta 300, el borde del rango (`[X5V4-P3]`).
+
+### X5V4 — X5V4_objetivo.py
+
+- [x] **[X5V4-P4] Función biobjetivo: no quemar la cuenta + ganar lo más posible** (2026-12-04): `scripts/X5V4_objetivo.py` (`evaluar`, `frontera`, `elegir`; `tests/test_x5v4_objetivo.py`) y análisis `X5/verificaciones_v4/14_biobjetivo.py` (`P4_resultados.md`). Con tope de 0,5 a 1,0 la quema es 0 % y la ganancia media sube de +708 a +992 mientras el colchón (valor bajo la mitad del capital) pasa de 9 % a 28 %; sin tope, 13 a 21 % de quema. Reemplaza el criterio de `[X5V4-C1c]`. El punto donde empieza la quema queda en `[X5V4-P3]`.
+
+### X5V4 — X5V4_tablas.py
+
+- [x] **[X5V4-B3] Tablas de entrenamiento y cómo entra `η_t` a una red** (2026-12-04): `scripts/X5V4_tablas.py` (`tests/test_x5v4_tablas.py`) arma en `resources/x5/v4/BTCUSD_s0/entrenamiento/` dos tablas que se unen por (`id`, `config`): `contexto.parquet` (250.000 filas: `s_t`, `s_t2`, `h_t`, parámetros rápidos, salidas, marca `exacta` y la versión 1, 10 conteos de soportes por tramo de distancia al precio) y `soportes_ml/` (27,5 millones de filas, versión 2: una por soporte). La suma de los soportes reproduce el resultado en las 250.000 configuraciones; 0 NaN. La comparación de rendimiento entre las dos versiones queda en pausa con `[X5V4-D1]`. Decisión en `decisiones.md`.

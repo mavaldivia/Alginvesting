@@ -2771,3 +2771,14 @@ Claude: mostró el conteo (24 pendientes) y los próximos 3 (A7, B2, B3); verifi
 Mauricio: invocó `/todos main` (con typo "mian"), eligió el ítem 1 de X5_V4 (`[X5V4-B2]`, escenario `h_t`) y aprobó la lista propuesta de 4 variables.
 Claude: mostró el conteo (23 pendientes) y los próximos 3 (B2, B3, B4); verificó la dependencia A4 y las labores de B2. Al aprobar: agregó `ESCENARIO_BASE = ('ret_T', 'vol_T', 'dd_max_T', 'eficiencia_T')` en `scripts/X5V4_escenario.py` con su test (6 pasan), anotó la decisión en `docs/context/decisiones.md` (descartadas las otras 5 por |ρ| 0,81 a 0,96 con `ret_T`) y movió B2 de `todos.md` a `done.md`.
 (Cierre: 2026-12-04 13:18)
+
+## SECCIÓN 341
+Mauricio: Pidió `/todos main` y eligió `[X5V4-B3]` (tablas de entrenamiento). Aprobó el plan pidiendo que no me enredara: la meta es capturar datos y levantar insights para que los parámetros de categoría 1 cambien dinámicamente, probar pronto en cuenta demo y mejorar sobre la marcha, todo con modelamiento determinístico/estocástico.
+Claude: Construí `scripts/X5V4_tablas.py` con sus pruebas: `contexto.parquet` (250.000 filas con `s_t`, `s_t2`, `h_t`, parámetros, salidas y 10 conteos de soportes por tramo) y `soportes_ml/` (27,5 millones de filas). La suma de los soportes reproduce el resultado en todas las configuraciones. Registré la decisión y cerré B3.
+Mauricio: Eligió la ruta A (política tabulada, sin redes) y pidió explicaciones cortas, solo las mejores opciones: Claude es el líder técnico y decide lo técnico.
+Claude: Probé la política "tramo del estado → configuración" fuera de muestra (`13_politica_tabulada.py`): la mejor celda (pérdida máxima 233–300, tope 0,50–0,67) fue la misma en los 30 casos y la política perdió contra la fija. Cerré C1b a C1e (tope 0,60, pérdida máxima 250) y dejé las redes en pausa.
+Mauricio: Pidió trabajar la función biobjetivo: no quemar la cuenta (maximizar esa probabilidad) y ganar lo más posible.
+Claude: Creé `scripts/X5V4_objetivo.py` (`evaluar`, `frontera`, `elegir`) y `14_biobjetivo.py`. Con tope de 0,5 a 1,0 la quema es 0 %; sin tope, 13 a 21 %. Dentro de 0,5–1,0 la ganancia sube de +708 a +992 y el colchón (valor bajo la mitad del capital) de 9 % a 28 %. El punto donde empieza la quema queda entre tope 1,0 y sin tope, sin explorar (`[P3]`). El riesgo no sigue a la volatilidad. Pregunté cuánto colchón acepta Mauricio.
+Mauricio: Dijo que ese formato de explicación le sirve mucho y pidió replanificar para hacer `/clear` y una nueva ejecución.
+Claude: Reordené `todos.md`: plan principal `[P3]`, `[P2]`, `[F5]`, `[P5]`, `[F4]` y el resto a la sección `X5_V4_pausa`. Guardé en memoria el formato de comunicación y el rumbo (demo pronto, biobjetivo). Quedó pendiente la decisión de Mauricio sobre el colchón.
+(Cierre: 2026-12-04 13:59)

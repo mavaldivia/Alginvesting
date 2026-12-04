@@ -1021,3 +1021,35 @@ Pre-registro: (1) cada configuración se compara contra la actual (`A`=3, `facto
 **Descartado:** `mayor_caida_T`, `mayor_subida_T`, `rango_T`, `frac_bajo_T` y `dia_min_T`: |ρ| entre 0,81 y 0,96 con `ret_T`, así que no agregan una dimensión nueva. Si en `[X5V4-C3]` el techo muestra que falta describir la cola, se prueba `mayor_caida_T` antes que el resto.
 
 **Evidencia (Claude, BTCUSD, `X5/verificaciones_v4/11_b2_escenario.py`, `B2_resultados.md`):** seis de las nueve candidatas forman un solo grupo de redundancia; `vol_T` (|ρ| <= 0,22 con todas), `dd_max_T` (<= 0,79) y `eficiencia_T` (<= 0,81) quedan fuera de él. `dd_max_T` y `ret_T` son las que más se relacionan con el nivel del resultado (+0,66 y +0,64, mismo signo en los 4 años) y con si gana una configuración con tope (`dd_max_T` −0,23, 4 de 4 años). Con `T` = 365 los futuros de `t2` cercanos se solapan y hay 4 años calendario: la evidencia sirve para descartar y ordenar, no para demostrar.
+
+## 2026-12-04 — X5V4-B3: tablas de entrenamiento (dos formas de entregar `η_t`)
+
+**Decisión (Mauricio aprobó el plan; Claude fijó los detalles):** `scripts/X5V4_tablas.py` arma en `resources/x5/v4/{ACTIVO}_s{SEMILLA}/entrenamiento/` dos tablas que se unen por (`id`, `config`). `contexto.parquet` (250.000 filas) trae `s_t`, `s_t2`, `h_t`, `y_t` rápido, las salidas (`resultado_usd`, `caida_max_usd`, `quemada`), la marca `exacta` y, como **versión 1**, 10 conteos de soportes por tramo de distancia al precio (`TRAMOS`: −60, −40, −25, −10, 0, +10, +25, +50 y +100 %). `soportes_ml/` (27,5 millones de filas) es la **versión 2**: una fila por soporte con `j`, `pos`, `distancia_t`, distancia a los dos vecinos y lo que rindió cada uno; no repite `s_t`/`h_t`/`y_t`.
+
+**Criterios de implementación (Claude):** `s_t2` se toma en la última vela cerrada antes de `t2` (el futuro parte con la apertura de `t2`; la vela `t2` ya es futuro). Los conteos por tramo son conteos y no fracciones, para que `N` quede implícito. `tope` queda NaN con `sin_tope` = True. Vecino ausente = distancia 0. El 42 % de los soportes está sobre el precio de `t` (O0), por eso los tramos cubren hasta +100 % y más.
+
+**Evidencia (Claude, BTCUSD, 50.000 iteraciones):** los conteos suman `N` en las 250.000 filas; la suma de los soportes reproduce `resultado_usd` en todas (error 1e-10); 0 NaN en las entradas. `exacta` (tope no activado y sin saltos múltiples) = 42,9 % de las configuraciones: solo ahí el rendimiento por soporte es independiente de los demás. El 0,17 % de las configuraciones tiene soportes juntados por el simulador (mismo centavo): tienen menos filas que `n`.
+
+**Pendiente:** la comparación de rendimiento entre las dos versiones queda en `[X5V4-D1]` (necesita la separación por tiempo de `[X5V4-B4]`).
+
+## 2026-12-04 — X5V4-P1: ruta "política tabulada" y decisiones de riesgo C1b a C1e
+
+**Decisión (Mauricio eligió la ruta A y delegó lo técnico en Claude):** en vez de redes, la política dinámica es una tabla "tramo del estado → configuración rápida", probada fuera de muestra y publicada a X1 en demo desde el principio (adelanta lo que era `[X5V4-F3]`). Las redes (`[C4]` a `[C6]`, `[D1]` a `[D4]`) quedan en pausa.
+
+**Resultado (Claude, `X5/verificaciones_v4/13_politica_tabulada.py`, `P1_resultados.md`):** la mejor celda (pérdida máxima × tope) es la misma en los 30 casos (5 variables de `s2` × 3 terciles × H = 90 y 365 días): pérdida máxima 233–300 con tope 0,50–0,67. Fuera de muestra la política pierde contra la fija (Δ medio de J −262 a 0) y el placebo da Δ ≈ 0. El estado no cambia la mejor configuración en BTCUSD con estos datos; por ahora la "tabla" tiene una sola fila. La mejor celda está en el borde del rango sorteado (tope 0,50 y pérdida máxima 300).
+
+**Decisiones de riesgo (Claude, con la evidencia de `C1_resultados.md`):** (C1b) X1 no queda sin tope: tope 0,60 de la cuenta (dentro de 0,50–0,67); (C1c) criterio J = 0,5·media + 0,5·CVaR 10 %, con el % de cuentas quemadas como dato aparte; (C1d) la caída mensual se mide como dato y no se fija como límite; (C1e) pérdida máxima 250 con tope (X1 hoy usa 200). `A` y `factor_B` quedan como están en X1: no mueven el resultado.
+
+**Descartado:** seguir con redes ahora (no hay señal de estado que aprender con 4 años de BTCUSD); elegir el tope fuera del rango explorado sin recolectar (el óptimo puede estar más allá del borde: `[X5V4-P3]`).
+
+**Alcance:** solo BTCUSD tiene evidencia. La demo parte con BTCUSD; los otros activos se agregan al repetir el proceso (`[X5V4-F4]`).
+
+## 2026-12-04 — X5V4-P4: función biobjetivo (no quemar + ganar)
+
+**Decisión (Mauricio):** el objetivo es biobjetivo: asegurar que no se queme la cuenta (maximizar esa probabilidad) y ganar lo más posible. **Reemplaza** el criterio J = 0,5·media + 0,5·CVaR 10 % de `[X5V4-C1c]`.
+
+**Implementación (Claude):** `scripts/X5V4_objetivo.py`. Los dos objetivos no se mezclan: seguridad (`p_quemar` y, como colchón, `p_casi` = el valor de la cuenta bajó de la mitad del capital) y ganancia (ΔP&L medio). `frontera` entrega lo no dominado; `elegir` toma la mayor ganancia con un riesgo máximo. El colchón aceptado lo fija Mauricio; la ganancia se maximiza dentro de él.
+
+**Evidencia (`P4_resultados.md`):** tope entre 0,5 y 1,0 deja la quema en 0 % (1 de 167.000); sin tope, 13 a 21 %. Dentro de 0,5–1,0 la ganancia sube de +708 a +992 y el colchón de 9 % a 28 %. La frontera real está entre tope 1,0 y sin tope, y no se exploró. El riesgo de casi quemar no sigue a la volatilidad: no hay dinamismo por estado.
+
+**Arranque en demo (Claude):** tope 0,60 y pérdida máxima 250 (punto conservador, colchón 9–14 %, quema 0 %); se sube el tope por pasos cuando `[X5V4-P3]` ubique dónde empieza la quema. **Descartado:** fijar el tope en 1,0 ya (colchón de 25 a 28 % y el punto de quema sin ubicar).

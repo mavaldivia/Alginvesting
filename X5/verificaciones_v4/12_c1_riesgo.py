@@ -67,6 +67,7 @@ def cargar() -> pd.DataFrame:
         v = np.where(congelada, v_quema[:, None], v)
         t['peor_mes'] = (v[:, 30:] - v[:, :-30]).min(axis=1) / CAPITAL
         t['res'] = np.where(quemada, v_quema - CAPITAL, t['resultado_usd'])
+        t['res_90'] = v[:, 90] - CAPITAL  # ΔP&L a los 90 días (con la misma regla de la cuenta quemada); lo usa 13_politica_tabulada.py
         filas.append(t)
     c = pd.concat(filas, ignore_index=True).merge(it, on='id')
     c['anio'] = c['t2'].dt.year

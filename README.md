@@ -120,6 +120,8 @@ scripts/
   X5V4_control.py        # Control de calidad de una recolección de X5 v4: lotes, filas rotas, repetidos y rangos cubiertos (sale con código 1 si hay fallas)
   X5V4_estado.py         # Estado s_t de X5 v4: variables causales en días y en proporción al precio; lista base ESTADO_BASE (5 variables) y catálogo de 23 candidatas
   X5V4_escenario.py      # Escenario h_t de X5 v4: resumen del futuro [t2, t2 + T) en proporción al precio inicial (9 candidatas; lista base `ESCENARIO_BASE` de 4: `ret_T`, `vol_T`, `dd_max_T`, `eficiencia_T`)
+  X5V4_tablas.py         # Tablas de entrenamiento de X5 v4: `contexto` (s_t, s_t2, h_t, parámetros, salidas y soportes por tramo de distancia) y `soportes_ml` (una fila por soporte), en resources/x5/v4/{ACTIVO}_s{SEMILLA}/entrenamiento/
+  X5V4_objetivo.py       # Función biobjetivo de X5 v4: no quemar la cuenta (P(quemar), colchón) y ganar lo más posible (media); `evaluar`, `frontera` y `elegir`
   X5_sampleo_config.py   # Parámetros configurables del sampleo: horizonte T (365 días), cantidades y rangos de los 8 parámetros C1
   X5_piloto.py           # Piloto de X5: soportes semanales guardados + grilla de A, factor_B, pérdida máxima y tope de OA sobre X4
   reglas_ordenes.py      # Receta única de órdenes: las decisiones de X1 sin bróker, para el simulador X5 v4 (X1 aún no la importa)
@@ -127,7 +129,7 @@ scripts/
   limpiar_estructura.py  # Limpieza segura de carpetas fuera de la arquitectura vigente (útil en Windows tras reorganizar; ver --help)
   estructura_valida.json # Estructura de referencia (validas/opacas) para limpiar_estructura.py
   agregar_valor.ipynb    # Interrogatorio para integrar un activo nuevo: escribe en config.py y X2_fundamentals.py
-tests/                   # MetaTrader5 simulado, pruebas de la receta contra el loop de X1, del simulador X5 v4, de su sampleo y su guardado, de la descarga de ticks y del cierre por pérdida máxima de X1 (`python -m pytest tests -q`)
+tests/                   # MetaTrader5 simulado, pruebas de la receta contra el loop de X1, del simulador X5 v4, de su sampleo y su guardado, de sus tablas de entrenamiento y su función biobjetivo, de la descarga de ticks y del cierre por pérdida máxima de X1 (`python -m pytest tests -q`)
 X5/                      # X5 nuevo: informe, contexto, propuesta v4 (transcripción y respuesta v2) y verificaciones_v4/ (pruebas)
 Data/                    # Parquet OHLCV H1 por activo — fuera de git (se generan en Windows)
 Data_minuto/             # Parquet OHLCV M1 — para simulación intra-vela en X4 y X4_v4, fuera de git
@@ -241,6 +243,7 @@ python scripts/X2_fundamentals.py --forzar
 ---
 
 ## Changelog
+- **2026-12-04** — feat(x5-v4): tablas de entrenamiento, política tabulada y función biobjetivo; plan replanificado hacia demo (B3, P1, P4)
 - **2026-12-04** — feat(x5-v4): lista base de 4 variables del escenario h_t aprobada (B2)
 - **2026-12-04** — feat(x5-v4): cierre de la recolección de 50.000 iteraciones de BTCUSD (A7)
 - **2026-12-04** — feat(x5-v4): estudio de riesgo de las 50.000 iteraciones y C1 dividido en decisiones acotadas (C1a a C1e)

@@ -76,28 +76,37 @@
 > **Se resuelve en orden secuencial** (A1, A2, …); cada ítem lleva `[dep: ...]`. Se superpone con la sección X5 (`[X5-4]`, `[X5-5]`, `[X5-7]`), que no se modifica hasta que Mauricio decida si sigue vigente.
 > **Decisiones tomadas (2026-11-28 y 29)**: una sola receta de órdenes para X1 y el simulador, y **X1 manda**; no se cambia cómo se imita al bróker (sin cambiar precio de compra en un salto ni de cierre por pérdida máxima; en un salto se compran todas las OE cruzadas, al precio más bajo de ellas); **spread = 0** por ahora; minutos solo cuando son necesarios, con un tramo al azar ajustado a la hora; objetivo = cambio del valor de la cuenta (ΔP&L), no ΔP&L + Δcerrado; `P_max` = `max(High)` (**hecho** en X0, sin commit); `N` de 40 a 180; `A` de 1 a 20 (mínimo 1, decidido por Mauricio el 2026-12-02 en `[A3b]`); tope de posiciones como **fracción 0,5 a 1, más el caso sin tope**; `t2` hasta `tF − T`; velas trasladadas multiplicando; `T` = 365 días (era 1 mes; configurable en `scripts/X5_sampleo_config.py`, que reúne también los rangos de los 8 parámetros C1); guardar todo lo necesario. Todo parte con BTCUSD.
 
-**Fase B — Preparar los datos para las redes**
+> **Orden de trabajo (2026-12-04)**: el objetivo es biobjetivo, no quemar la cuenta y ganar lo más posible (`decisiones.md`, `P4_resultados.md`); el estado del mercado no ayuda a cambiar los parámetros (`P1_resultados.md`). Se parte en demo con tope 0,60 y pérdida máxima 250, y se sube por pasos.
+> 1. `[P3]` primero: deja el Mac recolectando 5 a 6 horas. 2. `[P2]` mientras corre: X1 con tope (rama aparte). 3. `[F5]` junto con `[P2]` (mismo archivo). 4. Mauricio fija el colchón; Claude fija el tope. 5. `[P5]` demo. 6. `[F4]` otros activos. Redes y soportes: `X5_V4_pausa`.
 
-- [ ] **[X5V4-B3] Tablas de entrenamiento y cómo entra `η_t` a una red**: unir cada iteración con `s_t`, `h_t` y `s_t2`. Una red necesita entradas de largo fijo y `η_t` cambia de largo con `N`: opción 1, resumirlo como "cuántos soportes hay en cada tramo de distancia al precio"; opción 2, una fila por soporte (muchos más datos; exacta solo si el tope no se activó y ningún salto cruzó 2 o más OE). Probar ambas. (I:9 C:4 H:9 → 2.25) [dep: X5V4-A7, X5V4-B1, X5V4-B2]
-  - Claude: construir las dos versiones.
-  - Mauricio: elegir con los resultados.
+**Fase P — Llevar a demo lo que ya sabemos**
+
+- [ ] **[X5V4-P3] Ubicar dónde empieza la quema: tope mayor a 1,0 y pérdida máxima de 150 a 400**: con tope de 0,5 a 1,0 no se quema nada y sin tope se quema el 21 %; el mejor equilibrio entre no quemar y ganar está en medio. Recolectar unas 10.000 iteraciones nuevas de BTCUSD con tope 0,5 a 3,0 (más unas pocas sin tope de control) y repetir `14_biobjetivo.py`. Entrega el tope más alto que aún no quema y su ganancia. (I:9 C:3 H:9 → 3.00) [dep: —]
+  - Claude: ajustar `X5_sampleo_config.py` (otra semilla), correr la recolección y el análisis, y proponer el tope para subir en demo.
+  - Mauricio: dejar corriendo el Mac (unas 5 a 6 h) y fijar cuánto colchón acepta (probabilidad de que la cuenta baje de la mitad).
+- [ ] **[X5V4-P2] X1 con tope de Órdenes Abiertas y pérdida máxima 250, en demo (BTCUSD)**: hoy X1 no tiene tope (quema 17,7 % de las cuentas simuladas; con tope 0,50–0,67, 0 %). Usar `cupo_oa` de `scripts/reglas_ordenes.py`: si las OA ya llegan al cupo, se cancelan las OE y no se ponen nuevas; parámetros en `config.py` (`TOPE_OA_FRACCION` = 0,60 y `PERDIDA_MAX` BTCUSD = 250), en rama aparte. (I:10 C:4 H:9 → 2.37) [dep: —]
+  - Claude: implementar en X1 y probarlo en el MetaTrader5 simulado (`tests/`); dejar la lista de qué mirar en demo.
+  - Mauricio: aprobar antes de unir a `master`; correr X1 en Windows en cuenta demo.
+- [ ] **[X5V4-F5] Límite de órdenes en X1**: al chocar con el límite, X1 cancela la OE más lejana y pone la nueva aunque esté más abajo. Debe comparar antes (`oe_a_liberar` en `scripts/reglas_ordenes.py`): si la nueva es la más lejana, se queda en O0. No depende del resto de la fase y se puede adelantar. (I:6 C:2 H:3 → 2.12) [dep: X5V4-A1]
+  - Claude: corregir `liberar_orden_lejana` y probarlo en el MetaTrader5 simulado.
+  - Mauricio: aprobar y probar en Windows.
+- [ ] **[X5V4-P5] Demo: observar y subir el tope por pasos**: con X1 en demo (BTCUSD) y el tope que dejó `[P3]`, mirar cada semana: valor de la cuenta, cuántas Órdenes Abiertas hay contra el cupo, caída máxima y si se acercó a la mitad del capital. Subir el tope un tramo cuando pasen 4 semanas sin acercarse al colchón fijado; pasar a cuenta real solo si Mauricio lo decide. (I:9 C:2 H:7 → 3.97) [dep: X5V4-P2, X5V4-P3]
+  - Claude: dejar la lista de qué mirar y el criterio de cada paso; revisar los resultados que traiga Mauricio.
+  - Mauricio: dejar correr la demo en Windows y decidir el paso a real.
+- [ ] **[X5V4-F4] Otros activos**: repetir el proceso (recolección, `14_biobjetivo.py` y demo) para los demás (requiere datos actualizados desde Windows). (I:7 C:3 H:3 → 1.53) [dep: X5V4-P2, X5V4-P3]
+  - Claude: repetir el proceso.
+  - Mauricio: actualizar `Data/` y `Data_minuto/`.
+
+### X5_V4_pausa — redes, estado y soportes (en pausa)
+
+> **En pausa desde el 2026-12-04**: `[P1]` mostró que el estado del mercado no cambia la mejor configuración rápida en BTCUSD (4 años). Se retoma solo si `[P3]` u otros activos muestran señal de estado. Las tablas de entrenamiento ya están hechas (`[B3]`, `scripts/X5V4_tablas.py`).
+
 - [ ] **[X5V4-B4] Separar entrenamiento, validación y prueba**: por tiempo, nunca al azar: entrenar con el pasado, probar con el futuro, dejando un hueco de `T`; validación cruzada por bloques de tiempo; `t2` siempre dentro del tramo de entrenamiento; un tramo final intocable (**propuesta**: desde 2026-04-01). (I:10 C:3 H:9 → 3.16) [dep: X5V4-B3]
   - Claude: implementar la separación y las pruebas de que no hay fuga de datos.
   - Mauricio: fijar la fecha del tramo intocable.
 - [ ] **[X5V4-B5] REVISAR JUNTOS: dar más peso a los futuros de meses parecidos a hoy** (Mauricio no lo entendió; se revisa antes de entrenar la decisión). **Qué pasa**: al recolectar, `t2` sale al azar de toda la historia; eso está bien. El problema es al decidir: si promedias todos los futuros por igual, la elección no depende de cómo está el mercado hoy. **Ejemplo**: hoy el mercado está muy volátil. Futuro 1 viene de un mes que partió volátil; futuro 2, de uno que partió tranquilo. La configuración X gana 100 en el 1 y 500 en el 2; la Y gana 300 en el 1 y 100 en el 2. Promedio parejo: X = 300, Y = 200, gana X. Si hoy pesa 0,8 el futuro 1 y 0,2 el 2: X = 180, Y = 260, gana Y. La elección cambia según el día: eso es el dinamismo. **Por qué importa**: en BTCUSD la volatilidad de un mes tiene correlación 0,43 con la del siguiente; con meses pegados al azar, 0. **No cambia la recolección** (ya se guardan `t2` y `s_t2`). **Por decidir**: con qué variables se mide "parecido", y si los pesos son suaves o se usan solo los más cercanos. Se compara contra el promedio parejo. (I:9 C:2 H:9 → 4.50) [dep: X5V4-B3]
   - Claude: explicarlo con datos reales y entregar la comparación.
   - Mauricio: decidir si se usa y con qué variables.
-
-**Fase C — Redes para los parámetros rápidos (tu C2)**
-
-- [ ] **[X5V4-C1b] ¿X1 sigue sin tope?** **Conclusión**: sin tope quema 17,7 % de las cuentas (con tope, 0 %) y en el año malo pierde casi el doble (2025: −1.432 contra −784 con tope 0,50–0,67); solo gana más en los años buenos (2024: +2.711 contra +1.478). **Propuesta**: no dejarlo fijo sin tope; que el tope lo decida la red según el estado (`[C5]`). Evidencia: `X5/verificaciones_v4/C1_resultados.md` (50.000 iteraciones, cuenta quemada cerrada al quemarse). (I:9 C:1 H:9 → 9.00) [dep: —]
-  - Mauricio: decidir sí o no.
-- [ ] **[X5V4-C1c] Criterio de riesgo y cuánto castigar la cola**. **Conclusión**: la pérdida condicional en la cola al 10 % (CVaR 10 %) con peso λ = 0,5 y "media − k·desviación" con k entre 0,5 y 1 eligen la misma familia de G_fast: tope 0,50–0,67 y pérdida máxima 167–300 (media +730 a +926, CVaR 10 % −1.400 a −1.580). **Propuesta**: CVaR 10 % con λ = 0,5 (castiga solo las pérdidas grandes; la desviación también castiga ganar mucho) y el % de cuentas quemadas como dato aparte. Evidencia: `X5/verificaciones_v4/C1_resultados.md` (50.000 iteraciones, cuenta quemada cerrada al quemarse). (I:8 C:1 H:9 → 8.49) [dep: X5V4-C1b]
-  - Mauricio: decidir criterio y λ.
-- [ ] **[X5V4-C1d] Caída mensual tolerada**. **Conclusión**: con los rangos de hoy ninguna G_fast baja de −55 % de peor mes en 1 de cada 10 futuros (la cuenta pasa de 3.000 a 1.343 en 30 días); un límite de 30 % deja sin candidatas. Bajar el mínimo de `TOPE_RANGO` exigiría otra recolección y, extrapolado, tope 0,2 daría ≈ −40 %. **Propuesta**: no fijarlo como límite; medirlo como dato en `[C6]`. Evidencia: `X5/verificaciones_v4/C1_resultados.md` (50.000 iteraciones, cuenta quemada cerrada al quemarse). (I:5 C:1 H:6 → 5.48) [dep: X5V4-C1c]
-  - Mauricio: decidir.
-- [ ] **[X5V4-C1e] Pérdida máxima**. **Conclusión**: con tope es de segundo orden (media ±10 %, 0 % quemadas, mejor entre 175 y 250). Sin tope es una perilla de riesgo: de 112 a 287, media y desviación suben ≈ 52 % y las cuentas quemadas pasan de 10 % a 22 %, y su mejor valor cambia con el año (2024: +1.021, 2025: −392 al subirla). **Propuesta**: que la red decida la pérdida máxima junto con el tope; si queda fija con tope, usar 175–250. Evidencia: `X5/verificaciones_v4/C1_resultados.md` (50.000 iteraciones, cuenta quemada cerrada al quemarse). (I:6 C:1 H:6 → 6.00) [dep: X5V4-C1b]
-  - Mauricio: decidir.
 - [ ] **[X5V4-C2] Rivales a vencer**: mejor configuración fija y un modelo simple (regresión o árboles sumados) con las mismas entradas que las redes. (I:8 C:3 H:9 → 2.83) [dep: X5V4-B4, X5V4-C1b, X5V4-C1c]
   - Claude: calcular y reportar.
 - [ ] **[X5V4-C3] Techo y distribución de lo óptimo (decide si se sigue)**: para cada `t`, con `m` escenarios (≥ 50), cuál habría sido la mejor `y*` conociendo `h` y cómo se distribuyen `z*` y `y*`. Si casi no supera a la mejor fija, se detiene y se replantea. (I:10 C:3 H:10 → 3.33) [dep: X5V4-C2]
@@ -110,9 +119,6 @@
 - [ ] **[X5V4-C6] Verificar con el simulador, no con la red**: correr en `X4_v4` lo que la decisora elige, fuera de muestra, contra la mejor fija y el modelo simple. Si no les gana, no hay dinamismo. (I:10 C:3 H:8 → 2.98) [dep: X5V4-C5]
   - Claude: correr y reportar.
   - Mauricio: decidir si se pasa a los soportes.
-
-**Fase D — Soportes (tu C0) y el futuro de X0**
-
 - [ ] **[X5V4-D1] Aprender qué soportes sirven**: desde `(s_t, h_t, y_t)` y `η_t` (o cada nivel, según `[B3]`) al resultado. (I:10 C:6 H:8 → 1.49) [dep: X5V4-C6]
   - Claude: entrenar y comparar las dos formas.
 - [ ] **[X5V4-D2] Construir `η_t*`**: el conjunto óptimo y ordenado (`p^j < p^{j+1}`) según el modelo, con escenarios, castigo de la cola y tope de exposición (sin él, todo se amontona en el mejor nivel). (I:9 C:5 H:7 → 1.59) [dep: X5V4-D1]
@@ -123,30 +129,18 @@
 - [ ] **[X5V4-D4] Solo si X0 sigue: parámetros lentos y eficiencia**: red `s_t → [N, K, λ, N_EXP]` y mejora de X0 ("mejor función objetivo (FO) en menos tiempo", tu posdata): primero arreglar la FO (hoy premia la grilla pareja), luego programación dinámica, y medir el impacto en dinero. (I:7 C:6 H:5 → 0.99) [dep: X5V4-D3]
   - Claude: proponer el rediseño y medirlo.
   - Mauricio: aprobar.
-
-**Fase E — Ritmos y examen**
-
 - [ ] **[X5V4-E1] Ritmos C0, C1 y C2**: fijar `paso_c0` y `paso_c1` (múltiplos); `t % paso_c0 == 0 → C0`, `elif t % paso_c1 == 0 → C1`, `else → C2`. C2: solo parámetros rápidos; C1: además soportes nuevos con los lentos vigentes; C0: además lentos nuevos. Revisar si lo rápido necesita un `T` más corto (3 a 7 días). Ojo: aquí C0–C2 son momentos, no las antiguas clases de parámetros. (I:8 C:2 H:8 → 4.00) [dep: X5V4-D3]
   - Claude: medir el efecto de distintos pasos.
   - Mauricio: decidir.
 - [ ] **[X5V4-E2] Examen con cuenta continua**: toda la política operando seguida, contra la configuración actual y la mejor fija; tramo intocable una sola vez; ver sensibilidad al spread, hoy en 0. (I:10 C:5 H:7 → 1.67) [dep: X5V4-E1]
   - Claude: implementar y reportar.
   - Mauricio: decidir si pasa a producción.
-
-**Fase F — Producción**
-
 - [ ] **[X5V4-F1] X1 usa la receta**: mismas órdenes que antes (pruebas de `[A1]`), en rama aparte. Actualizar `CLAUDE.md`, que hoy dice que X4 no reimplementa la lógica de X1. (I:8 C:4 H:7 → 1.87) [dep: X5V4-E2]
   - Claude: cambiar X1 y mostrar las pruebas.
   - Mauricio: aprobar antes de unir a `master`.
 - [ ] **[X5V4-F3] Parámetros dinámicos a X1, demo y real**: publicar las decisiones para que X1 las lea (con respaldo a `config.py`), probar en cuenta demo y recién después en real. (I:9 C:4 H:6 → 1.84) [dep: X5V4-F1]
   - Claude: implementar la publicación y la lista de qué mirar.
   - Mauricio: correr en Windows en demo y confirmar el paso a real.
-- [ ] **[X5V4-F4] Otros activos**: repetir desde `[A6]` para los demás (requiere datos actualizados desde Windows). (I:7 C:3 H:3 → 1.53) [dep: X5V4-F3]
-  - Claude: repetir el proceso.
-  - Mauricio: actualizar `Data/` y `Data_minuto/`.
-- [ ] **[X5V4-F5] Límite de órdenes en X1**: al chocar con el límite, X1 cancela la OE más lejana y pone la nueva aunque esté más abajo. Debe comparar antes (`oe_a_liberar` en `scripts/reglas_ordenes.py`): si la nueva es la más lejana, se queda en O0. No depende del resto de la fase y se puede adelantar. (I:6 C:2 H:3 → 2.12) [dep: X5V4-A1]
-  - Claude: corregir `liberar_orden_lejana` y probarlo en el MetaTrader5 simulado.
-  - Mauricio: aprobar y probar en Windows.
 
 > **Dónde queda cada idea del documento**: p1: `s_t` → B1; límites y suavidad `f_p` → C5; `G_slow`/`G_fast` → C5 y D4. p2: ritmos → E1; `s_t → y_t` → C5; `y_t → z` → C4. p3: objetivo → C1; `h_t` → B2; `m` escenarios y riesgo → C3 y C5; distribución de `z*` y `y*` → C3. p4: C1 con X0 → E1; eficiencia de X0 y red de lo lento → D4; retropropagación → C4 y C5. p5: soportes al azar → A4; `η_t` óptimo → D1 y D2. p6: `t0`, `t1`, `tF`, `t2` → A4. p7: traslado y sampleo → A4; sobreajuste → B4; `T` → A4 y E1. p8: negativo → A2; 3.000 y cerrado 0 → A4; muerte de X0 → D3; inicializar una iteración → A4.
 
