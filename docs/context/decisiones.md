@@ -1013,3 +1013,11 @@ Pre-registro: (1) cada configuración se compara contra la actual (`A`=3, `facto
 
 **Evidencia (Claude, BTCUSD, 50.000 iteraciones):** `X5/verificaciones_v4/12_c1_riesgo.py` y `X5/verificaciones_v4/C1_resultados.md`. Sin tope se quema el 17,7 % de las cuentas; con tope, 0 %.
 
+
+## 2026-12-04 — X5V4-B2: variables base del escenario `h_t`
+
+**Decisión (Mauricio):** `h_t` parte con 4 variables, todas medidas sobre [`t2`, `t2 + T`) y en proporción al precio inicial: `ret_T` (retorno log de todo el futuro), `vol_T` (volatilidad diaria realizada), `dd_max_T` (peor caída desde un máximo, en cualquier momento) y `eficiencia_T` (|retorno| sobre la suma de |retornos| por vela: tendencia limpia contra vaivén). Constante `ESCENARIO_BASE` en `scripts/X5V4_escenario.py`; las 9 candidatas siguen calculándose como catálogo.
+
+**Descartado:** `mayor_caida_T`, `mayor_subida_T`, `rango_T`, `frac_bajo_T` y `dia_min_T`: |ρ| entre 0,81 y 0,96 con `ret_T`, así que no agregan una dimensión nueva. Si en `[X5V4-C3]` el techo muestra que falta describir la cola, se prueba `mayor_caida_T` antes que el resto.
+
+**Evidencia (Claude, BTCUSD, `X5/verificaciones_v4/11_b2_escenario.py`, `B2_resultados.md`):** seis de las nueve candidatas forman un solo grupo de redundancia; `vol_T` (|ρ| <= 0,22 con todas), `dd_max_T` (<= 0,79) y `eficiencia_T` (<= 0,81) quedan fuera de él. `dd_max_T` y `ret_T` son las que más se relacionan con el nivel del resultado (+0,66 y +0,64, mismo signo en los 4 años) y con si gana una configuración con tope (`dd_max_T` −0,23, 4 de 4 años). Con `T` = 365 los futuros de `t2` cercanos se solapan y hay 4 años calendario: la evidencia sirve para descartar y ordenar, no para demostrar.

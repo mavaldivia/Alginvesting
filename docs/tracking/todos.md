@@ -78,9 +78,6 @@
 
 **Fase B — Preparar los datos para las redes**
 
-- [ ] **[X5V4-B2] Definir el escenario `h_t`**: vector que describe lo que pasa en [`t`, `t+T`] en las velas trasladadas: retorno, volatilidad, mayor caída, mayor subida, rango, tiempo bajo el precio inicial. (I:8 C:3 H:8 → 2.67) [dep: X5V4-A4]
-  - Claude: catálogo de 9 candidatas calculado (`scripts/X5V4_escenario.py`, `tests/test_x5v4_escenario.py`, evidencia en `X5/verificaciones_v4/B2_resultados.md`; **hecho el 2026-12-03**). **Propuesta**: `ret_T`, `vol_T`, `dd_max_T` y `eficiencia_T` (las otras 5 tienen |ρ| entre 0,81 y 0,96 con `ret_T`). Al aprobar: agregar `ESCENARIO_BASE` al módulo y anotarlo en `decisiones.md`.
-  - Mauricio: aprobar la lista.
 - [ ] **[X5V4-B3] Tablas de entrenamiento y cómo entra `η_t` a una red**: unir cada iteración con `s_t`, `h_t` y `s_t2`. Una red necesita entradas de largo fijo y `η_t` cambia de largo con `N`: opción 1, resumirlo como "cuántos soportes hay en cada tramo de distancia al precio"; opción 2, una fila por soporte (muchos más datos; exacta solo si el tope no se activó y ningún salto cruzó 2 o más OE). Probar ambas. (I:9 C:4 H:9 → 2.25) [dep: X5V4-A7, X5V4-B1, X5V4-B2]
   - Claude: construir las dos versiones.
   - Mauricio: elegir con los resultados.

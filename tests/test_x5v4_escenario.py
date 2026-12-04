@@ -83,3 +83,8 @@ def test_caida_y_recuperacion_a_mano():
 def test_lista_esta_completa_y_en_orden():
     h = e.calcular_escenario(_velas([100, 101, 99, 102]), dias=1)
     assert tuple(h.index) == e.ESCENARIO
+
+
+def test_lista_base_es_subconjunto_del_catalogo():
+    assert e.ESCENARIO_BASE == ('ret_T', 'vol_T', 'dd_max_T', 'eficiencia_T')
+    assert set(e.ESCENARIO_BASE) <= set(e.ESCENARIO)

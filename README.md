@@ -31,7 +31,7 @@ Detalle de cada ítem en [`docs/tracking/todos.md`](docs/tracking/todos.md), sec
 | Fase | Ítems | Qué logra |
 |---|---|---|
 | **A. Recolector** | A1 a A7 (hechos: 50.000 iteraciones de BTCUSD recolectadas y revisadas) | `X4_v4_recolector` simula como X1, sortea iteraciones, guarda todo y junta los datos |
-| **B. Datos** | B1 (hecho), B2 a B5 | Define `s_t` y `h_t`, arma las tablas y separa entrenamiento de prueba |
+| **B. Datos** | B1 y B2 (hechos), B3 a B5 | Define `s_t` y `h_t`, arma las tablas y separa entrenamiento de prueba |
 | **C. Parámetros rápidos** | C1a (hecho), C1b a C1e, C2 a C6 | Mide el techo, entrena la red que evalúa y la que decide, y verifica en el simulador |
 | **D. Soportes** | D1 a D4 | Aprende el `η_t` óptimo y decide si X0 y los parámetros lentos siguen |
 | **E. Ritmos y examen** | E1 y E2 | Fija C0, C1 y C2 y prueba todo con cuenta continua |
@@ -119,7 +119,7 @@ scripts/
   X5V4_resumen.py        # Resumen de una corrida de X5 v4: velocidad, tamaño en disco, peso del tope y cuentas quemadas (solo lee; sirve con la recolección en marcha)
   X5V4_control.py        # Control de calidad de una recolección de X5 v4: lotes, filas rotas, repetidos y rangos cubiertos (sale con código 1 si hay fallas)
   X5V4_estado.py         # Estado s_t de X5 v4: variables causales en días y en proporción al precio; lista base ESTADO_BASE (5 variables) y catálogo de 23 candidatas
-  X5V4_escenario.py      # Escenario h_t de X5 v4: resumen del futuro [t2, t2 + T) en proporción al precio inicial (9 candidatas; la lista base la aprueba Mauricio en B2)
+  X5V4_escenario.py      # Escenario h_t de X5 v4: resumen del futuro [t2, t2 + T) en proporción al precio inicial (9 candidatas; lista base `ESCENARIO_BASE` de 4: `ret_T`, `vol_T`, `dd_max_T`, `eficiencia_T`)
   X5_sampleo_config.py   # Parámetros configurables del sampleo: horizonte T (365 días), cantidades y rangos de los 8 parámetros C1
   X5_piloto.py           # Piloto de X5: soportes semanales guardados + grilla de A, factor_B, pérdida máxima y tope de OA sobre X4
   reglas_ordenes.py      # Receta única de órdenes: las decisiones de X1 sin bróker, para el simulador X5 v4 (X1 aún no la importa)
@@ -241,6 +241,7 @@ python scripts/X2_fundamentals.py --forzar
 ---
 
 ## Changelog
+- **2026-12-04** — feat(x5-v4): lista base de 4 variables del escenario h_t aprobada (B2)
 - **2026-12-04** — feat(x5-v4): cierre de la recolección de 50.000 iteraciones de BTCUSD (A7)
 - **2026-12-04** — feat(x5-v4): estudio de riesgo de las 50.000 iteraciones y C1 dividido en decisiones acotadas (C1a a C1e)
 - **2026-12-03** — feat(x5-v4): escenario h_t con 9 candidatas y evidencia para elegir la lista (B2)

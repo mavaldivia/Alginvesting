@@ -24,9 +24,13 @@ Fórmulas (velas k = 0..n−1 de la ventana, D = días de la ventana; r_k = ln(C
 import numpy as np
 import pandas as pd
 
-# Lista de candidatas: lo que `[X5V4-B2]` propone medir. La lista final la aprueba Mauricio; el resto queda de catálogo.
+# Catálogo de candidatas que calcula `calcular_escenario`.
 ESCENARIO = ('ret_T', 'vol_T', 'mayor_caida_T', 'mayor_subida_T', 'rango_T', 'dd_max_T', 'frac_bajo_T', 'dia_min_T',
              'eficiencia_T')
+
+# Lista base aprobada por Mauricio (2026-12-04, `[X5V4-B2]`): una variable por grupo de redundancia (las otras 5 tienen |ρ| de 0,81
+# a 0,96 con `ret_T`). Evidencia en `X5/verificaciones_v4/B2_resultados.md`.
+ESCENARIO_BASE = ('ret_T', 'vol_T', 'dd_max_T', 'eficiencia_T')
 
 
 def calcular_escenario(velas: pd.DataFrame, dias: float | None = None) -> pd.Series:

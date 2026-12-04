@@ -2766,3 +2766,8 @@ Claude: Dividió C1 en C1b (¿X1 sin tope?), C1c (criterio de riesgo y λ), C1d 
 Mauricio: invocó `/todos`, eligió la sección X5_V4 y luego avisó que `[X5V4-A7]` (recolección completa) ya estaba lista, pidiendo confirmar.
 Claude: mostró el conteo (24 pendientes) y los próximos 3 (A7, B2, B3); verificó que `resources/x5/v4/BTCUSD_s0/` tiene 2.500 lotes por tabla (50.000 iteraciones) y movió A7 a `done.md` (subsección `X4 — X4_v4_recolector.py`), quitándolo de `todos.md` junto con la cabecera "Fase A", que quedó vacía. Quedan 23 pendientes; el siguiente es B2 (a la espera de la aprobación de la lista de `h_t`), y B3 ya tiene resuelta su dependencia con A7.
 (Cierre: 2026-12-04 13:16)
+
+## SECCIÓN 340
+Mauricio: invocó `/todos main` (con typo "mian"), eligió el ítem 1 de X5_V4 (`[X5V4-B2]`, escenario `h_t`) y aprobó la lista propuesta de 4 variables.
+Claude: mostró el conteo (23 pendientes) y los próximos 3 (B2, B3, B4); verificó la dependencia A4 y las labores de B2. Al aprobar: agregó `ESCENARIO_BASE = ('ret_T', 'vol_T', 'dd_max_T', 'eficiencia_T')` en `scripts/X5V4_escenario.py` con su test (6 pasan), anotó la decisión en `docs/context/decisiones.md` (descartadas las otras 5 por |ρ| 0,81 a 0,96 con `ret_T`) y movió B2 de `todos.md` a `done.md`.
+(Cierre: 2026-12-04 13:18)
