@@ -2806,3 +2806,10 @@ Claude: Encontró que X1 decide O0 → OE antes de cerrar por pérdida máxima, 
 Claude: Commit `4465d85` y push solo de la rama `x5v4-p2-tope-oa` (master intacta). Dejó `docs/plans/x5v4_p2_windows.md` con las instrucciones y el ítem `[X5V4-P2w]` como primero de X5_V4; `[X5V4-P2]` sigue pendiente hasta la prueba en Windows y la unión a `master`.
 Mauricio: Preguntó si `/guardar` iría a otra rama; Claude explicó que `update-push` pregunta por la rama distinta de `master` y que debe confirmar el push a la rama actual. Mauricio dijo "vamos entonces".
 (Cierre: 2026-12-04 21:32)
+
+## SECCIÓN 345
+Mauricio: invocó `/todos`, pidió agrupar las secciones menos relevantes en "3. Otros" (solo la vista) y eligió la sección X5_V4. Preguntó por qué X5_V4 tenía solo 5 pendientes y si la prueba de `[X5V4-P2w]` en Windows requería `git pull`.
+Claude: explicó que `todos.md` ya separa `X5_V4` (5) de `X5_V4_pausa` (15); la rama `x5v4-p2-tope-oa` está subida a `origin` en el mismo commit, así que basta `git fetch` + `git switch`. Dio los cuatro criterios para dar la prueba por buena (línea periódica, cupo lleno con OE eliminadas, cupo liberado, sin errores) y avisó que si el cupo no se llena en unos 4 días el tope queda sin probar.
+Mauricio: pidió documentar desde el código y dejar todo lo que Claude necesita en un zip, para entregárselo directo sin copiar ni pegar.
+Claude: vio que X1 solo persiste errores y cambios de OE; el cupo, las aperturas y los cierres de OA solo se imprimen. Creó `scripts/X1_demo.py` (`correr` guarda la consola en `resources/x1/logs/consola_*.log`; `empaquetar` arma `resources/x1/entrega/demo_p2_*.zip` con consola, logs, estado de MT5, deals, configuración vigente y un chequeo de los cuatro criterios) y `tests/test_x1_demo.py` (4 pruebas pasan). Actualizó `docs/plans/x5v4_p2_windows.md` y la nota de `[X5V4-P2w]` en `todos.md`. No probó `correr` (lanza X1, bloqueado) ni la parte de MT5 (sin MT5 en Mac); `[X5V4-P2w]` sigue pendiente porque falta la corrida en Windows.
+(Cierre: 2026-12-04 22:01)
