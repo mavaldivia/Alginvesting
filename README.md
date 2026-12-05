@@ -244,6 +244,7 @@ python scripts/X2_fundamentals.py --forzar
 ---
 
 ## Changelog
+- **2026-12-04** — feat(x5-v4): sampleo con tope 0,5 a 4,0 (nivel de riesgo 0 a 100) y registro del efecto de N sobre las zonas
 - **2026-12-04** — feat(x5-v4): la quema empieza sobre tope 1,0 y el tope se maneja con NIVEL_RIESGO por zonas (P3)
 - **2026-12-04** — feat(x5-v4): tablas de entrenamiento, política tabulada y función biobjetivo; plan replanificado hacia demo (B3, P1, P4)
 - **2026-12-04** — feat(x5-v4): lista base de 4 variables del escenario h_t aprobada (B2)

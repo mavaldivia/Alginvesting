@@ -21,7 +21,7 @@ CAPITAL = 3000.0     # USD con que parte cada cuenta
 A_RANGO = (1.0, 20.0)             # USD a lotaje mínimo; piso 1 decidido en `[X5V4-A3b]`
 FACTOR_B_RANGO = (0.2, 0.7)       # B = factor_B · A
 PERDIDA_MAX_RANGO = (150.0, 400.0)  # USD por cada MIN_LOTAJES; `[X5V4-P3]` (antes 100 a 300)
-TOPE_RANGO = (0.5, 3.0)           # fracción de la cuenta para el tope de OA (MAX_OA); `[X5V4-P3]` (antes 0,5 a 1,0)
+TOPE_RANGO = (0.5, 4.0)           # fracción de la cuenta para el tope de OA; = NIVEL_RIESGO 0 a 100 de config.py (antes 0,5 a 3,0; en P3 0,5 a 1,0)
 P_SIN_TOPE = 0.05                 # probabilidad de que una configuración no tenga tope (como X1 hoy); control (antes 1/3)
 
 # Lentos (G_slow): N define cuántos soportes se sortean; K, N_EXP y LAMBDA actúan sobre la función objetivo de X0 y el
