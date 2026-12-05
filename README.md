@@ -249,6 +249,7 @@ python scripts/X2_fundamentals.py --forzar
 ---
 
 ## Changelog
+- **2026-12-05** — feat(x5-v4): X1 no cancela una OE para poner otra más lejana al chocar con el límite de órdenes (F5)
 - **2026-12-04** — feat(x5-v4): X1_demo.py guarda la consola de X1 y empaqueta en un zip lo que Claude revisa de la demo (P2w)
 - **2026-12-04** — feat(x5-v4): README y registro de sesión con el tope de OA en X1 (P2)
 - **2026-12-04** — feat(x5-v4): X1 con tope de Órdenes Abiertas y pérdida máxima 250 en BTCUSD (P2)

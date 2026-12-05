@@ -2813,3 +2813,10 @@ Claude: explicó que `todos.md` ya separa `X5_V4` (5) de `X5_V4_pausa` (15); la 
 Mauricio: pidió documentar desde el código y dejar todo lo que Claude necesita en un zip, para entregárselo directo sin copiar ni pegar.
 Claude: vio que X1 solo persiste errores y cambios de OE; el cupo, las aperturas y los cierres de OA solo se imprimen. Creó `scripts/X1_demo.py` (`correr` guarda la consola en `resources/x1/logs/consola_*.log`; `empaquetar` arma `resources/x1/entrega/demo_p2_*.zip` con consola, logs, estado de MT5, deals, configuración vigente y un chequeo de los cuatro criterios) y `tests/test_x1_demo.py` (4 pruebas pasan). Actualizó `docs/plans/x5v4_p2_windows.md` y la nota de `[X5V4-P2w]` en `todos.md`. No probó `correr` (lanza X1, bloqueado) ni la parte de MT5 (sin MT5 en Mac); `[X5V4-P2w]` sigue pendiente porque falta la corrida en Windows.
 (Cierre: 2026-12-04 22:01)
+
+## SECCIÓN 346
+Mauricio: pidió los próximos TO DOs de la sección main (X5_V4), preguntó si mientras se ejecuta `[X5V4-P2w]` en Windows se podía avanzar con `[X5V4-P2]` y decidió seguir con `[X5V4-F5]`.
+Claude: explicó que lo de Claude en P2 ya estaba hecho (rama `x5v4-p2-tope-oa`) y que falta unirla a `master` tras P2w; propuso F5 en rama nueva desde la de P2, porque toca el mismo archivo (`X1_trading.py`). `X5V4-A1` ya estaba cerrado.
+Claude: creó la rama `x5v4-f5-limite-ordenes`. `liberar_orden_lejana` y `_ejecutar_con_liberacion` (`scripts/X1_trading.py`) ahora usan `oe_a_liberar` con la distancia de la OE nueva: solo cancela la OE más lejana si está más lejos que la nueva; si no, la nueva queda en O0. Agregó `tests/test_x1_limite_ordenes.py` (bróker simulado con límite 5 y retcode 10040): con el código anterior reproduce el error del documento (queda 50.000 en vez de 55.000) y con el nuevo pasa. 78 pruebas pasan.
+Claude: actualizó `CLAUDE.md`, `decisiones.md`, `x5v4_reglas_ordenes.md`, la docstring de `oe_a_liberar` y `todos.md`. F5 sigue pendiente a la espera de la aprobación y la prueba en Windows de Mauricio; la rama debe unirse a `master` tras P2w y su aprobación.
+(Cierre: 2026-12-04 23:39)

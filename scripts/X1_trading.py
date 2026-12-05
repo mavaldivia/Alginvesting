@@ -51,7 +51,7 @@ from config import (
     X1_ELIMINADAS_BROKER_VENTANA_H,
     soporte_de_orden as _soporte_de_orden,
 )
-from reglas_ordenes import cupo_oa
+from reglas_ordenes import cupo_oa, distancia_usd, oe_a_liberar
 
 
 def _fmt_valor(valor: str) -> str:
@@ -428,12 +428,14 @@ def ejecutar_orden(request: dict, symbol: str, volumen: float, precio: float) ->
             return False, None, str(e)
 
 
-def liberar_orden_lejana(dic_bloqueados: dict):
+def liberar_orden_lejana(dic_bloqueados: dict, distancia_nueva: float):
     """Ante el límite de posiciones/órdenes pendientes de la cuenta (retcode 10040),
     cancela el buy limit más lejano del precio actual entre TODOS los activos con
     mercado abierto — libera espacio para priorizar los soportes más cercanos, sin
-    importar qué activo sea dueño de la orden lejana. Marca el precio cancelado
-    como temporalmente bloqueado.
+    importar qué activo sea dueño de la orden lejana. Solo cancela si esa OE está más
+    lejos que la nueva (`distancia_nueva`, en USD, igual medida que las OE): si la nueva
+    es la más lejana, no se toca nada y la nueva se queda en O0 (`oe_a_liberar`).
+    Marca el precio cancelado como temporalmente bloqueado.
 
     Los activos con mercado cerrado quedan excluidos: su último precio (bid) queda
     stale desde el cierre, así que la distancia calculada no refleja el precio real
@@ -446,8 +448,7 @@ def liberar_orden_lejana(dic_bloqueados: dict):
     todas_OE = mt5.orders_get() or []
     candidatas = [o for o in todas_OE if o.type == mt5.ORDER_TYPE_BUY_LIMIT]
 
-    mas_lejana = None
-    mayor_distancia = -float('inf')
+    ordenes, distancias = {}, {}
     for orden in candidatas:
         if orden.symbol not in LOTAJES:
             continue
@@ -457,14 +458,13 @@ def liberar_orden_lejana(dic_bloqueados: dict):
             P0 = obtener_precio_actual(orden.symbol, modo='B')
         except RuntimeError:
             continue
-        L = LOTAJES[orden.symbol] * UNITS[orden.symbol]
-        distancia = (P0 - orden.price_open) * L
-        if distancia > mayor_distancia:
-            mayor_distancia = distancia
-            mas_lejana = orden
+        ordenes[orden.ticket] = orden
+        distancias[orden.ticket] = distancia_usd(P0, orden.price_open, LOTAJES[orden.symbol], UNITS[orden.symbol])
 
-    if mas_lejana is None:
+    ticket = oe_a_liberar(distancia_nueva, distancias)
+    if ticket is None:
         return None
+    mas_lejana, mayor_distancia = ordenes[ticket], distancias[ticket]
 
     request = {
         'action': mt5.TRADE_ACTION_REMOVE,
@@ -490,9 +490,9 @@ def _ejecutar_con_liberacion(request: dict, symbol: str, volumen: float, precio:
                               dic_bloqueados: dict, silent: bool = False) -> tuple:
     """Envuelve ejecutar_orden: si MT5 rechaza por límite de posiciones/órdenes de la
     cuenta (retcode 10040), libera la orden más lejana del precio (de cualquier activo,
-    vía liberar_orden_lejana) y reintenta una vez. Si no hay nada que liberar o el
-    reintento vuelve a chocar con el límite, bloquea `precio` temporalmente — se
-    reintenta recién pasado X1_RETRY_BLOQUEADOS_S.
+    vía liberar_orden_lejana) solo si está más lejos que la nueva, y reintenta una vez.
+    Si no hay nada que liberar o el reintento vuelve a chocar con el límite, bloquea
+    `precio` temporalmente — se reintenta recién pasado X1_RETRY_BLOQUEADOS_S.
 
     silent=True omite el print individual del bloqueo (usado por crear_ordenes_espera,
     que ya imprime un resumen agregado por activo al final del ciclo).
@@ -506,7 +506,11 @@ def _ejecutar_con_liberacion(request: dict, symbol: str, volumen: float, precio:
     except LimiteOrdenesError:
         pass
 
-    if liberar_orden_lejana(dic_bloqueados) is not None:
+    try:
+        distancia_nueva = distancia_usd(obtener_precio_actual(symbol, modo='B'), precio, volumen, UNITS[symbol])
+    except RuntimeError:
+        distancia_nueva = None
+    if distancia_nueva is not None and liberar_orden_lejana(dic_bloqueados, distancia_nueva) is not None:
         try:
             ok, retcode, comment = ejecutar_orden(request, symbol, volumen, precio)
             if ok:

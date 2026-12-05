@@ -101,8 +101,8 @@ def oe_a_liberar(distancia_nueva: float, distancias_oe: dict):
     """Límite de órdenes de la cuenta: qué OE sacar para que entre una nueva.
 
     `distancias_oe`: {clave: distancia_usd} de las OE de todos los activos con mercado abierto. Retorna la clave de la
-    más lejana solo si está más lejos que la nueva; None = la nueva se queda en O0. X1 hoy no hace esta comparación
-    (pendiente [X5V4-F5])."""
+    más lejana solo si está más lejos que la nueva; None = la nueva se queda en O0. X1 la usa en liberar_orden_lejana
+    ([X5V4-F5])."""
     if not distancias_oe:
         return None
     clave = max(distancias_oe, key=distancias_oe.get)
