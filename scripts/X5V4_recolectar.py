@@ -74,7 +74,8 @@ def filas_iteracion(it: s.Iteracion, resultados: list, version: str) -> tuple:
         configs.append({
             'id': it.id, 'config': c, 'a': p.a, 'factor_b': p.b / p.a, 'perdida_max': p.perdida_max,
             'tope': np.nan if p.tope is None else p.tope,
-            'resultado_usd': res['resultado_usd'], 'cerrado_usd': res['cerrado_usd'], 'abierto_usd': res['abierto_usd'],
+            'resultado_usd': float(res['resultado_usd']), 'cerrado_usd': float(res['cerrado_usd']),
+            'abierto_usd': float(res['abierto_usd']),  # float: si todo el lote es 0, pandas lo guarda int64 y rompe la lectura
             'valor_min_usd': float(valor.min()), 'caida_max_usd': float((pico - valor).max()),
             'max_oa': res['max_oa'], 'tope_activado': res['tope_activado'],
             'ts_quemado': pd.NaT if res['ts_quemado'] is None else res['ts_quemado'],

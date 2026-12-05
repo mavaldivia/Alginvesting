@@ -1053,3 +1053,13 @@ Pre-registro: (1) cada configuración se compara contra la actual (`A`=3, `facto
 **Evidencia (`P4_resultados.md`):** tope entre 0,5 y 1,0 deja la quema en 0 % (1 de 167.000); sin tope, 13 a 21 %. Dentro de 0,5–1,0 la ganancia sube de +708 a +992 y el colchón de 9 % a 28 %. La frontera real está entre tope 1,0 y sin tope, y no se exploró. El riesgo de casi quemar no sigue a la volatilidad: no hay dinamismo por estado.
 
 **Arranque en demo (Claude):** tope 0,60 y pérdida máxima 250 (punto conservador, colchón 9–14 %, quema 0 %); se sube el tope por pasos cuando `[X5V4-P3]` ubique dónde empieza la quema. **Descartado:** fijar el tope en 1,0 ya (colchón de 25 a 28 % y el punto de quema sin ubicar).
+
+## 2026-12-04 — X5V4-P3: dónde empieza la quema y `NIVEL_RIESGO`
+
+**Evidencia (Claude, `P3_resultados.md`, BTCUSD, 50.000 simulaciones a 365 días con tope 0,5 a 3,0):** la quema es 0 % hasta tope 1,0, empieza en 1,0–1,25 (1,9 %), llega a 8,5 % en 1,25–1,5 y se estabiliza en ~19 % desde 2,5 (equivale a no tener tope). La pérdida máxima no mueve ese punto; sí mueve el colchón.
+
+**Decisión (Mauricio):** el tope de Órdenes Abiertas se elige con un solo número, `NIVEL_RIESGO` (0 a 100) en `config.py`, mapeado lineal a la fracción: 0 → 0,5 y 100 → 4,0 (`TOPE_OA_FRACCION` sale de él). Zonas comentadas en el código: verde 0–14 (tope hasta 0,99, quema 0 %), amarilla 15–28 (1,03 a 1,48, quema 2 a 9 %), roja 29–100 (desde 1,52, quema 12 a 19 %). Mauricio elige siempre ese parámetro. Valor por defecto: 10 (tope 0,85, verde). En demo piensa subir por pasos hasta ~1,4 (nivel 26).
+
+**Propuesta de Claude, sin confirmar:** techo 1,4 en demo (el costo real de la quema no existe ahí, pero 4 semanas por paso no detectan una quema de 2 a 9 % anual) y techo 1,0 (nivel 14) para cuenta real, que es lo que la simulación mostró sin quema.
+
+**Alcance:** solo BTCUSD. Con spread 0 la ganancia simulada es mayor que la real. Sobre tope 3,0 (nivel 71) no se simuló.

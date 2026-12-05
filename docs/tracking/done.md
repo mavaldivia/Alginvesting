@@ -230,6 +230,10 @@
 
 - [x] **[X5V4-P4] Función biobjetivo: no quemar la cuenta + ganar lo más posible** (2026-12-04): `scripts/X5V4_objetivo.py` (`evaluar`, `frontera`, `elegir`; `tests/test_x5v4_objetivo.py`) y análisis `X5/verificaciones_v4/14_biobjetivo.py` (`P4_resultados.md`). Con tope de 0,5 a 1,0 la quema es 0 % y la ganancia media sube de +708 a +992 mientras el colchón (valor bajo la mitad del capital) pasa de 9 % a 28 %; sin tope, 13 a 21 % de quema. Reemplaza el criterio de `[X5V4-C1c]`. El punto donde empieza la quema queda en `[X5V4-P3]`.
 
+### X5V4 — 15_p3_quema.py
+
+- [x] **[X5V4-P3] Ubicar dónde empieza la quema: tope mayor a 1,0 y pérdida máxima de 150 a 400** (2026-12-04): 10.000 iteraciones nuevas de BTCUSD (`resources/x5/v4/BTCUSD_s1/`, tope 0,5 a 3,0, pérdida máxima 150 a 400, 5 % sin tope; control 49 OK, 0 fallas) y análisis `X5/verificaciones_v4/15_p3_quema.py` (`P3_resultados.md`). La quema es 0 % hasta tope 1,0, 1,9 % en 1,0–1,25, 8,5 % en 1,25–1,5 y se estabiliza en ~19 % desde 2,5; la pérdida máxima no mueve ese punto. Mauricio eligió manejar el tope con un solo número, `NIVEL_RIESGO` (0 a 100; 0 → tope 0,5 y 100 → 4,0) en `config.py`, con zonas verde 0–14, amarilla 15–28 y roja 29+ y valor por defecto 10; X1 lo conecta en `[X5V4-P2]`. Además se corrigió `X5V4_recolectar.py` (`abierto_usd` como decimal). Decisión en `decisiones.md`; el techo en cuenta real (propuesta: 1,0, nivel 14) queda para `[X5V4-P5]`.
+
 ### X5V4 — X5V4_tablas.py
 
 - [x] **[X5V4-B3] Tablas de entrenamiento y cómo entra `η_t` a una red** (2026-12-04): `scripts/X5V4_tablas.py` (`tests/test_x5v4_tablas.py`) arma en `resources/x5/v4/BTCUSD_s0/entrenamiento/` dos tablas que se unen por (`id`, `config`): `contexto.parquet` (250.000 filas: `s_t`, `s_t2`, `h_t`, parámetros rápidos, salidas, marca `exacta` y la versión 1, 10 conteos de soportes por tramo de distancia al precio) y `soportes_ml/` (27,5 millones de filas, versión 2: una por soporte). La suma de los soportes reproduce el resultado en las 250.000 configuraciones; 0 NaN. La comparación de rendimiento entre las dos versiones queda en pausa con `[X5V4-D1]`. Decisión en `decisiones.md`.

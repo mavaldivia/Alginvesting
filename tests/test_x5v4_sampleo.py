@@ -63,7 +63,8 @@ def test_t_y_t2_cubren_todo_su_rango(velas):
     assert t2.max() > velas.index[-1] - iteraciones[0].T - pd.Timedelta(days=60)
 
 
-def test_una_de_cada_tres_va_sin_tope(velas):
+def test_la_proporcion_sin_tope_sigue_al_config(velas, monkeypatch):
+    monkeypatch.setattr(cfg, 'P_SIN_TOPE', 1 / 3)
     topes = [p.tope for i in range(500) for p in s.muestrear(velas, 'BTCUSD', SEMILLA, i).configs]
     assert 0.29 < sum(x is None for x in topes) / len(topes) < 0.37
 

@@ -172,6 +172,7 @@ Otros/                   # Fuera de foco hoy: docs supersedidos, Alginvesting_ba
 | `T_UPDATE_O0` | 15 (min) | Cadencia de flush del `conjunto_N` a `resources/conjuntos_N/` en producción |
 | `T_UPDATE_CICLO_X0` | 60 (min) | Cadencia de refresco de data/X2/X3/distancias en producción |
 | `N_MAX_MODELS` | `len(VALORES)` (7) | Tope de combos corriendo a la vez en el pool de procesos compartido (None/0 = sin tope) |
+| `NIVEL_RIESGO` | 10 (de 0 a 100) | Tope de Órdenes Abiertas de X1 con un solo número: `TOPE_OA_FRACCION` = 0,5 + 3,5 × nivel / 100. Zonas: verde 0–14 (sin quema simulada), amarilla 15–28, roja 29+. X1 todavía no lo usa (`[X5V4-P2]`) |
 | `FECHA_INICIAL` | 2022-01-01 | Inicio de la ventana de precios usada para buscar soportes |
 | `VALORES_TICKS` | `['BTCUSD']` | Activos de los que X0 descarga ticks a `Data_ticks/` (lista vacía = ninguno) |
 | `FECHA_INICIAL_TICKS` | 2026-09-01 | Desde cuándo trae ticks la primera descarga |
@@ -243,6 +244,7 @@ python scripts/X2_fundamentals.py --forzar
 ---
 
 ## Changelog
+- **2026-12-04** — feat(x5-v4): la quema empieza sobre tope 1,0 y el tope se maneja con NIVEL_RIESGO por zonas (P3)
 - **2026-12-04** — feat(x5-v4): tablas de entrenamiento, política tabulada y función biobjetivo; plan replanificado hacia demo (B3, P1, P4)
 - **2026-12-04** — feat(x5-v4): lista base de 4 variables del escenario h_t aprobada (B2)
 - **2026-12-04** — feat(x5-v4): cierre de la recolección de 50.000 iteraciones de BTCUSD (A7)

@@ -264,6 +264,25 @@ PERDIDA_MAX = {
     'MSFT': 200.0,
 }
 
+# Tope de Órdenes Abiertas (OA) de X1: fracción de la cuenta que se perdería si todas las OA llegaran a su
+# PERDIDA_MAX a la vez (`cupo_oa` en reglas_ordenes.py). X1 todavía no lo usa: lo conecta [X5V4-P2].
+# Se elige con un solo número, NIVEL_RIESGO (0 a 100), mapeado lineal a esa fracción: 0 -> 0,5 y 100 -> 4,0.
+# Zonas (BTCUSD; 50.000 simulaciones a 365 días con tope de 0,5 a 3,0, capital 3.000, spread 0; detalle por tramo en
+# X5/verificaciones_v4/P3_resultados.md). Cada celda: promedio de la zona (rango entre sus tramos).
+#   Quema = % de cuentas quemadas en el año. Casi quema = % de cuentas cuyo valor bajó de la mitad del capital en algún
+#   momento (bajo 1.500). Ganancia = cambio medio del valor de la cuenta a 365 días, en USD.
+#
+#   Zona       NIVEL_RIESGO   Tope           Quema          Casi quema       Ganancia media
+#   VERDE      0 a 14         0,50 a 0,99    0 %            18 % (13 a 24)   +783
+#   AMARILLA   15 a 28        1,03 a 1,48    5 % (2 a 9)    28 % (26 a 30)   +1.108
+#   ROJA       29 a 100       1,52 a 4,00    17 % (12 a 19) 34 % (32 a 36)   +1.242
+#
+# ROJA: desde tope 2,5 (nivel 57) ya equivale a no tener tope; sobre 3,0 (nivel 71) no se simuló (las cifras de la
+# zona cubren hasta ahí).
+NIVEL_RIESGO = 10  # tope 0,85 (verde)
+assert 0 <= NIVEL_RIESGO <= 100, 'NIVEL_RIESGO va de 0 a 100'
+TOPE_OA_FRACCION = 0.5 + 3.5 * NIVEL_RIESGO / 100
+
 # Tamaño mínimo de lote por activo (granularidad del broker)
 MIN_LOTAJES = {
     'BTCUSD': 0.01,

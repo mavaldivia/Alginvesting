@@ -2782,3 +2782,12 @@ Claude: Creé `scripts/X5V4_objetivo.py` (`evaluar`, `frontera`, `elegir`) y `14
 Mauricio: Dijo que ese formato de explicación le sirve mucho y pidió replanificar para hacer `/clear` y una nueva ejecución.
 Claude: Reordené `todos.md`: plan principal `[P3]`, `[P2]`, `[F5]`, `[P5]`, `[F4]` y el resto a la sección `X5_V4_pausa`. Guardé en memoria el formato de comunicación y el rumbo (demo pronto, biobjetivo). Quedó pendiente la decisión de Mauricio sobre el colchón.
 (Cierre: 2026-12-04 13:59)
+
+## SECCIÓN 342
+Mauricio: Eligió `[X5V4-P3]` (ubicar dónde empieza la quema) desde `/todos main`. Después preguntó cómo va la corrida, pidió detenerla porque prefería correrla en una ventana aparte, y consultó qué cambia respecto de las corridas anteriores y cuál es la fórmula del tope.
+Claude: Cambió `X5_sampleo_config.py` (tope 0,5 a 3,0, pérdida máxima 150 a 400, 5 % sin tope), corrigió el test de sampleo y lanzó 10.000 iteraciones de BTCUSD con semilla 1. Detectó dos corridas en paralelo (la suya y la de la ventana de Mauricio, que iban a 2,6 s por iteración peleando por los núcleos), detuvo solo la suya y explicó el tope con `cupo_oa` y ejemplos numéricos.
+Mauricio: Dijo que la ventana aparte era suya, preguntó si habían terminado las iteraciones y si la ganancia media es a 365 días. Planteó moverse de tope ~0,7 a ~1,4.
+Claude: Las 10.000 iteraciones estaban completas. Corrigió un defecto del recolector (`abierto_usd` guardado como entero en lotes de la prueba, que rompía la lectura), pasó el control (49 OK, 0 fallas) y escribió `15_p3_quema.py`. Resultado: quema 0 % hasta tope 1,0, 1,9 % en 1,0–1,25, 8,5 % en 1,25–1,5 y ~19 % desde 2,5; la pérdida máxima no mueve ese punto. Aclaró que la ganancia es ΔP&L a 365 días con spread 0 y advirtió que llegar a 1,4 implica ~8 % de cuentas quemadas.
+Mauricio: Pidió un parámetro `nivel_riesgo` de 0 a 100 (0 → tope 0,5 y 100 → 4), con zonas verde, amarilla y roja comentadas; que la tabla quedara documentada con la columna casi quema; y dejarlo por defecto en 10.
+Claude: Agregó `NIVEL_RIESGO = 10` y `TOPE_OA_FRACCION` en `config.py` (verde 0–14, amarilla 15–28, roja 29+), con la tabla de quema, casi quema y ganancia por zona, también en `P3_resultados.md`. Registró la decisión en `decisiones.md`, actualizó `[P2]` y `[P5]`, y cerró `[X5V4-P3]` pasándolo a `done.md`. X1 aún no lee el parámetro (lo conecta `[X5V4-P2]`); el techo para cuenta real (propuesta: nivel 14, tope 1,0) quedó sin confirmar.
+(Cierre: 2026-12-04 21:02)
