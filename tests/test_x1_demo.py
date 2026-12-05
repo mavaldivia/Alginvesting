@@ -27,20 +27,53 @@ Iteración 500000 | Tiempo: 83.3 min
 """
 
 
-def test_chequear_cuenta_los_cuatro_criterios():
-    salida = X1_demo.chequear(CONSOLA_COMPLETA, [], ['BTCUSD'])
-    texto = '\n'.join(salida)
-    assert '1. Línea periódica del tope: 2 veces' in texto
-    assert 'BTCUSD: máximo 9 OA; cupo entre 10 y 10; veces con OA sobre el cupo: 0' in texto
-    assert '2. Cupo lleno con OE eliminadas: 1 veces' in texto
-    assert '3. Cierres de OA después del primer tope: 1' in texto
-    assert 'Criterios vistos: 4 de 4' in texto
+def test_chequear_con_las_cuatro_pruebas_ok_deja_entregar_el_zip():
+    lineas, ok = X1_demo.chequear(CONSOLA_COMPLETA, [], ['BTCUSD'], horas=30.0)
+    texto = '\n'.join(lineas)
+    assert ok
+    assert texto.count(': OK') == 4
+    assert 'BTCUSD: máximo 9 OA; cupo entre 10 y 10' in texto
+    assert 'Resultado: 4 de 4 pruebas OK. Ya puedes entregarle el zip a Claude.' in texto
 
 
-def test_chequear_dice_cuales_faltan():
+def test_chequear_dice_cuales_faltan_y_cuanto_falta():
     consola = 'Iteración 0 | Tiempo: 0.0 min\n  Tope de OA 0.85 (OA/cupo; equity 3,000.00): ₿ BTCUSD 2/10\n'
-    texto = '\n'.join(X1_demo.chequear(consola, ['[2026-12-05 10:00:00] Error en BTCUSD'], ['BTCUSD']))
-    assert 'Criterios vistos: 1 de 4 (faltan: 2, 3, 4)' in texto
+    lineas, ok = X1_demo.chequear(consola, [], ['BTCUSD'], horas=2.3)
+    texto = '\n'.join(lineas)
+    assert not ok
+    assert 'Prueba 1 (línea periódica del tope con equity y cupo válidos): OK' in texto
+    assert 'Prueba 2 (cupo lleno: X1 elimina las OE): No OK aún (tiempo estimado: 45.7 a 93.7 h' in texto
+    assert 'Prueba 3 (cupo liberado: cierra una OA después del tope): No OK aún (depende de la prueba 2)' in texto
+    assert 'Prueba 4 (sin errores): No OK aún (tiempo estimado: 3.7 h)' in texto
+    assert 'Resultado: 1 de 4 pruebas OK. Aún no entregues el zip: faltan las pruebas 2, 3, 4 (hasta 93.7 h más' in texto
+
+
+def test_chequear_con_errores_avisa():
+    consola = CONSOLA_COMPLETA
+    lineas, ok = X1_demo.chequear(consola, ['[2026-12-05 10:00:00] Error en BTCUSD'], ['BTCUSD'], horas=30.0)
+    assert not ok
+    assert 'Prueba 4 (sin errores): No OK aún (hay 1 en errores.log' in '\n'.join(lineas)
+
+
+def test_chequear_no_cuenta_la_cuenta_sin_sincronizar_como_tope_ni_como_error():
+    consola = ('Iteración 0 | Tiempo: 0.0 min\n'
+               '  [X1] Error en informacion: MT5 retornó equity 0.0: cuenta sin sincronizar\n'
+               '  [X1] Error en ₿ BTCUSD: MT5 retornó equity 0.0: cuenta sin sincronizar — saltando activo este ciclo\n'
+               '\n\n  ₿ BTCUSD: tope de OA (0 OA, cupo 0) — 12 OE eliminadas  lotaje_total=0.12\n'
+               '[OA > OC] cierre\n')
+    errores = ['[2026-12-05 10:00:00] Error en BTCUSD (iteración 0)\nRuntimeError: MT5 retornó equity 0.0: cuenta sin sincronizar']
+    lineas, ok = X1_demo.chequear(consola, errores, ['BTCUSD'], horas=30.0)
+    texto = '\n'.join(lineas)
+    assert 'Prueba 2 (cupo lleno: X1 elimina las OE): No OK aún' in texto
+    assert 'Prueba 3 (cupo liberado: cierra una OA después del tope): No OK aún' in texto
+    assert 'Prueba 4 (sin errores): OK' in texto
+    assert 'Ciclos saltados por cuenta sin sincronizar: 2' in texto
+
+
+def test_chequear_ignora_la_linea_periodica_con_equity_cero():
+    consola = 'Iteración 0 | Tiempo: 0.0 min\n  Tope de OA 0.85 (OA/cupo; equity 0.00): ₿ BTCUSD 0/0\n'
+    lineas, _ = X1_demo.chequear(consola, [], ['BTCUSD'], horas=1.0)
+    assert 'Prueba 1 (línea periódica del tope con equity y cupo válidos): No OK aún' in '\n'.join(lineas)
 
 
 def test_errores_desde_ignora_corridas_anteriores():

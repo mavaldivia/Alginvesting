@@ -948,6 +948,10 @@ def cupo_de_valor(valor: str) -> int | None:
     cuenta = mt5.account_info()
     if cuenta is None:
         raise RuntimeError(f'account_info retornó None: {mt5.last_error()}')
+    # Equity 0.00 aparece al arrancar, antes de que MT5 sincronice la cuenta (demo 2026-12-05): daría cupo 0 y
+    # cancelaría todas las OE. Es lectura mala, no cuenta en cero; el activo se salta este ciclo.
+    if cuenta.equity <= 0:
+        raise RuntimeError(f'MT5 retornó equity {cuenta.equity}: cuenta sin sincronizar')
     return cupo_oa(TOPE_OA_FRACCION, cuenta.equity, PERDIDA_MAX[valor], LOTAJES[valor], MIN_LOTAJES[valor])
 
 

@@ -33,6 +33,10 @@ FORMATO_HORA = '%Y%m%d_%H%M%S'
 RE_ENTRADA_ERRORES = re.compile(r'(?m)^(?=\[\d{4}-\d\d-\d\d \d\d:\d\d:\d\d\])')
 RE_TOPE = re.compile(r'tope de OA \((\d+) OA, cupo (\d+)\) — (\d+) OE eliminadas')
 RE_EQUITY = re.compile(r'equity ([\d,.]+)\)')
+RE_OA_CUPO = re.compile(r'\w+ (\d+)/(\d+)')
+SIN_SINCRONIZAR = 'cuenta sin sincronizar'
+HORAS_CUPO = (48, 96)  # la guía dice de 2 a 4 días de corrida para que BTCUSD llene el cupo
+HORAS_SIN_ERRORES = 6  # los errores de arranque salen en las primeras horas
 
 
 def correr():
@@ -73,35 +77,63 @@ def _errores_desde(errores: str, inicio: datetime) -> list:
     return [e for e in entradas if datetime.strptime(e[1:20], '%Y-%m-%d %H:%M:%S') >= inicio]
 
 
-def chequear(consola: str, errores: list, valores: list) -> list:
-    """Cuenta en lo impreso por X1 cada criterio de `docs/plans/x5v4_p2_windows.md`. Solo informa lo visto;
-    que el tope funcione bien lo juzga Claude con el zip (reposición de OE en `cambios_*.jsonl` y `mt5/`)."""
+def _estimado(minimo: float, maximo: float) -> str:
+    return f'{minimo:.1f} h' if round(minimo, 1) == round(maximo, 1) else f'{minimo:.1f} a {maximo:.1f} h'
+
+
+def chequear(consola: str, errores: list, valores: list, horas: float = 0.0) -> tuple:
+    """Evalúa en lo impreso por X1 cada prueba de `docs/plans/x5v4_p2_windows.md`; retorna (líneas, todo_ok).
+    Solo informa lo visto; que el tope funcione bien lo juzga Claude con el zip (reposición de OE en
+    `cambios_*.jsonl` y `mt5/`). `horas`: tiempo de corrida con X1 prendido, para estimar lo que falta."""
     lineas_estado = [l for l in consola.splitlines() if 'Tope de OA' in l and 'OA/cupo' in l]
-    eventos = list(RE_TOPE.finditer(consola))
+    # Equity 0.00 o cupo 0 es la cuenta sin sincronizar (demo 2026-12-05), no un tope: no prueban nada.
+    validas = [l for l in lineas_estado
+               if float(RE_EQUITY.search(l).group(1).replace(',', '')) > 0 and all(int(c) > 0 for _, c in RE_OA_CUPO.findall(l))]
+    eventos = [e for e in RE_TOPE.finditer(consola) if int(e.group(2)) > 0]
     cierres_tras_tope = consola[eventos[0].end():].count('[OA > OC]') if eventos else 0
-    errores_x1 = consola.count('[X1] Error')
+    sin_sincronizar = consola.count(SIN_SINCRONIZAR)
+    errores_x1 = sum('[X1] Error' in l and SIN_SINCRONIZAR not in l for l in consola.splitlines())
+    errores_log = [e for e in errores if SIN_SINCRONIZAR not in e]
     falla_cuenta = consola.count('account_info')
 
-    salida = [f'1. Línea periódica del tope: {len(lineas_estado)} veces']
-    if lineas_estado:
-        equity = [RE_EQUITY.search(l).group(1) for l in lineas_estado]
-        salida.append(f'   equity de {equity[0]} a {equity[-1]}')
+    pruebas = [
+        ('Prueba 1 (línea periódica del tope con equity y cupo válidos)', bool(validas),
+         'sale una línea cada 5000 s, o sea 1.4 h como máximo'),
+        ('Prueba 2 (cupo lleno: X1 elimina las OE)', bool(eventos),
+         f'tiempo estimado: {_estimado(max(HORAS_CUPO[0] - horas, 0), max(HORAS_CUPO[1] - horas, 0))}, depende de que '
+         f'BTCUSD baje hasta llenar el cupo' + (f'; ya pasaron {HORAS_CUPO[1]} h: baja el cupo en config.py sin commitear '
+                                                  f'o avisa a Claude' if horas > HORAS_CUPO[1] else '')),
+        ('Prueba 3 (cupo liberado: cierra una OA después del tope)', cierres_tras_tope > 0,
+         'depende de la prueba 2' if not eventos else 'tiempo estimado: unas horas, cuando una OA cierre'),
+        ('Prueba 4 (sin errores)', not errores_log and not errores_x1 and not falla_cuenta and horas >= HORAS_SIN_ERRORES,
+         f'hay {len(errores_log)} en errores.log, {errores_x1} avisos "[X1] Error", {falla_cuenta} menciones de '
+         f'account_info: avisa a Claude' if errores_log or errores_x1 or falla_cuenta
+         else f'tiempo estimado: {_estimado(max(HORAS_SIN_ERRORES - horas, 0), max(HORAS_SIN_ERRORES - horas, 0))}'),
+    ]
+    salida = []
+    for nombre, ok, falta in pruebas:
+        salida.append(f'{nombre}: OK' if ok else f'{nombre}: No OK aún ({falta})')
     for v in valores:
-        pares = [(int(a), int(c)) for l in lineas_estado for a, c in re.findall(rf'{v} (\d+)/(\d+)', l)]
+        pares = [(int(a), int(c)) for l in validas for a, c in re.findall(rf'{v} (\d+)/(\d+)', l)]
         if pares:
-            oa, cupos = [p[0] for p in pares], [p[1] for p in pares]
-            salida.append(f'   {v}: máximo {max(oa)} OA; cupo entre {min(cupos)} y {max(cupos)}; '
-                          f'veces con OA sobre el cupo: {sum(a > c for a, c in pares)}')
-    salida.append(f'2. Cupo lleno con OE eliminadas: {len(eventos)} veces')
-    salida.append(f'3. Cierres de OA después del primer tope: {cierres_tras_tope} '
-                  f'(cierres totales {consola.count("[OA > OC]")}, aperturas {consola.count("[OE > OA]")})')
-    salida.append(f'4. Errores: {len(errores)} en errores.log, {errores_x1} avisos "[X1] Error", '
-                  f'{falla_cuenta} menciones de account_info')
+            salida.append(f'   {v}: máximo {max(a for a, _ in pares)} OA; cupo entre {min(c for _, c in pares)} y '
+                          f'{max(c for _, c in pares)}; cierres de OA {consola.count("[OA > OC]")}, aperturas {consola.count("[OE > OA]")}')
+    if sin_sincronizar:
+        salida.append(f'   Ciclos saltados por cuenta sin sincronizar: {sin_sincronizar} (normal solo al arrancar X1)')
 
-    vistos = [bool(lineas_estado), bool(eventos), cierres_tras_tope > 0, not errores and not errores_x1 and not falla_cuenta]
-    faltan = [str(i + 1) for i, ok in enumerate(vistos) if not ok]
-    salida.append(f'Criterios vistos: {sum(vistos)} de 4' + (f' (faltan: {", ".join(faltan)})' if faltan else ''))
-    return salida
+    ok = sum(p[1] for p in pruebas)
+    if ok == len(pruebas):
+        salida.append(f'\nResultado: {ok} de {len(pruebas)} pruebas OK. Ya puedes entregarle el zip a Claude.')
+    else:
+        faltan = [i + 1 for i, p in enumerate(pruebas) if not p[1]]
+        tope_h = max([5000 / 3600 if 1 in faltan else 0,
+                      max(HORAS_CUPO[1] - horas, 0) if 2 in faltan or 3 in faltan else 0,
+                      max(HORAS_SIN_ERRORES - horas, 0) if 4 in faltan else 0])
+        plazo = (f'ya pasó el plazo de la guía, avisa a Claude' if horas > HORAS_CUPO[1] and {2, 3} & set(faltan)
+                 else f'hasta {tope_h:.1f} h más como máximo')
+        salida.append(f'\nResultado: {ok} de {len(pruebas)} pruebas OK. Aún no entregues el zip: faltan las pruebas '
+                      f'{", ".join(map(str, faltan))} ({plazo}). Deja X1 corriendo y vuelve a correr `empaquetar` más tarde.')
+    return salida, ok == len(pruebas)
 
 
 def _csv(filas: list) -> str:
@@ -164,10 +196,12 @@ def empaquetar():
 
     chequeo = [f'Demo de X1 — zip generado {ahora:%Y-%m-%d %H:%M}; valores {", ".join(VALORES)}; '
                f'consola de {len(consolas)} corridas, {horas:.1f} h en total']
+    completo = False
     if consolas:
-        chequeo += chequear(texto_consola, _errores_desde(texto_errores, inicio), VALORES)
+        lineas, completo = chequear(texto_consola, _errores_desde(texto_errores, inicio), VALORES, horas)
+        chequeo += lineas
     else:
-        chequeo.append(f'No hay {PREFIJO_CONSOLA}*.log: X1 se corrió sin "correr", así que no se pueden chequear los criterios 1 a 3.')
+        chequeo.append(f'No hay {PREFIJO_CONSOLA}*.log: X1 se corrió sin "correr", así que no se pueden chequear las pruebas.')
 
     foto = _foto_mt5(VALORES, inicio - timedelta(days=1), ahora + timedelta(days=1))
     if foto is None:
@@ -191,7 +225,7 @@ def empaquetar():
         z.writestr('chequeo.txt', '\n'.join(chequeo))
 
     print('\n'.join(chequeo))
-    print(f'\nZip para entregar a Claude: {ruta}')
+    print(f'\nZip para entregar a Claude: {ruta}' if completo else f'\nZip de avance (todavía no lo entregues): {ruta}')
 
 
 if __name__ == '__main__':
