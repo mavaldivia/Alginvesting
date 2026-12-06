@@ -13,6 +13,7 @@ Por cada ciclo y activo, con el mercado abierto:
   C) Gestiona el trailing stop en posiciones abiertas
   D) Cierra posiciones cuya pérdida supere perdida_max
   E) Registra las OE que el bróker eliminó por su cuenta (ej. '[session closed]')
+  F) Elimina las OE de activos que no están en VALORES (OE > O0), antes del loop por activo
 
 Uso:
     python X1_trading.py
@@ -940,6 +941,23 @@ def podar_ordenes_saturacion(actual_OE: list, valor: str, max_ordenes: int):
         print(f'\n\n  {_fmt_valor(valor)}: poda por saturación — {len(podadas)} OE eliminadas desde {min(precios)} hasta {max(precios)}  lotaje_total={lotaje_total}')
 
 
+def eliminar_oe_fuera_de_valores():
+    """OE > O0 para los activos que no están en VALORES: elimina sus buy limits (OE) de la cuenta
+    para que todo lo que ocurra en el sistema tenga que ver solo con los activos de config.py.
+    No toca las OA de esos activos ni órdenes que no sean buy limit."""
+    por_valor = {}
+    for o in mt5.orders_get() or ():
+        if o.symbol not in VALORES and o.type == mt5.ORDER_TYPE_BUY_LIMIT and mercado_abierto(o.symbol):
+            por_valor.setdefault(o.symbol, []).append(o)
+    for valor, ordenes in por_valor.items():
+        eliminadas = [o for o in ordenes if _cancelar_orden(o, valor)]
+        if eliminadas:
+            precios = [round(o.price_open, 2) for o in eliminadas]
+            lotaje_total = sum(o.volume_initial for o in eliminadas)
+            print(f'\n\n  [OE > O0] {_fmt_valor(valor)}: {len(eliminadas)} OE eliminadas por no estar en VALORES '
+                  f'desde {min(precios)} hasta {max(precios)}  lotaje_total={lotaje_total}')
+
+
 def cambiar_SL(orden, valor: str, sl: float, silent: bool = False) -> bool:
     """Modifica el SL. Retorna True solo si MT5 confirma el cambio Y la posición sigue abierta.
 
@@ -1234,6 +1252,8 @@ if __name__ == '__main__':
                     else:
                         print('  Ningún SL cerca de su máximo → reanudando reemplazo y poda de buy limits')
                     pausar_reemplazo_global_prev = pausar_reemplazo_global
+
+                eliminar_oe_fuera_de_valores()
 
                 for valor in VALORES:
                     try:
