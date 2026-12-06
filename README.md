@@ -249,6 +249,7 @@ python scripts/X2_fundamentals.py --forzar
 ---
 
 ## Changelog
+- **2026-12-05** — docs(x1): registro de sesión de la eliminación de OE de activos fuera de VALORES (OE > O0), ya en master
 - **2026-12-05** — feat(x5-v4): X1_demo.py registra la demo solo (equity cada minuto, zip semanal y veredicto de subir o bajar el NIVEL_RIESGO) y plan de qué mirar en P5
 - **2026-12-05** — docs(x5-v4): registro de sesión con F5 pendiente hasta terminar la corrida de P2w en Windows
 - **2026-12-05** — docs(x5-v4): registro de sesión y nota de F5 con la rama unida al arreglo de equity 0.00 de P2w
