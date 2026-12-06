@@ -130,7 +130,7 @@ def crear_escenario(semilla: int) -> dict:
     return {'valores': valores, 'params': params, 'ciclos': ciclos}
 
 
-def correr_x1(esc: dict, carpeta: Path, monkeypatch, tope: float | None = None) -> MT5Simulado:
+def correr_x1(esc: dict, carpeta: Path, monkeypatch, tope: float | None = None, con_errores: bool = False) -> MT5Simulado:
     valores, params, ciclos = esc['valores'], esc['params'], esc['ciclos']
     broker = MT5Simulado()
     escritas = {}
@@ -163,7 +163,7 @@ def correr_x1(esc: dict, carpeta: Path, monkeypatch, tope: float | None = None) 
         runpy.run_path(str(SCRIPTS / 'X1_trading.py'), run_name='__main__')
 
     errores = carpeta / 'logs' / 'errores.log'
-    assert not errores.exists(), errores.read_text()
+    assert con_errores or not errores.exists(), errores.read_text()
     return broker
 
 

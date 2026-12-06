@@ -12,6 +12,7 @@ conocida, no un error; el tope se escala con la fracción para que el cupo siga 
 """
 
 from collections import Counter
+from types import SimpleNamespace
 
 import test_reglas_ordenes as t1
 import test_x4_v4_contra_x1 as paridad
@@ -73,3 +74,26 @@ def test_sin_tope_x1_no_pide_el_valor_de_la_cuenta(tmp_path, monkeypatch):
     with monkeypatch.context() as m:
         m.setattr(t1, 'MT5Simulado', SinCuenta)
         t1.correr_x1(esc, tmp_path, m)
+
+
+def test_equity_cero_no_cancela_las_oe(tmp_path, monkeypatch):
+    """Demo 2026-12-05: una lectura de equity 0.00 daba cupo 0 y X1 cancelaba todas las OE; ahora salta el ciclo."""
+    ciclo_falla = 100
+
+    class EquityCeroUnCiclo(MT5Simulado):
+        pendientes_en_falla = 0
+
+        def account_info(self):
+            if self.ciclo == ciclo_falla:
+                self.pendientes_en_falla = len(self.ordenes)
+                return SimpleNamespace(equity=0.0)
+            return super().account_info()
+
+    esc = escenario_de_un_activo(0)
+    with monkeypatch.context() as m:
+        m.setattr(t1, 'MT5Simulado', EquityCeroUnCiclo)
+        x1 = t1.correr_x1(esc, tmp_path, m, tope=TOPE, con_errores=True)
+
+    assert x1.pendientes_en_falla > 0, 'sin OE en el ciclo de la falla la prueba no prueba nada'
+    cancelaciones = [r for r in x1.registro if r[0] == ciclo_falla and r[1] == 'cancelar']
+    assert not cancelaciones, f'X1 canceló {len(cancelaciones)} OE con equity 0.00'
