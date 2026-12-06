@@ -249,6 +249,7 @@ python scripts/X2_fundamentals.py --forzar
 ---
 
 ## Changelog
+- **2026-12-05** — docs(x5-v4): registro de sesión y nota de F5 con la rama unida al arreglo de equity 0.00 de P2w
 - **2026-12-05** — fix(x5-v4): X1 salta el ciclo si MT5 devuelve equity 0.00 (antes cupo 0 y cancelaba todas las OE) y el chequeo de la demo muestra Prueba 1 a 4 con horas estimadas (P2w)
 - **2026-12-05** — feat(x5-v4): X1 no cancela una OE para poner otra más lejana al chocar con el límite de órdenes (F5)
 - **2026-12-04** — feat(x5-v4): X1_demo.py guarda la consola de X1 y empaqueta en un zip lo que Claude revisa de la demo (P2w)
