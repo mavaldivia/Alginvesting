@@ -2834,3 +2834,10 @@ Claude: ninguno de los otros 4 lista a `P2w` en su `[dep: ...]`; en la práctica
 Claude: al empezar F5 vio que ya estaba implementada en `x5v4-f5-limite-ordenes` (commit `2e90feb`, subida a `origin`, de la sesión 346): `liberar_orden_lejana` usa `oe_a_liberar` con la distancia de la OE nueva. Corrió las pruebas en un worktree temporal (77 pasan, 1 omitida) y detectó que la rama no tenía `16bb556` (equity 0.00 de `P2w`); la unión de prueba chocaba solo en `README.md` y `records.md`.
 Claude: unió `x5v4-p2-tope-oa` a la rama de F5 (commit `58dd5a0`): conservó ambas entradas del changelog y renumeró la sesión de `P2w` a SECCIÓN 347 (las dos se llamaban 346). 82 pruebas pasan, ninguna omitida. Actualizó la nota de Claude de F5 en `todos.md`. F5 sigue pendiente: faltan la aprobación de Mauricio y la prueba en Windows, y unir a `master` tras `P2w`.
 (Cierre: 2026-12-05 21:43)
+
+## SECCIÓN 349
+Mauricio: pidió un resumen de la sesión y preguntó qué debía probar en Windows con F5 y si era la corrida actual.
+Claude: resumió lo hecho. Explicó que la corrida vigente es `P2w` (rama `x5v4-p2-tope-oa`) y que F5 solo se ejercita si la cuenta choca con el límite de órdenes del bróker (retcode 10040), cuyo número no está en el repositorio. Se vería en la consola con `Límite de órdenes alcanzado: liberando ...` o `bloqueado temporalmente (límite de órdenes en la cuenta)` (`scripts/X1_trading.py:484` y `:523`). Si no aparecen, no hay nada que ver en Windows y la aprobación sería sobre las 2 pruebas simuladas.
+Mauricio: decidió no probar F5 aún, ir de a una corrida en Windows, dejarla pendiente y que Claude le diga qué hacer específicamente cuando llegue el momento.
+Claude: dejó F5 pendiente y guardó la preferencia en memoria (`feedback_una_corrida_windows.md`). Al entregar el zip de `P2w`, revisa si trae las líneas del límite y da las instrucciones de Windows.
+(Cierre: 2026-12-05 21:49)
