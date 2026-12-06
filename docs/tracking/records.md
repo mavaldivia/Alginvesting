@@ -2858,3 +2858,10 @@ Claude: creó `x1-oe-fuera-de-valores` desde `master` en un worktree, aplicó el
 Mauricio: autorizó el merge a `master` y el push.
 Claude: hizo fast-forward de `master` (`a15978c` a `95b12ea`), subió `master` y `x1-oe-fuera-de-valores`, y volvió a la rama F5. Las ramas F5 y P2 todavía no tienen el cambio; les llega al mergear `master`. Sin probar en Windows con MT5 real.
 (Cierre: 2026-12-05 22:26)
+
+## SECCIÓN 352
+Mauricio: Pidió /todos y preguntó, entre las secciones X5_V4 y X5_V4_pausa, qué ítem se puede avanzar sin depender de la corrida de Windows (`[X5V4-P2w]`). Eligió `[X5V4-B4]`.
+Claude: En X5_V4 todo espera a Windows; en la pausa quedaban `[B4]` y `[B5]` con dependencias cerradas. Detectó que la fecha propuesta del intocable (2026-04-01) dejaba el examen vacío si se separaba por `t2` con `T` = 365 (último `t2` posible: 2025-12-01), y calculó las opciones con las 50.000 iteraciones.
+Mauricio: No entendió el "hueco de un año"; aclaró que no importa si los futuros se traslapan, que `t2` debe estar siempre al menos un año antes del último día histórico y que la historia puede actualizarse. Preguntó por qué esa fecha en `t`; Claude explicó que venía de la propuesta del informe de X5 (equivale a reservar 8 meses) y Mauricio eligió 8 meses (`t` desde 2026-04-01).
+Claude: Implementó `scripts/X5V4_separacion.py` (separa por `t`, asigna por `id`, 3 bloques de validación de 14.313, examen de 7.061 que solo se entrega con `examen_final=True`) y `tests/test_x5v4_separacion.py` (6 pruebas; suite completa en 96). Parámetros en `config.py` (no en `X5_sampleo_config.py`, para no romper el manifiesto de la recolección). Registró la decisión y la alternativa más estricta en `decisiones.md`, cerró `[X5V4-B4]` en `done.md`, actualizó `CLAUDE.md` y el grafo. `[X5V4-C2]` queda sin dependencia de `[B4]`.
+(Cierre: 2026-12-06 00:32)

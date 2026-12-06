@@ -31,7 +31,7 @@ Detalle de cada ítem en [`docs/tracking/todos.md`](docs/tracking/todos.md), sec
 | Fase | Ítems | Qué logra |
 |---|---|---|
 | **A. Recolector** | A1 a A7 (hechos: 50.000 iteraciones de BTCUSD recolectadas y revisadas) | `X4_v4_recolector` simula como X1, sortea iteraciones, guarda todo y junta los datos |
-| **B. Datos** | B1 y B2 (hechos), B3 a B5 | Define `s_t` y `h_t`, arma las tablas y separa entrenamiento de prueba |
+| **B. Datos** | B1 a B4 (hechos), B5 | Define `s_t` y `h_t`, arma las tablas y separa entrenamiento de prueba |
 | **C. Parámetros rápidos** | C1a (hecho), C1b a C1e, C2 a C6 | Mide el techo, entrena la red que evalúa y la que decide, y verifica en el simulador |
 | **D. Soportes** | D1 a D4 | Aprende el `η_t` óptimo y decide si X0 y los parámetros lentos siguen |
 | **E. Ritmos y examen** | E1 y E2 | Fija C0, C1 y C2 y prueba todo con cuenta continua |
@@ -122,6 +122,7 @@ scripts/
   X5V4_estado.py         # Estado s_t de X5 v4: variables causales en días y en proporción al precio; lista base ESTADO_BASE (5 variables) y catálogo de 23 candidatas
   X5V4_escenario.py      # Escenario h_t de X5 v4: resumen del futuro [t2, t2 + T) en proporción al precio inicial (9 candidatas; lista base `ESCENARIO_BASE` de 4: `ret_T`, `vol_T`, `dd_max_T`, `eficiencia_T`)
   X5V4_tablas.py         # Tablas de entrenamiento de X5 v4: `contexto` (s_t, s_t2, h_t, parámetros, salidas y soportes por tramo de distancia) y `soportes_ml` (una fila por soporte), en resources/x5/v4/{ACTIVO}_s{SEMILLA}/entrenamiento/
+  X5V4_separacion.py     # Separación por tiempo de las tablas de X5 v4: examen final con `t` desde `X5V4_FECHA_INTOCABLE` (se usa una sola vez) y el resto en bloques de tiempo para validar, sin hueco entre partes; escribe `entrenamiento/separacion.parquet`
   X5V4_objetivo.py       # Función biobjetivo de X5 v4: no quemar la cuenta (P(quemar), colchón) y ganar lo más posible (media); `evaluar`, `frontera` y `elegir`
   X5_sampleo_config.py   # Parámetros configurables del sampleo: horizonte T (365 días), cantidades y rangos de los 8 parámetros C1
   X5_piloto.py           # Piloto de X5: soportes semanales guardados + grilla de A, factor_B, pérdida máxima y tope de OA sobre X4
@@ -130,7 +131,7 @@ scripts/
   limpiar_estructura.py  # Limpieza segura de carpetas fuera de la arquitectura vigente (útil en Windows tras reorganizar; ver --help)
   estructura_valida.json # Estructura de referencia (validas/opacas) para limpiar_estructura.py
   agregar_valor.ipynb    # Interrogatorio para integrar un activo nuevo: escribe en config.py y X2_fundamentals.py
-tests/                   # MetaTrader5 simulado, pruebas de la receta contra el loop de X1, del simulador X5 v4, de su sampleo y su guardado, de sus tablas de entrenamiento y su función biobjetivo, de la descarga de ticks y del cierre por pérdida máxima de X1 (`python -m pytest tests -q`)
+tests/                   # MetaTrader5 simulado, pruebas de la receta contra el loop de X1, del simulador X5 v4, de su sampleo y su guardado, de sus tablas de entrenamiento, su separación por tiempo y su función biobjetivo, de la descarga de ticks y del cierre por pérdida máxima de X1 (`python -m pytest tests -q`)
 X5/                      # X5 nuevo: informe, contexto, propuesta v4 (transcripción y respuesta v2) y verificaciones_v4/ (pruebas)
 Data/                    # Parquet OHLCV H1 por activo — fuera de git (se generan en Windows)
 Data_minuto/             # Parquet OHLCV M1 — para simulación intra-vela en X4 y X4_v4, fuera de git
@@ -174,6 +175,7 @@ Otros/                   # Fuera de foco hoy: docs supersedidos, Alginvesting_ba
 | `T_UPDATE_CICLO_X0` | 60 (min) | Cadencia de refresco de data/X2/X3/distancias en producción |
 | `N_MAX_MODELS` | `len(VALORES)` (7) | Tope de combos corriendo a la vez en el pool de procesos compartido (None/0 = sin tope) |
 | `NIVEL_RIESGO` | 10 (de 0 a 100) | Tope de Órdenes Abiertas de X1 con un solo número: `TOPE_OA_FRACCION` = 0,5 + 3,5 × nivel / 100. Zonas: verde 0–14 (sin quema simulada), amarilla 15–28, roja 29+. X1 lo aplica por activo desde `[X5V4-P2]` (rama `x5v4-p2-tope-oa`, pendiente de probar en demo); `TOPE_OA_FRACCION = None` lo apaga |
+| `X5V4_FECHA_INTOCABLE` | 2026-04-01 | X5 v4: las iteraciones con `t` desde esta fecha son el examen final (se usa una sola vez); el resto se parte en `X5V4_BLOQUES_VALIDACION` = 3 bloques de tiempo |
 | `FECHA_INICIAL` | 2022-01-01 | Inicio de la ventana de precios usada para buscar soportes |
 | `VALORES_TICKS` | `['BTCUSD']` | Activos de los que X0 descarga ticks a `Data_ticks/` (lista vacía = ninguno) |
 | `FECHA_INICIAL_TICKS` | 2026-09-01 | Desde cuándo trae ticks la primera descarga |
@@ -249,6 +251,7 @@ python scripts/X2_fundamentals.py --forzar
 ---
 
 ## Changelog
+- **2026-12-06** — feat(x5-v4): separación por t con examen final desde 2026-04-01 y bloques de validación, sin hueco entre partes (B4)
 - **2026-12-05** — docs(x1): registro de sesión de la eliminación de OE de activos fuera de VALORES (OE > O0), ya en master
 - **2026-12-05** — feat(x5-v4): X1_demo.py registra la demo solo (equity cada minuto, zip semanal y veredicto de subir o bajar el NIVEL_RIESGO) y plan de qué mirar en P5
 - **2026-12-05** — docs(x5-v4): registro de sesión con F5 pendiente hasta terminar la corrida de P2w en Windows

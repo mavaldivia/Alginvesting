@@ -1071,3 +1071,13 @@ Pre-registro: (1) cada configuración se compara contra la actual (`A`=3, `facto
 **Diferencia conocida con el simulador:** X1 decide O0 → OE antes de cerrar por pérdida máxima, así que el cupo que libera ese cierre se usa un ciclo después (segundos en vivo). No se cambió el orden de X1 (aprobado en `[X5V4-A1]`); la prueba de paridad con tope usa pérdida máxima enorme para no cruzarla.
 
 **Descartado:** un cupo compartido entre activos (la demo parte solo con BTCUSD y la evidencia es de un activo; con varios, cada uno usa toda la cuenta y el riesgo total es la suma de sus cupos, anotado en `x5v4_reglas_ordenes.md`).
+
+## 2026-12-06 — X5V4-B4: separación por `t`, sin hueco, examen final desde 2026-04-01
+
+**Decisión (Mauricio):** la separación entre entrenamiento y examen final es por `t` (el "hoy" de cada iteración), no por `t2`. Examen final = iteraciones con `t` desde 2026-04-01 (8 meses, 7.061 de 50.000); entrenan las otras 42.939, partidas en 3 bloques de tiempo de 14.313 para la validación cruzada. Que los futuros `[t2, t2 + T)` se traslapen entre las partes no importa, y no se descarta ningún hueco. Se exige siempre `t2 <= último día de datos − T` (ya lo cumple el sampleo). La fecha no se mueve al actualizar la historia (`X5V4_FECHA_INTOCABLE` en `config.py`). Reemplaza la redacción del ítem ("`t2` dentro del tramo de entrenamiento", "hueco de `T`").
+
+**Criterio (Claude):** `scripts/X5V4_separacion.py` asigna por `id` (todas las configuraciones de una iteración juntas), escribe `entrenamiento/separacion.parquet` y entrega el examen final solo con `examen_final=True`. Los parámetros van en `config.py` y no en `X5_sampleo_config.py`, porque el manifiesto de la recolección guarda ese archivo y cortaría la reanudación si cambia.
+
+**Consecuencia conocida:** como `t2` sale de toda la historia, los futuros del examen pueden haber aparecido en el entrenamiento; el examen mide decisiones con un "hoy" que el modelo no vio, no futuros nunca vistos. Si más adelante se quiere ese examen más estricto, la alternativa es separar por `t2` con un hueco de `T` (con `T` = 365 y 2026-04-01 el examen queda vacío; con inicio del examen en 2025-04-01, entrenarían ~18.000 y examinarían ~8.900).
+
+**Descartado:** la fecha 2026-04-01 como cifra con motivo propio: venía de la propuesta del informe de X5 (2026-11-22), equivale a "reservar los últimos 8 meses"; 6 meses (5.295) y 12 meses (10.578) quedaron como alternativas.

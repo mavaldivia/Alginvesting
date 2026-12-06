@@ -237,3 +237,7 @@
 ### X5V4 — X5V4_tablas.py
 
 - [x] **[X5V4-B3] Tablas de entrenamiento y cómo entra `η_t` a una red** (2026-12-04): `scripts/X5V4_tablas.py` (`tests/test_x5v4_tablas.py`) arma en `resources/x5/v4/BTCUSD_s0/entrenamiento/` dos tablas que se unen por (`id`, `config`): `contexto.parquet` (250.000 filas: `s_t`, `s_t2`, `h_t`, parámetros rápidos, salidas, marca `exacta` y la versión 1, 10 conteos de soportes por tramo de distancia al precio) y `soportes_ml/` (27,5 millones de filas, versión 2: una por soporte). La suma de los soportes reproduce el resultado en las 250.000 configuraciones; 0 NaN. La comparación de rendimiento entre las dos versiones queda en pausa con `[X5V4-D1]`. Decisión en `decisiones.md`.
+
+### X5V4 — X5V4_separacion.py
+
+- [x] **[X5V4-B4] Separar entrenamiento, validación y prueba** (2026-12-06): `scripts/X5V4_separacion.py` (`tests/test_x5v4_separacion.py`, 6 pruebas) separa por `t`, nunca al azar: examen final = `t` desde 2026-04-01 (7.061 iteraciones, decidido por Mauricio; `X5V4_FECHA_INTOCABLE` en `config.py`), entrenamiento = 42.939 en 3 bloques de tiempo de 14.313 para la validación cruzada; sin hueco (los futuros `t2` pueden traslaparse) y con `t2 <= último día − T` siempre. Asigna por `id`, escribe `entrenamiento/separacion.parquet` y entrega el examen solo con `examen_final=True`. Decisión y alternativa más estricta en `decisiones.md`.
