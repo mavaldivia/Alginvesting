@@ -91,7 +91,7 @@
   - Claude: hecho en la rama `x5v4-f5-limite-ordenes` (2026-12-04, sale de `x5v4-p2-tope-oa` y desde 2026-12-05 incluye el arreglo del equity 0.00 de `[X5V4-P2w]`; 82 pruebas pasan, 2 nuevas en `tests/test_x1_limite_ordenes.py`). Falta unirla a `master` tras `[X5V4-P2w]` y la aprobación.
   - Mauricio: aprobar y probar en Windows.
 - [ ] **[X5V4-P5] Demo: observar y subir el tope por pasos**: con X1 en demo (BTCUSD), mirar cada semana: valor de la cuenta, cuántas Órdenes Abiertas hay contra el cupo, caída máxima y si se acercó a la mitad del capital. Mauricio sube `NIVEL_RIESGO` de config.py por pasos (parte en 10, tope 0,85; plan: hasta unos 26, tope 1,4) cuando pasen 4 semanas sin acercarse al colchón; zonas en `config.py` (verde 0–14, amarilla 15–28, roja 29+). Pasar a cuenta real solo si Mauricio lo decide (la simulación no mostró quema hasta nivel 14). (I:9 C:2 H:7 → 3.97) [dep: X5V4-P2, X5V4-P3]
-  - Claude: dejar la lista de qué mirar y el criterio de cada paso; revisar los resultados que traiga Mauricio.
+  - Claude: dejar la lista de qué mirar y el criterio de cada paso; revisar los resultados que traiga Mauricio. Lista y criterios hechos el 2026-12-05 en [`docs/plans/x5v4_p5_demo.md`](../plans/x5v4_p5_demo.md) (umbrales propuestos, falta tu aprobación); falta revisar resultados.
   - Mauricio: dejar correr la demo en Windows y decidir el paso a real.
 - [ ] **[X5V4-F4] Otros activos**: repetir el proceso (recolección, `14_biobjetivo.py` y demo) para los demás (requiere datos actualizados desde Windows). (I:7 C:3 H:3 → 1.53) [dep: X5V4-P2, X5V4-P3]
   - Claude: repetir el proceso.

@@ -108,7 +108,7 @@ Guarda historial en `fundamentals/x2_history.json` por periodos (`periodo_inicio
 scripts/
   X0_data_supports.py    # Descarga precios + algoritmo de soportes
   X1_trading.py          # Loop de trading semi-automático
-  X1_demo.py             # Registro y entrega de la demo de X1 en Windows: `correr` guarda la consola de X1 en resources/x1/logs/; `empaquetar` deja un zip con consola, logs, estado de MT5, configuración y chequeo de las 4 pruebas de P2 (OK o No OK aún con horas estimadas; dice cuándo entregar el zip)
+  X1_demo.py             # Registro y entrega de la demo de X1 en Windows: `correr` corre X1_trading.py sin cambios, guarda la consola en resources/x1/logs/ y, con un hilo, anota equity/OA/cupo cada minuto (`equity_demo.csv`) y arma solo el zip semanal con el veredicto de P5 (SUBIR/ESPERAR/BAJAR/TECHO); `empaquetar` deja un zip con consola, logs, estado de MT5, configuración, chequeo de las 4 pruebas de P2 y resumen de P5
   X2_fundamentals.py     # Score fundamental por activo
   X3_technical_features.py  # Features técnicas incrementales por activo
   market_status.py       # Estado de mercado por activo (abierto/pre-market/cerrado; acciones USA por horario NY + tick fresco) y próximo cambio de estado, vía MT5
@@ -249,6 +249,7 @@ python scripts/X2_fundamentals.py --forzar
 ---
 
 ## Changelog
+- **2026-12-05** — feat(x5-v4): X1_demo.py registra la demo solo (equity cada minuto, zip semanal y veredicto de subir o bajar el NIVEL_RIESGO) y plan de qué mirar en P5
 - **2026-12-05** — docs(x5-v4): registro de sesión con F5 pendiente hasta terminar la corrida de P2w en Windows
 - **2026-12-05** — docs(x5-v4): registro de sesión y nota de F5 con la rama unida al arreglo de equity 0.00 de P2w
 - **2026-12-05** — fix(x5-v4): X1 salta el ciclo si MT5 devuelve equity 0.00 (antes cupo 0 y cancelaba todas las OE) y el chequeo de la demo muestra Prueba 1 a 4 con horas estimadas (P2w)

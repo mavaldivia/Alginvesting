@@ -2841,3 +2841,9 @@ Claude: resumió lo hecho. Explicó que la corrida vigente es `P2w` (rama `x5v4-
 Mauricio: decidió no probar F5 aún, ir de a una corrida en Windows, dejarla pendiente y que Claude le diga qué hacer específicamente cuando llegue el momento.
 Claude: dejó F5 pendiente y guardó la preferencia en memoria (`feedback_una_corrida_windows.md`). Al entregar el zip de `P2w`, revisa si trae las líneas del límite y da las instrucciones de Windows.
 (Cierre: 2026-12-05 21:49)
+
+## SECCIÓN 350
+Mauricio: pidió una recomendación de qué hacer mientras Windows corre `[X5V4-P2w]`; eligió preparar `[X5V4-P5]`. Luego preguntó si todo era en la cuenta demo y pidió que los registros (como el empaquetar semanal) se hagan solos al ejecutar X1, para no estar pendiente. Aclaró que "demo" es su cuenta demo de Exness vía MT5, y que no hay carpeta sincronizada entre Windows y el Mac.
+Claude: recomendó P5 (parte de Claude) y `[X5V4-F4]` como segunda opción; F4 queda bloqueada porque el Mac solo tiene datos de BTCUSD. Escribió `docs/plans/x5v4_p5_demo.md` (qué mirar cada semana, pasos de `NIVEL_RIESGO` 10/14/18/22/26 con techo 26 en demo y 14 en real, criterios de subir/quedarse/bajar; umbrales 60 % y 50 % del capital de referencia, propuesta pendiente de aprobación) y anotó el avance en `[X5V4-P5]`.
+Claude: agregó a `scripts/X1_demo.py` un hilo en `correr` que guarda equity, OA y cupo cada minuto (`equity_demo.csv`), arma solo el zip cada 7 días (`demo_p5_*.zip`), registra los cambios de `NIVEL_RIESGO` y calcula el veredicto SUBIR/ESPERAR/BAJAR/TECHO, que imprime en la consola. `X1_demo.py` es un envoltorio sobre `X1_trading.py` (no lo modifica). 8 pruebas nuevas en `tests/test_x1_demo.py`; suite completa 90 pasan. Sin carpeta sincronizada el zip se pasa a mano, solo con SUBIR/BAJAR, errores o una vez al mes. Cambio sin probar con MT5 real; se adopta en Windows cuando termine `P2w`.
+(Cierre: 2026-12-05 22:17)
