@@ -251,6 +251,7 @@ python scripts/X2_fundamentals.py --forzar
 ---
 
 ## Changelog
+- **2026-12-06** — docs(x5-v4): registro de sesión del corte de MT5 (Terminal: Not found) que dio las 93 entradas en la prueba 4 de P2w y su arreglo en x5v4-p2-tope-oa
 - **2026-12-06** — feat(x5-v4): rivales de las redes y techo con el futuro conocido, sin señal del estado (C2, C3)
 - **2026-12-06** — docs(x5-v4): registro de sesión sobre la prueba 4 (sin errores) de P2w y los 93 errores de X1 en la demo de Windows
 - **2026-12-06** — feat(x5-v4): separación por t con examen final desde 2026-04-01 y bloques de validación, sin hueco entre partes (B4)
