@@ -251,6 +251,7 @@ python scripts/X2_fundamentals.py --forzar
 ---
 
 ## Changelog
+- **2026-12-06** — docs(x5-v4): registro de sesión sobre la prueba 4 (sin errores) de P2w y los 93 errores de X1 en la demo de Windows
 - **2026-12-06** — feat(x5-v4): separación por t con examen final desde 2026-04-01 y bloques de validación, sin hueco entre partes (B4)
 - **2026-12-05** — docs(x1): registro de sesión de la eliminación de OE de activos fuera de VALORES (OE > O0), ya en master
 - **2026-12-05** — feat(x5-v4): X1_demo.py registra la demo solo (equity cada minuto, zip semanal y veredicto de subir o bajar el NIVEL_RIESGO) y plan de qué mirar en P5
