@@ -32,7 +32,7 @@ Detalle de cada ítem en [`docs/tracking/todos.md`](docs/tracking/todos.md), sec
 |---|---|---|
 | **A. Recolector** | A1 a A7 (hechos: 50.000 iteraciones de BTCUSD recolectadas y revisadas) | `X4_v4_recolector` simula como X1, sortea iteraciones, guarda todo y junta los datos |
 | **B. Datos** | B1 a B4 (hechos), B5 | Define `s_t` y `h_t`, arma las tablas y separa entrenamiento de prueba |
-| **C. Parámetros rápidos** | C1a (hecho), C1b a C1e, C2 a C6 | Mide el techo, entrena la red que evalúa y la que decide, y verifica en el simulador |
+| **C. Parámetros rápidos** | C1a a C1e, C2 y C3 (hechos: el estado de hoy no mejora a la mejor fija y el techo con futuro conocido no es alcanzable), C4 a C6 (por decidir) | Mide el techo, entrena la red que evalúa y la que decide, y verifica en el simulador |
 | **D. Soportes** | D1 a D4 | Aprende el `η_t` óptimo y decide si X0 y los parámetros lentos siguen |
 | **E. Ritmos y examen** | E1 y E2 | Fija C0, C1 y C2 y prueba todo con cuenta continua |
 | **F. Producción** | F1 a F5 | X1 usa la receta, demo, real, otros activos y límite de órdenes en X1 |
@@ -251,6 +251,7 @@ python scripts/X2_fundamentals.py --forzar
 ---
 
 ## Changelog
+- **2026-12-06** — feat(x5-v4): rivales de las redes y techo con el futuro conocido, sin señal del estado (C2, C3)
 - **2026-12-06** — docs(x5-v4): registro de sesión sobre la prueba 4 (sin errores) de P2w y los 93 errores de X1 en la demo de Windows
 - **2026-12-06** — feat(x5-v4): separación por t con examen final desde 2026-04-01 y bloques de validación, sin hueco entre partes (B4)
 - **2026-12-05** — docs(x1): registro de sesión de la eliminación de OE de activos fuera de VALORES (OE > O0), ya en master
