@@ -70,6 +70,16 @@ def test_chequear_no_cuenta_la_cuenta_sin_sincronizar_como_tope_ni_como_error():
     assert 'Ciclos saltados por cuenta sin sincronizar: 2' in texto
 
 
+def test_chequear_no_cuenta_el_corte_de_mt5_como_error():
+    consola = ('Iteración 0 | Tiempo: 0.0 min\n'
+               "  [X1] Error en ₿ BTCUSD: positions_get(BTCUSD) retornó None: (-4, 'Terminal: Not found') — saltando activo este ciclo\n")
+    errores = ["[2026-12-06 02:16:50] Error en BTCUSD (iteración 6748568)\nRuntimeError: positions_get(BTCUSD) retornó None: (-4, 'Terminal: Not found')"] * 93
+    lineas, _ = X1_demo.chequear(consola, errores, ['BTCUSD'], horas=30.0)
+    texto = '\n'.join(lineas)
+    assert 'Prueba 4 (sin errores): OK' in texto
+    assert 'Avisos de MT5 sin responder: 1' in texto
+
+
 def test_chequear_ignora_la_linea_periodica_con_equity_cero():
     consola = 'Iteración 0 | Tiempo: 0.0 min\n  Tope de OA 0.85 (OA/cupo; equity 0.00): ₿ BTCUSD 0/0\n'
     lineas, _ = X1_demo.chequear(consola, [], ['BTCUSD'], horas=1.0)
