@@ -253,6 +253,7 @@ python scripts/X2_fundamentals.py --forzar
 ---
 
 ## Changelog
+- **2026-12-07** — docs(x5-v4): F5 separado en x5v4-f5-codigo con su prueba de Windows (X1_prueba_f5.py), el resto unido a master sin el código de F5 y registro de sesión
 - **2026-12-07** — docs(x5-v4): F5 queda abierto hasta probarlo en Windows (prueba corta antes de P5), master traído a la rama y registro de sesión
 - **2026-12-07** — docs(x5-v4): P2 unido a master (tope de OA en X1), cierre en done.md y registro de sesión
 - **2026-12-07** — docs(x5-v4): to do F6, fundamentales en acciones para decidir cuánto invertir, y registro de sesión
