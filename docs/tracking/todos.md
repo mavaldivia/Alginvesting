@@ -93,6 +93,9 @@
 - [ ] **[X5V4-F4] Otros activos**: repetir el proceso (recolección, `14_biobjetivo.py` y demo) para los demás (requiere datos actualizados desde Windows). (I:7 C:3 H:3 → 1.53) [dep: X5V4-P2, X5V4-P3]
   - Claude: repetir el proceso.
   - Mauricio: actualizar `Data/` y `Data_minuto/`.
+- [ ] **[X5V4-F6] Acciones: ¿los fundamentales explican cuánto invertir?**: idea de Mauricio (2026-12-07). En BTCUSD el estado del mercado no ayudó (`P1_resultados.md`), pero en acciones el score fundamental de X2 (`[0,1]`, `resources/x2/`) podría explicar si conviene invertir fuerte, débil o no invertir (tope de Órdenes Abiertas, `A`, pérdida máxima o apagar el activo por un tiempo). Entrenar solo para acciones (TSLA, GOOGL, NVDA, AMZN, MSFT) con los fundamentales como variable de entrada. Antes de entrenar, mostrar con un análisis estadístico que el fundamental se relaciona con el resultado (ganancia, caída máxima, casi quemar) y escribir el criterio antes de calcular, igual que en `[X5V4-Q1]`. Ojo: solo sirve si hay fundamentales con su fecha real (sin mirar el futuro) en todo el periodo recolectado. (I:8 C:6 H:5 → 1.05) [dep: X5V4-F4]
+  - Claude: ver cuánta historia puntual de fundamentales hay (`x2_history.json`), proponer el análisis y el criterio, y si pasa, entrenar con el mismo esquema de las redes pausadas (`X5V4_tablas.py`) y comparar contra la fija por activo.
+  - Mauricio: aprobar el criterio y traer desde Windows el historial de X2 si falta aquí.
 
 **Fase Q — Dinamismo según cómo viene la cuenta** (2026-12-07; se hace en el Mac, sin Windows, mientras corre la demo)
 

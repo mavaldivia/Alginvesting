@@ -2907,3 +2907,10 @@ Mauricio: Pidió los próximos to dos de la sección main (X5_V4), aprobó la ej
 Claude: Movió el zip a `resources/x1/entrega/` (fuera de git) y lo revisó: 4 de 4 pruebas OK en 63,6 h. Con cupo real 10 nunca se llenó (máximo 6 OA, 54 cierres con +158,89 USD, ninguno por pérdida máxima); con cupo 2, X1 eliminó las 51 OE, no puso nuevas y repuso 50 al cerrar una OA (un solo episodio de ~17 min). Dos cortes breves de MT5 y dos de red sin consecuencias; 4 errores retcode 10013 y 2 de 10011 sueltos que el chequeo no cuenta; el zip no trae estado del bróker ni límite de órdenes.
 Claude: Propuso unir P2 a `master`, traer `master` a la rama de F5 (le falta `83b494e`) y unirla por sus pruebas simuladas, quitar el 0.2 antes de P5 y partir Q1 en el Mac. Dejó todo en `todos.md`: P2w pasó a `done.md`, P2/F5/P5/Q1 con sus labores, F5 con dependencia nueva en P2. No hizo merges. Actualizó la memoria de corridas en Windows.
 (Cierre: 2026-12-07 14:15)
+
+## SECCIÓN 359
+Mauricio: invocó `/todos main` (sección X5_V4) y pidió dejar registrado como to do posterior entrenar para acciones con los fundamentales como entrada, porque cree que sí explican si invertir fuerte, débil o no invertir.
+Claude: mostró los 3 próximos (P2, F5, P5; 8 pendientes en la sección) y agregó `[X5V4-F6]` tras F4 (I:8 C:6 H:5 → 1.05, dep F4): análisis estadístico y criterio escrito antes de entrenar, y revisar primero cuánta historia puntual de fundamentales hay en `x2_history.json` para no mirar el futuro.
+Mauricio: preguntó si X1 en demo sigue tomando la data del X0 tradicional.
+Claude: confirmó por código que sí: `leer_lista_N` (`scripts/X1_trading.py:189`) lee `resources/conjuntos_N/{VALOR}_{N}.json` escrito por X0, con `TIPO_EJECUCION = "est"`; lo único nuevo de la demo es el tope de OA (`NIVEL_RIESGO`) y la pérdida máxima 250. Sugirió verificar en Windows que ese JSON se actualice cada ~15 min.
+(Cierre: 2026-12-07 14:19)
