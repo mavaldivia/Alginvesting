@@ -110,3 +110,108 @@ def test_empaquetar_arma_el_zip(tmp_path, monkeypatch):
         assert {'consola/consola_20261204_100000.log', 'logs/cambios_BTCUSD.jsonl',
                 'config.json', 'config.diff', 'chequeo.txt'} <= nombres
         assert 'MT5 no estuvo disponible' in z.read('chequeo.txt').decode()
+
+
+# [X5V4-P5] Registro automático de la demo y veredicto de qué hacer con el NIVEL_RIESGO.
+
+def _fila(desde, dias, equity, oa, cupo):
+    from datetime import timedelta
+    return {'hora': desde + timedelta(days=dias), 'balance': equity, 'equity': equity, 'oa': oa, 'cupo': cupo}
+
+
+def _estado(desde, nivel=10, capital=3000.0):
+    return {'capital_referencia': capital, 'pasos': [{'nivel': nivel, 'desde': desde.isoformat()}]}
+
+
+DESDE = datetime(2026, 12, 10)
+AHORA = datetime(2027, 1, 10)  # 31 días después
+
+
+def _filas_sanas():
+    return [_fila(DESDE, 1, 3000, 2, 10), _fila(DESDE, 10, 2900, 10, 10), _fila(DESDE, 15, 3100, 4, 10),
+            _fila(DESDE, 30, 3200, 3, 10)]
+
+
+def test_evaluar_paso_sube_tras_cuatro_semanas_con_el_cupo_probado():
+    lineas, veredicto = X1_demo.evaluar_paso(_filas_sanas(), _estado(DESDE), '', AHORA)
+    assert veredicto == 'SUBIR'
+    assert 'NIVEL_RIESGO = 14' in lineas[-1]
+    assert 'cupo lleno y liberado: sí' in '\n'.join(lineas)
+
+
+def test_evaluar_paso_espera_si_el_cupo_nunca_se_lleno():
+    filas = [_fila(DESDE, 1, 3000, 2, 10), _fila(DESDE, 30, 3200, 3, 10)]
+    lineas, veredicto = X1_demo.evaluar_paso(filas, _estado(DESDE), '', AHORA)
+    assert veredicto == 'ESPERAR'
+    assert 'que el cupo se llene y después se libere' in lineas[-1]
+
+
+def test_evaluar_paso_baja_si_el_equity_cae_bajo_el_colchon():
+    filas = _filas_sanas() + [_fila(DESDE, 20, 1400, 8, 10)]
+    filas.sort(key=lambda f: f['hora'])
+    lineas, veredicto = X1_demo.evaluar_paso(filas, _estado(DESDE, nivel=18), '', AHORA)
+    assert veredicto == 'BAJAR'
+    assert 'NIVEL_RIESGO = 10' in lineas[-1]
+
+
+def test_evaluar_paso_reinicia_el_conteo_si_se_acerco_al_colchon():
+    filas = _filas_sanas() + [_fila(DESDE, 25, 1700, 8, 10)]  # 57 %: entre 50 % y 60 %
+    filas.sort(key=lambda f: f['hora'])
+    lineas, veredicto = X1_demo.evaluar_paso(filas, _estado(DESDE), '', AHORA)
+    assert veredicto == 'ESPERAR'
+    assert '22 días más sin bajar de 60%' in lineas[-1]
+
+
+def test_evaluar_paso_con_errores_nuevos_no_sube():
+    errores = '\n[2026-12-20 10:00:00] Error en BTCUSD\nTraceback\n'
+    lineas, veredicto = X1_demo.evaluar_paso(_filas_sanas(), _estado(DESDE), errores, AHORA)
+    assert veredicto == 'ESPERAR'
+    assert 'revisar los errores nuevos' in lineas[-1]
+
+
+def test_evaluar_paso_en_el_techo_de_demo_no_sube_mas():
+    _, veredicto = X1_demo.evaluar_paso(_filas_sanas(), _estado(DESDE, nivel=26), '', AHORA)
+    assert veredicto == 'TECHO'
+
+
+def test_registrar_nivel_anota_solo_los_cambios(monkeypatch):
+    monkeypatch.setattr(X1_demo.cfg, 'NIVEL_RIESGO', 10)
+    estado = X1_demo._registrar_nivel({}, DESDE)
+    X1_demo._registrar_nivel(estado, AHORA)
+    monkeypatch.setattr(X1_demo.cfg, 'NIVEL_RIESGO', 14)
+    X1_demo._registrar_nivel(estado, AHORA)
+    assert [p['nivel'] for p in estado['pasos']] == [10, 14]
+    assert estado['pasos'][1]['desde'].startswith('2027-01-10')
+
+
+def test_vigilar_anota_la_cuenta_y_arma_el_zip_de_la_semana(tmp_path, monkeypatch):
+    import json
+    import threading
+    logs = tmp_path / 'logs'
+    logs.mkdir()
+    viejo = datetime.now().replace(microsecond=0) - __import__('datetime').timedelta(days=8)
+    (logs / 'p5_estado.json').write_text(json.dumps({'ultima_entrega': viejo.isoformat()}))
+    monkeypatch.setattr(X1_demo, 'CARPETA_LOGS_X1', logs)
+    monkeypatch.setattr(X1_demo, 'CARPETA_ENTREGA', tmp_path / 'entrega')
+    monkeypatch.setattr(X1_demo, '_foto_mt5', lambda *a: None)
+    monkeypatch.setattr(X1_demo, 'INTERVALO_MUESTRA_S', 0.01)
+    parar = threading.Event()
+    llamadas = []
+
+    def muestra(valores):
+        llamadas.append(1)
+        if len(llamadas) == 2:
+            parar.set()
+        return {'hora': datetime.now().isoformat(timespec='seconds'), 'balance': 3000.0, 'equity': 3000.0 + len(llamadas),
+                'oa': 1, 'cupo': 10}
+
+    monkeypatch.setattr(X1_demo, '_muestra_cuenta', muestra)
+    X1_demo._vigilar(['BTCUSD'], parar)
+
+    filas = X1_demo._leer_equity()
+    assert len(filas) == 2 and filas[0]['equity'] == 3001.0
+    assert json.loads((logs / 'p5_estado.json').read_text())['capital_referencia'] == 3001.0
+    (ruta,) = (tmp_path / 'entrega').glob('demo_p5_*.zip')
+    with zipfile.ZipFile(ruta) as z:
+        assert {'p5/equity_demo.csv', 'p5/p5_estado.json'} <= set(z.namelist())
+        assert 'P5 — nivel' in z.read('chequeo.txt').decode()

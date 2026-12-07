@@ -1,0 +1,55 @@
+# X5V4-P5 — Demo: qué mirar y cuándo subir el tope (BTCUSD)
+
+Se aplica después de `[X5V4-P2w]` (X1 con tope probado en demo). Las cifras vienen de `X5/verificaciones_v4/P3_resultados.md`. **Los umbrales de este archivo son propuesta de Claude, pendientes de tu aprobación** (marcados con "propuesta").
+
+## Cada semana
+
+Corres X1 como siempre con `python scripts/X1_demo.py correr` (es `X1_trading.py` sin cambios, contra tu MT5 de Exness en demo, más el registro). Con X1 corriendo, el registro es automático:
+
+- cada minuto anota equity, balance, OA y cupo en `resources/x1/logs/equity_demo.csv`;
+- cada 7 días arma solo `resources/x1/entrega/demo_p5_*.zip` con todo, incluido `chequeo.txt` con el veredicto (SUBIR, ESPERAR, BAJAR o TECHO) calculado con los criterios de abajo;
+- registra cada cambio de `NIVEL_RIESGO` con su fecha (se detecta al reiniciar X1 con `correr`) y fija el capital de referencia con la primera muestra. Para partir `[P5]` de cero se borra `resources/x1/logs/p5_estado.json`.
+
+Cada vez que sale el zip, la consola muestra el veredicto en una línea `[X1_demo] Veredicto: ...`. No hay carpeta sincronizada: el zip se pasa a mano, solo cuando el veredicto sea SUBIR o BAJAR, haya errores, o una vez al mes. También puedes sacarlo cuando quieras con `python scripts/X1_demo.py empaquetar`. Se mira:
+
+| Qué | De dónde sale | Para qué |
+|---|---|---|
+| Valor de la cuenta (equity) al cierre de la semana y su mínimo | `equity_demo.csv` (cada minuto) | ver cuánto se acercó al colchón |
+| OA contra el cupo (promedio y máximo de la semana) | `equity_demo.csv` | ver si el tope actúa; si nunca se llena, ese paso no se probó |
+| Veces que el cupo se llenó y OE eliminadas por eso | `equity_demo.csv` y líneas `tope de OA (n OA, cupo c)` de la consola | ídem |
+| Errores nuevos | `errores.log`, avisos `[X1] Error` | X1 sano |
+| Ganancia de la semana (cerrado + flotante) | deals y estado de la cuenta | referencia, no decide |
+
+El **colchón** es la mitad del capital. Capital de referencia (propuesta): el equity del día en que parte `[P5]`, fijo durante todo el proceso.
+
+## Pasos de `NIVEL_RIESGO` (propuesta)
+
+Se cambia en `scripts/config.py` de Windows (sin commitear), se reinicia X1 con `correr` y se anota la fecha del cambio. El cupo sale de `floor(tope × equity / pérdida máxima)`; la columna muestra el cupo con equity 3.000 y pérdida máxima 250.
+
+| Paso | `NIVEL_RIESGO` | Tope | Cupo (equity 3.000) | Zona | Quema simulada |
+|---|---|---|---|---|---|
+| 1 (parte aquí) | 10 | 0,85 | 10 | verde | 0 % |
+| 2 | 14 | 0,99 | 11 | verde (techo) | 0 % |
+| 3 | 18 | 1,13 | 13 | amarilla | ~2 % |
+| 4 | 22 | 1,27 | 15 | amarilla | ~5 a 8 % |
+| 5 | 26 | 1,41 | 16 | amarilla (techo demo) | ~8 % |
+
+Techo propuesto: **26 en demo**, **14 en cuenta real** (lo último sin quema en la simulación). La decisión de pasar a real es tuya.
+
+## Cuándo subir un paso
+
+Se sube solo si las **4 semanas seguidas** en el paso actual cumplen todo:
+
+1. El equity nunca bajó de 60 % del capital de referencia (propuesta; el colchón es 50 %).
+2. El cupo se llenó al menos una vez y se liberó después (si no, el tope no se probó: se espera otras 4 semanas).
+3. Sin errores nuevos en `errores.log`.
+
+## Cuándo no subir, o bajar
+
+- Equity mínimo entre 50 % y 60 % del capital de referencia: **se queda** en el paso y se reinicia el conteo de 4 semanas.
+- Equity bajó de 50 % del capital de referencia: **baja al paso 1** (`NIVEL_RIESGO` = 10) y se revisa con Claude antes de seguir.
+- Errores de X1 o OA sobre el cupo sin que haya habido un salto de precio: se detiene y se avisa a Claude.
+
+## Qué no prueba este proceso
+
+Cuatro semanas por paso no detectan una quema de 2 a 9 % anual (`P3_resultados.md`), y la demo no tiene costo real. Subir pasos sin problemas en demo **no** prueba que el nivel sea seguro en real; por eso el techo de real queda en 14. Con una sola cuenta y un solo año de mercado, la zona amarilla se usa para ver el comportamiento, no para validar la quema.
