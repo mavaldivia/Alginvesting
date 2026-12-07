@@ -2922,3 +2922,9 @@ Mauricio: pidió `/cerrado` solo para P2.
 Claude: respondió que no estaba cerrado: `decisiones.md:1069` y `x5v4_reglas_ordenes.md:47` aún decían "sin unir a `master`"; además faltaban commit y push. Corrigió ambas líneas y siguió con `/guardar`.
 Pendiente: F5 (traer `master` a su rama, correr pruebas y unirla; Mauricio aún decide si bastan las pruebas simuladas) y P5; `master` local queda 6 commits por delante de `origin`.
 (Cierre: 2026-12-07 14:26)
+
+## SECCIÓN 361
+Mauricio: abrió con `/todos main` (sección X5_V4, 8 pendientes) y eligió el ítem 1, `[X5V4-F5]` (límite de órdenes en X1). Después de ver el estado dijo que prefiere probar F5 más en Windows, pero que eso no le corte tanto el desarrollo en el Mac, y pidió planificarlo en to dos si hacía falta.
+Claude: verificó dependencias (A1 y P2 en `done.md`) y trajo `master` a la rama `x5v4-f5-limite-ordenes` (merge `7b05706`, local): conflictos solo en `CLAUDE.md` y `done.md`, resueltos conservando ambos lados y restaurando el texto de `X5V4_separacion` que `master` había perdido en `CLAUDE.md`. 98 pruebas pasan con el entorno `revenAI` (en `base` falla por falta de `mplfinance`). Avisó que la rama arrastra 25 archivos distintos de `master` (B4, B5, C2 a C4, docs), así que unir F5 trae todo eso.
+Claude: dejó el plan en `todos.md`: F5 sigue abierto y no se une a `master` hasta probarlo en Windows (prueba corta antes de partir la demo P5, porque en Windows corre una cosa a la vez); para no frenar el Mac, separar el código de F5 (`X1_trading.py`, `reglas_ordenes.py`, `tests/test_x1_limite_ordenes.py`) en una rama corta desde `master` y que el resto entre a `master` ya; script de prueba que llena de OE de prueba hasta el límite del bróker y fuerza los casos "se cancela la más lejana" y "la nueva se queda en O0". P5 anotado para partir idealmente después de esa prueba. Quedó pendiente el go de Mauricio para la separación, la unión a `master` y el push.
+(Cierre: 2026-12-07 14:35)
