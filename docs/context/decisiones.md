@@ -1099,3 +1099,27 @@ Pre-registro: (1) cada configuración se compara contra la actual (`A`=3, `facto
 **Resultado de `[X5V4-C3]` (Claude):** conociendo `h_t`, la política de árboles gana +1.008 y +1.076 USD sobre la fija (colchones 0,15 y 0,25), con menos casi quemar pero 1,0 y 1,6 % de cuentas quemadas contra 0 %: por el criterio escrito, **se detiene** (falla la condición de quema). Ese resultado no es la evidencia: el criterio no distinguía techo alto de techo alcanzable. Cada parte de `h_t` por separado da +600 a +1.060 (con 4 años de mercado identifica el año del futuro), y con el estado al partir el futuro la dirección y la caída no se anticipan (ρ de −0,10 a 0,15; solo la volatilidad, ρ ≈ 0,3). Detalle en `X5/verificaciones_v4/C3_resultados.md`.
 
 **Pendiente (Mauricio):** si la sección de redes y soportes se detiene (recomendación de Claude: sí, junto con `[X5V4-P1]` y `[X5V4-C2]`, y seguir con `[X5V4-P5]` y `[X5V4-F4]`) o si antes se prueba `[X5V4-B5]`, que mide cuánto de `h_t` se anticipa pesando los futuros por parecido a hoy.
+
+## 2026-12-07 — X5V4-B5: no pesar los futuros por parecido; la sección de redes sigue con C4
+
+**Decisión (Mauricio, a propuesta de Claude):** no usar pesos por parecido al estado de hoy. Con `vol_56d` o las 5 variables, pesos suaves o el 20 % más cercano, ningún caso le gana a la mejor fija (Δ de J de −34 a −318) y la mejor celda es la misma en mercado calmo y volátil. `[X5V4-C5]` promedia los escenarios por igual. Detalle en `X5/verificaciones_v4/B5_resultados.md`.
+
+**Descartado:** los pesos por parecido (suaves o solo los más cercanos) como forma de dar dinamismo sin red. Razón: "parecido a hoy" resultó ser casi el mismo año, no una señal del estado.
+
+**Sección de redes (pendiente de `[X5V4-C3]`):** Mauricio la sigue en vez de detenerla: se parte con `[X5V4-C4]` (red evaluadora), con la regla de `[X5V4-C2]` como piso (árboles sumados con `s_t` + `h_t` + `y`: R² 0,374 en ΔP&L, 0,266 en mayor caída, AUC 0,832). Si la evaluadora no supera ese piso fuera de muestra, no se sigue con `[X5V4-C5]`.
+
+## 2026-12-07 — X5V4-C4: la red evaluadora no le gana a los árboles
+
+**Resultado (Claude):** con las mismas entradas y pliegues que `[X5V4-C2]` (`s_t` + `h_t` + `y`, validación cruzada por 3 bloques de `t`), una red de propagación hacia adelante empata en ΔP&L (R² 0,377 contra 0,374, gana 1 de 3 bloques) y pierde en mayor caída (0,212 contra 0,266) y en casi quemar (AUC 0,783 contra 0,832). Por el criterio escrito antes de calcular (superar en las tres medidas y en al menos 2 de 3 bloques cada una): **no gana**. Detalle en `X5/verificaciones_v4/C4_resultados.md`.
+
+**Cómo se llegó:** dos rondas (36 ajustes). La ronda 1 separaba el tramo interno de corte al azar por `id` y la red perdía por mucho (R² 0,22); el tramo interno era filtrado por las iteraciones vecinas en `t` y no detectaba el sobreajuste. La ronda 2 lo separa por tiempo, con hueco, y prueba tres intensidades de regularización; el criterio no se cambió. Ajuste elegido por error interno: capas 32×32, `alpha` 1 (con `alpha` 10 la red queda mejor afuera, 0,40 en ΔP&L, pero igual pierde en AUC y no se eligió con el bloque de validación).
+
+**Diagnóstico para `[X5V4-C5]`:** dentro de una misma iteración (mismo estado, futuro y soportes; cambia solo `y`) la red y los árboles ordenan casi igual las 5 configuraciones (R² 0,08 a 0,11 en ΔP&L; gana +396 y +406 USD al elegir con el modelo contra +777 del techo), y eso conociendo el futuro. Lo que una red decisora aprovecharía de `y` es poco.
+
+**Pendiente (Mauricio):** si la sección de redes se detiene aquí o sigue. Recomendación de Claude: detenerla (junto con `[X5V4-P1]`, `[X5V4-C2]` y `[X5V4-C3]`, que ya apuntaban a que el estado de hoy no anticipa el futuro) y seguir con `[X5V4-P5]` y `[X5V4-F4]`. Alternativa: una ronda 3 de `[X5V4-C4]` (red aparte con pérdida de clasificación para "casi quemar" y criterio de elección de `alpha` anotado antes), que no cambiaría `[X5V4-C3]`: aun con la red perfecta, el techo conociendo el futuro no es alcanzable.
+
+## 2026-12-07 — X5V4-Q: dinamismo según cómo viene la cuenta (se prueba en el simulador antes de X1)
+
+**Decisión (Mauricio, a propuesta de Claude):** el dinamismo que sigue no viene del estado del mercado (sin señal en `[X5V4-P1]`, `[X5V4-C2]` y `[X5V4-C3]`) sino de cómo viene la cuenta: si cae desde su mejor punto, bajar el tope de Órdenes Abiertas; si viene ganando, subirlo con techo 1,0. Hoy el cupo ya depende del valor de la cuenta (`cupo_oa` con el `equity` en X1 y con `valor_cuenta` en el simulador), pero no de la caída desde el máximo. Se prueba primero en el simulador de `[X5V4-A3]` contra la fija de la demo (`[X5V4-Q1]` a `[X5V4-Q3]`), sin tocar X1; solo si gana pasa a demo (`[X5V4-Q4]`).
+
+**Descartado por ahora:** redes y soportes aprendidos (`X5_V4_pausa`); se retoman solo si la demo o otros activos muestran señal del estado del mercado.

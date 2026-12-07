@@ -61,3 +61,7 @@ El 18 prueba dar más peso a los futuros de meses parecidos a hoy (`[X5V4-B5]`):
 importa `cargar`, `puntaje` y `mejor_celda` del 13; resultados en `B5_resultados.md`, tablas en `resources/x5/v4_b5/`.
 
     caffeinate -i python X5/verificaciones_v4/18_b5_pesos.py
+
+El 19 prueba la red evaluadora (`[X5V4-C4]`): una red de propagación hacia adelante `(s_t, h_t, y)` → ΔP&L, mayor caída y casi quemar, contra los árboles de `[X5V4-C2]` en los mismos pliegues (se importa `16_c2_rivales.py`); 3 tamaños × 3 regularizaciones × 3 semillas, con el tramo interno de corte por tiempo. Resultados en `C4_resultados.md`, tablas `c4_*.csv` en `resources/x5/v4_c2/`; unos 4 minutos.
+
+    caffeinate -i python X5/verificaciones_v4/19_c4_evaluadora.py

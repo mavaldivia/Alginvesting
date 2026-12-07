@@ -31,11 +31,12 @@ Detalle de cada ítem en [`docs/tracking/todos.md`](docs/tracking/todos.md), sec
 | Fase | Ítems | Qué logra |
 |---|---|---|
 | **A. Recolector** | A1 a A7 (hechos: 50.000 iteraciones de BTCUSD recolectadas y revisadas) | `X4_v4_recolector` simula como X1, sortea iteraciones, guarda todo y junta los datos |
-| **B. Datos** | B1 a B4 (hechos), B5 (analizado: pesar por parecido al estado de hoy no le gana a la fija; falta decidir si se usa) | Define `s_t` y `h_t`, arma las tablas y separa entrenamiento de prueba |
-| **C. Parámetros rápidos** | C1a a C1e, C2 y C3 (hechos: el estado de hoy no mejora a la mejor fija y el techo con futuro conocido no es alcanzable), C4 a C6 (por decidir) | Mide el techo, entrena la red que evalúa y la que decide, y verifica en el simulador |
+| **B. Datos** | B1 a B5 (hechos; B5, pesar los futuros por parecido al estado de hoy, no le ganó a la fija y se descartó) | Define `s_t` y `h_t`, arma las tablas y separa entrenamiento de prueba |
+| **C. Parámetros rápidos** | C1a a C1e, C2 y C3 (hechos: el estado de hoy no mejora a la mejor fija y el techo con futuro conocido no es alcanzable), C4 (la red que evalúa empata en ΔP&L y pierde en mayor caída y casi quemar contra los árboles; falta decidir si la sección sigue), C5 y C6 (en pausa) | Mide el techo, entrena la red que evalúa y la que decide, y verifica en el simulador |
 | **D. Soportes** | D1 a D4 | Aprende el `η_t` óptimo y decide si X0 y los parámetros lentos siguen |
 | **E. Ritmos y examen** | E1 y E2 | Fija C0, C1 y C2 y prueba todo con cuenta continua |
 | **F. Producción** | F1 a F5 | X1 usa la receta, demo, real, otros activos y límite de órdenes en X1 |
+| **Q. Dinamismo según la cuenta** | Q1 a Q4 (por hacer, en el Mac) | Prueba en el simulador un tope de Órdenes Abiertas que baja si la cuenta cae desde su mejor punto y sube con techo si viene ganando; solo si le gana a la fija pasa a X1 en demo |
 
 ---
 

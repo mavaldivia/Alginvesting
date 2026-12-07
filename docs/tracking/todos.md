@@ -77,7 +77,7 @@
 > **Decisiones tomadas (2026-11-28 y 29)**: una sola receta de órdenes para X1 y el simulador, y **X1 manda**; no se cambia cómo se imita al bróker (sin cambiar precio de compra en un salto ni de cierre por pérdida máxima; en un salto se compran todas las OE cruzadas, al precio más bajo de ellas); **spread = 0** por ahora; minutos solo cuando son necesarios, con un tramo al azar ajustado a la hora; objetivo = cambio del valor de la cuenta (ΔP&L), no ΔP&L + Δcerrado; `P_max` = `max(High)` (**hecho** en X0, sin commit); `N` de 40 a 180; `A` de 1 a 20 (mínimo 1, decidido por Mauricio el 2026-12-02 en `[A3b]`); tope de posiciones como **fracción 0,5 a 1, más el caso sin tope**; `t2` hasta `tF − T`; velas trasladadas multiplicando; `T` = 365 días (era 1 mes; configurable en `scripts/X5_sampleo_config.py`, que reúne también los rangos de los 8 parámetros C1); guardar todo lo necesario. Todo parte con BTCUSD.
 
 > **Orden de trabajo (2026-12-04)**: el objetivo es biobjetivo, no quemar la cuenta y ganar lo más posible (`decisiones.md`, `P4_resultados.md`); el estado del mercado no ayuda a cambiar los parámetros (`P1_resultados.md`). Se parte en demo con `NIVEL_RIESGO` = 10 (tope 0,85) y pérdida máxima 250, y Mauricio lo sube por pasos (`P3_resultados.md`: la quema empieza sobre tope 1,0).
-> 1. `[P3]` **hecho** (2026-12-04). 2. `[P2]`: X1 con tope (rama aparte). 3. `[F5]` junto con `[P2]` (mismo archivo). 4. `[P5]` demo. 5. `[F4]` otros activos. Redes y soportes: `X5_V4_pausa`.
+> 1. `[P3]` **hecho** (2026-12-04). 2. `[P2]`: X1 con tope (rama aparte). 3. `[F5]` junto con `[P2]` (mismo archivo). 4. `[P5]` demo. 5. `[F4]` otros activos. 6. `[Q1]` a `[Q3]`: dinamismo según la cuenta, en el Mac, en paralelo a la demo. Redes y soportes: `X5_V4_pausa`.
 
 **Fase P — Llevar a demo lo que ya sabemos**
 
@@ -97,16 +97,30 @@
   - Claude: repetir el proceso.
   - Mauricio: actualizar `Data/` y `Data_minuto/`.
 
+**Fase Q — Dinamismo según cómo viene la cuenta** (2026-12-07; se hace en el Mac, sin Windows, mientras corre la demo)
+
+> Idea de Mauricio: si la cuenta viene mal, protegerse; si viene bien, arriesgar más. Hoy el cupo de Órdenes Abiertas ya sube y baja con el valor de la cuenta (con 3.000 USD es 10; con 2.000, 6; con 4.000, 13), pero no mira cuánto cayó desde su mejor punto. A diferencia de las redes en pausa, no necesita adivinar el mercado: usa un dato que se conoce hoy y es propio.
+
+- [ ] **[X5V4-Q1] Regla según la cuenta: diseño y criterio, antes de calcular**: definir en `decisiones.md` la regla (la fracción del tope baja según la caída desde el máximo de la cuenta, con piso 0,5, y sube con cuidado si la cuenta viene ganando, con techo 1,0 porque sobre eso empieza la quema, `P3_resultados.md`), 2 o 3 variantes, y el criterio: gana si supera a la fija en ganancia, sin cuentas quemadas y sin más "casi quemar" (`scripts/X5V4_objetivo.py`), con intervalo del 90 % sobre 0. (I:9 C:2 H:9 → 4.50) [dep: X5V4-P4]
+  - Claude: proponer la regla con ejemplos en USD y el criterio.
+  - Mauricio: aprobar el criterio.
+- [ ] **[X5V4-Q2] Tope que depende de la cuenta, en el simulador**: función nueva en `scripts/reglas_ordenes.py` (receta única; X1 podrá importarla después) y uso en `scripts/X4_v4_recolector.py`, en rama aparte. Con la regla apagada debe dar exactamente los resultados de hoy (diferencia 0), más pruebas de la regla con números a mano. No toca X1. (I:9 C:4 H:9 → 2.25) [dep: X5V4-Q1]
+  - Claude: implementar y mostrar las pruebas.
+- [ ] **[X5V4-Q3] Correr y comparar contra la fija (BTCUSD)**: mismas iteraciones y mismo criterio que `[X5V4-P4]`; la fija es la de la demo (tope 0,85, pérdida máxima 250). Ganancia, cuentas quemadas, casi quemar y peor 10 %, también por año. Resultados en `X5/verificaciones_v4/Q_resultados.md`. (I:9 C:3 H:8 → 2.83) [dep: X5V4-Q2]
+  - Claude: correr en Mac (`caffeinate -i`) y reportar.
+  - Mauricio: decidir si pasa a demo.
+- [ ] **[X5V4-Q4] La regla en X1, en demo (solo si `[X5V4-Q3]` gana)**: X1 importa la función de `reglas_ordenes.py`; prueba en cuenta demo con el mismo procedimiento de `[X5V4-P2w]`. (I:8 C:4 H:5 → 1.58) [dep: X5V4-Q3, X5V4-P2]
+  - Claude: implementar la lectura en X1 y las instrucciones de Windows.
+  - Mauricio: probar en Windows.
+
 ### X5_V4_pausa — redes, estado y soportes (en pausa)
 
 > **En pausa desde el 2026-12-04**: `[P1]` mostró que el estado del mercado no cambia la mejor configuración rápida en BTCUSD (4 años). Se retoma solo si `[P3]` u otros activos muestran señal de estado. Las tablas de entrenamiento ya están hechas (`[B3]`, `scripts/X5V4_tablas.py`).
 
-- [ ] **[X5V4-B5] REVISAR JUNTOS: dar más peso a los futuros de meses parecidos a hoy** (Mauricio no lo entendió; se revisa antes de entrenar la decisión). **Qué pasa**: al recolectar, `t2` sale al azar de toda la historia; eso está bien. El problema es al decidir: si promedias todos los futuros por igual, la elección no depende de cómo está el mercado hoy. **Ejemplo**: hoy el mercado está muy volátil. Futuro 1 viene de un mes que partió volátil; futuro 2, de uno que partió tranquilo. La configuración X gana 100 en el 1 y 500 en el 2; la Y gana 300 en el 1 y 100 en el 2. Promedio parejo: X = 300, Y = 200, gana X. Si hoy pesa 0,8 el futuro 1 y 0,2 el 2: X = 180, Y = 260, gana Y. La elección cambia según el día: eso es el dinamismo. **Por qué importa**: en BTCUSD la volatilidad de un mes tiene correlación 0,43 con la del siguiente; con meses pegados al azar, 0. **No cambia la recolección** (ya se guardan `t2` y `s_t2`). **Por decidir**: con qué variables se mide "parecido", y si los pesos son suaves o se usan solo los más cercanos. Se compara contra el promedio parejo. (I:9 C:2 H:9 → 4.50) [dep: X5V4-B3]
-  - Claude: **hecho el 2026-12-06** (`X5/verificaciones_v4/18_b5_pesos.py`, resultados en `B5_resultados.md`): con pesos por parecido (`vol_56d` o las 5 variables, suaves o el 20 % más cercano) ningún caso le gana a la fija (Δ de J de −34 a −318; el 0 es el caso que no cambia la elección); la mejor celda es la misma en mercado calmo y volátil y "parecido a hoy" es casi el mismo año. Recomendación: no usarlo.
-  - Mauricio: decidir si se usa y con qué variables (y si la sección sigue, se detiene o espera a `[X5V4-F4]`).
 - [ ] **[X5V4-C4] Red evaluadora**: red neuronal de propagación hacia adelante (FFNN) `(s_t, h_t, y_t) → z_{t+T}` (ΔP&L y, como apoyo, mayor caída). Recibe también `s_t` y `h_t`, no solo `y_t`. Debe ganarle al modelo simple de `[C2]` fuera de muestra. (I:10 C:5 H:9 → 1.90) [dep: X5V4-C3]
-  - Claude: entrenar, validar y reportar errores por tipo de mes.
-- [ ] **[X5V4-C5] Red decisora (tu "backpropagation desde adelante al centro")**: `s_t → y_t` = (`A`, `factor_B`, `PERDIDA_MAX`, tope), con salida en forma de S para respetar mínimo y máximo y un límite de cuánto cambia por paso (tu función `f_p`). Se entrena a través de la evaluadora congelada, promediando los `m` escenarios (con los pesos de `[B5]` si se aprueban) y castigando los peores. (I:10 C:6 H:8 → 1.49) [dep: X5V4-C4, X5V4-B5, X5V4-C1d, X5V4-C1e]
+  - Claude: **hecho el 2026-12-07** (`X5/verificaciones_v4/19_c4_evaluadora.py`, resultados en `C4_resultados.md`): la red empata en ΔP&L (R² 0,377 contra 0,374) y pierde en mayor caída (0,212 contra 0,266) y casi quemar (AUC 0,783 contra 0,832); por el criterio escrito antes, no gana. Dentro de una iteración ordena las 5 configuraciones casi igual que los árboles. Recomendación: detener la sección aquí.
+  - Mauricio: decidir si la sección de redes se detiene (recomendado; seguir con `[X5V4-P5]` y `[X5V4-F4]`), si se hace una ronda 3 de la evaluadora o si se pasa igual a `[X5V4-C5]`.
+- [ ] **[X5V4-C5] Red decisora (tu "backpropagation desde adelante al centro")**: `s_t → y_t` = (`A`, `factor_B`, `PERDIDA_MAX`, tope), con salida en forma de S para respetar mínimo y máximo y un límite de cuánto cambia por paso (tu función `f_p`). Se entrena a través de la evaluadora congelada, promediando los `m` escenarios por igual (`[B5]` descartado: los pesos por parecido no le ganaron a la fija) y castigando los peores. (I:10 C:6 H:8 → 1.49) [dep: X5V4-C4, X5V4-B5, X5V4-C1d, X5V4-C1e]
   - Claude: implementar y entrenar.
 - [ ] **[X5V4-C6] Verificar con el simulador, no con la red**: correr en `X4_v4` lo que la decisora elige, fuera de muestra, contra la mejor fija y el modelo simple. Si no les gana, no hay dinamismo. (I:10 C:3 H:8 → 2.98) [dep: X5V4-C5]
   - Claude: correr y reportar.
