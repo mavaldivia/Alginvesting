@@ -893,7 +893,7 @@ Pre-registro: (1) cada configuración se compara contra la actual (`A`=3, `facto
 
 **Descartado:** cambiar X1 para que siga pasando O0 a OE durante la pausa.
 
-**Consecuencia abierta:** X1 hoy no cumple (2) del todo: cancela la OE más lejana y pone la nueva aunque esté más abajo. La receta (`scripts/reglas_ordenes.py`) sigue (2) y X1 se corrige aparte (`[X5V4-F5]`); hasta entonces difieren solo al chocar con el límite. Se comprueba contra X1 corriendo su loop real sobre un MetaTrader5 simulado (`tests/`). Detalle: `docs/plans/x5v4_reglas_ordenes.md`.
+**Consecuencia abierta:** X1 hoy no cumple (2) del todo: cancela la OE más lejana y pone la nueva aunque esté más abajo. La receta (`scripts/reglas_ordenes.py`) sigue (2) y X1 se corrigió aparte (`[X5V4-F5]`, rama `x5v4-f5-codigo`, 2026-12-04; se une a `master` tras probarlo en Windows): `liberar_orden_lejana` compara con la distancia de la OE nueva usando `oe_a_liberar`, y si la nueva es la más lejana no cancela nada y queda en O0. Se comprueba contra X1 corriendo su loop real sobre un MetaTrader5 simulado (`tests/`). Detalle: `docs/plans/x5v4_reglas_ordenes.md`.
 
 ## 2026-11-29 — X5V4-A2: núcleo del simulador
 
@@ -1066,8 +1066,60 @@ Pre-registro: (1) cada configuración se compara contra la actual (`A`=3, `facto
 
 ## 2026-12-04 — X5V4-P2: X1 con tope de Órdenes Abiertas
 
-**Decisión (Claude, rama `x5v4-p2-tope-oa`, sin unir a `master` hasta que Mauricio apruebe):** X1 aplica `cupo_oa` por activo con el `equity` de la cuenta, antes del reemplazo y de la promoción de O0 a OE (también en pausa), igual que el simulador. `TOPE_OA_FRACCION = None` lo apaga. `PERDIDA_MAX` de BTCUSD pasa de 200 a 250 (`[X5V4-C1e]`); `NIVEL_RIESGO` queda en 10 (tope 0,85).
+**Decisión (Claude, rama `x5v4-p2-tope-oa`; Mauricio aprobó la unión y se unió a `master` el 2026-12-07, merge `fd6a833`):** X1 aplica `cupo_oa` por activo con el `equity` de la cuenta, antes del reemplazo y de la promoción de O0 a OE (también en pausa), igual que el simulador. `TOPE_OA_FRACCION = None` lo apaga. `PERDIDA_MAX` de BTCUSD pasa de 200 a 250 (`[X5V4-C1e]`); `NIVEL_RIESGO` queda en 10 (tope 0,85).
 
 **Diferencia conocida con el simulador:** X1 decide O0 → OE antes de cerrar por pérdida máxima, así que el cupo que libera ese cierre se usa un ciclo después (segundos en vivo). No se cambió el orden de X1 (aprobado en `[X5V4-A1]`); la prueba de paridad con tope usa pérdida máxima enorme para no cruzarla.
 
 **Descartado:** un cupo compartido entre activos (la demo parte solo con BTCUSD y la evidencia es de un activo; con varios, cada uno usa toda la cuenta y el riesgo total es la suma de sus cupos, anotado en `x5v4_reglas_ordenes.md`).
+
+## 2026-12-06 — X5V4-B4: separación por `t`, sin hueco, examen final desde 2026-04-01
+
+**Decisión (Mauricio):** la separación entre entrenamiento y examen final es por `t` (el "hoy" de cada iteración), no por `t2`. Examen final = iteraciones con `t` desde 2026-04-01 (8 meses, 7.061 de 50.000); entrenan las otras 42.939, partidas en 3 bloques de tiempo de 14.313 para la validación cruzada. Que los futuros `[t2, t2 + T)` se traslapen entre las partes no importa, y no se descarta ningún hueco. Se exige siempre `t2 <= último día de datos − T` (ya lo cumple el sampleo). La fecha no se mueve al actualizar la historia (`X5V4_FECHA_INTOCABLE` en `config.py`). Reemplaza la redacción del ítem ("`t2` dentro del tramo de entrenamiento", "hueco de `T`").
+
+**Criterio (Claude):** `scripts/X5V4_separacion.py` asigna por `id` (todas las configuraciones de una iteración juntas), escribe `entrenamiento/separacion.parquet` y entrega el examen final solo con `examen_final=True`. Los parámetros van en `config.py` y no en `X5_sampleo_config.py`, porque el manifiesto de la recolección guarda ese archivo y cortaría la reanudación si cambia.
+
+**Consecuencia conocida:** como `t2` sale de toda la historia, los futuros del examen pueden haber aparecido en el entrenamiento; el examen mide decisiones con un "hoy" que el modelo no vio, no futuros nunca vistos. Si más adelante se quiere ese examen más estricto, la alternativa es separar por `t2` con un hueco de `T` (con `T` = 365 y 2026-04-01 el examen queda vacío; con inicio del examen en 2025-04-01, entrenarían ~18.000 y examinarían ~8.900).
+
+**Descartado:** la fecha 2026-04-01 como cifra con motivo propio: venía de la propuesta del informe de X5 (2026-11-22), equivale a "reservar los últimos 8 meses"; 6 meses (5.295) y 12 meses (10.578) quedaron como alternativas.
+
+## 2026-12-06 — X5V4-C2: rivales de las redes
+
+**Resultado (Claude):** con el estado de hoy (`s_t`) un modelo simple no predice el ΔP&L (R² −0,06 fuera de muestra) ni distingue casi quemar (AUC 0,51); con el escenario `h_t` sí (R² 0,37, AUC 0,83) y con los soportes más (R² 0,67). Como decisor, regresión y árboles sumados mirando solo `s_t` no le ganan a la mejor configuración fija (Δ de −20 a +17 USD, intervalos del 90 % con 0, y hasta 8 % de cuentas quemadas contra 0 %). Detalle en `X5/verificaciones_v4/C2_resultados.md`.
+
+**Criterio (Claude):** los rivales son (1) la fija: celda de mayor ganancia con P(casi quemar) <= colchón (0,15 y 0,25), que da +571 y +623 USD fuera de muestra; (2) para la red evaluadora, árboles sumados con `s_t` + `h_t` + `y` (R² 0,374 en ΔP&L, 0,266 en mayor caída, AUC 0,832). La red decisora debe superar a la fija con intervalo sobre 0 y sin cuentas quemadas.
+
+**Límite:** `s2_*` no entra como entrada (los futuros de validación aparecen en el entrenamiento con otro `t` y lo identificarían). El examen final (`t` desde 2026-04-01) ya fue usado por `[X5V4-P1]`, `[X5V4-P3]` y `[X5V4-P4]` antes de definirse en `[X5V4-B4]`: la configuración de la demo (tope 0,85, pérdida máxima 250) se eligió viéndolo.
+
+## 2026-12-06 — X5V4-C3: criterio de corte (anotado antes de calcular)
+
+**Decisión (Mauricio, a propuesta de Claude):** la sección de redes y soportes sigue solo si conocer el escenario del futuro (`h_t`) permitiría ganar bastante más que la mejor configuración fija. Medida: Δ de ΔP&L medio de la política que elige celda conociendo `h_t` (techo con `h_t`), contra la mejor fija, fuera de muestra, para los colchones 0,15 y 0,25, **sin más cuentas quemadas ni más P(casi quemar) que la fija**. **Se sigue** si Δ >= +150 USD (unos 5 puntos del capital de 3.000, un cuarto de la ganancia de la fija) en los dos colchones y el percentil 5 del intervalo del 90 % es mayor que 0. **Se detiene y se replantea** en cualquier otro caso. Razón: el estado de hoy es, como mucho, una señal imperfecta de `h_t`; si ni conociendo `h_t` se supera a la fija, ninguna red que vea solo el estado lo hará.
+
+**Cómo se mide (Claude):** con los datos ya recolectados, que traen un solo futuro por `t` (no `m` ≥ 50 escenarios por `t`, que exigiría otra recolección). (a) Techo con visión perfecta: la mejor `y` de las 5 de cada iteración, con y sin la condición de no casi quemar (referencia, no alcanzable). (b) Techo con `h_t`: política del modelo simple con `s_t` + `h_t` + `y`, medida igual que la Tabla B de `[X5V4-C2]`. Si (b) pasa el criterio, el siguiente paso es medir si `s_t` predice `h_t` (`[X5V4-B5]`) antes de gastar en una recolección con `m` escenarios por `t`.
+
+**Resultado de `[X5V4-C3]` (Claude):** conociendo `h_t`, la política de árboles gana +1.008 y +1.076 USD sobre la fija (colchones 0,15 y 0,25), con menos casi quemar pero 1,0 y 1,6 % de cuentas quemadas contra 0 %: por el criterio escrito, **se detiene** (falla la condición de quema). Ese resultado no es la evidencia: el criterio no distinguía techo alto de techo alcanzable. Cada parte de `h_t` por separado da +600 a +1.060 (con 4 años de mercado identifica el año del futuro), y con el estado al partir el futuro la dirección y la caída no se anticipan (ρ de −0,10 a 0,15; solo la volatilidad, ρ ≈ 0,3). Detalle en `X5/verificaciones_v4/C3_resultados.md`.
+
+**Pendiente (Mauricio):** si la sección de redes y soportes se detiene (recomendación de Claude: sí, junto con `[X5V4-P1]` y `[X5V4-C2]`, y seguir con `[X5V4-P5]` y `[X5V4-F4]`) o si antes se prueba `[X5V4-B5]`, que mide cuánto de `h_t` se anticipa pesando los futuros por parecido a hoy.
+
+## 2026-12-07 — X5V4-B5: no pesar los futuros por parecido; la sección de redes sigue con C4
+
+**Decisión (Mauricio, a propuesta de Claude):** no usar pesos por parecido al estado de hoy. Con `vol_56d` o las 5 variables, pesos suaves o el 20 % más cercano, ningún caso le gana a la mejor fija (Δ de J de −34 a −318) y la mejor celda es la misma en mercado calmo y volátil. `[X5V4-C5]` promedia los escenarios por igual. Detalle en `X5/verificaciones_v4/B5_resultados.md`.
+
+**Descartado:** los pesos por parecido (suaves o solo los más cercanos) como forma de dar dinamismo sin red. Razón: "parecido a hoy" resultó ser casi el mismo año, no una señal del estado.
+
+**Sección de redes (pendiente de `[X5V4-C3]`):** Mauricio la sigue en vez de detenerla: se parte con `[X5V4-C4]` (red evaluadora), con la regla de `[X5V4-C2]` como piso (árboles sumados con `s_t` + `h_t` + `y`: R² 0,374 en ΔP&L, 0,266 en mayor caída, AUC 0,832). Si la evaluadora no supera ese piso fuera de muestra, no se sigue con `[X5V4-C5]`.
+
+## 2026-12-07 — X5V4-C4: la red evaluadora no le gana a los árboles
+
+**Resultado (Claude):** con las mismas entradas y pliegues que `[X5V4-C2]` (`s_t` + `h_t` + `y`, validación cruzada por 3 bloques de `t`), una red de propagación hacia adelante empata en ΔP&L (R² 0,377 contra 0,374, gana 1 de 3 bloques) y pierde en mayor caída (0,212 contra 0,266) y en casi quemar (AUC 0,783 contra 0,832). Por el criterio escrito antes de calcular (superar en las tres medidas y en al menos 2 de 3 bloques cada una): **no gana**. Detalle en `X5/verificaciones_v4/C4_resultados.md`.
+
+**Cómo se llegó:** dos rondas (36 ajustes). La ronda 1 separaba el tramo interno de corte al azar por `id` y la red perdía por mucho (R² 0,22); el tramo interno era filtrado por las iteraciones vecinas en `t` y no detectaba el sobreajuste. La ronda 2 lo separa por tiempo, con hueco, y prueba tres intensidades de regularización; el criterio no se cambió. Ajuste elegido por error interno: capas 32×32, `alpha` 1 (con `alpha` 10 la red queda mejor afuera, 0,40 en ΔP&L, pero igual pierde en AUC y no se eligió con el bloque de validación).
+
+**Diagnóstico para `[X5V4-C5]`:** dentro de una misma iteración (mismo estado, futuro y soportes; cambia solo `y`) la red y los árboles ordenan casi igual las 5 configuraciones (R² 0,08 a 0,11 en ΔP&L; gana +396 y +406 USD al elegir con el modelo contra +777 del techo), y eso conociendo el futuro. Lo que una red decisora aprovecharía de `y` es poco.
+
+**Pendiente (Mauricio):** si la sección de redes se detiene aquí o sigue. Recomendación de Claude: detenerla (junto con `[X5V4-P1]`, `[X5V4-C2]` y `[X5V4-C3]`, que ya apuntaban a que el estado de hoy no anticipa el futuro) y seguir con `[X5V4-P5]` y `[X5V4-F4]`. Alternativa: una ronda 3 de `[X5V4-C4]` (red aparte con pérdida de clasificación para "casi quemar" y criterio de elección de `alpha` anotado antes), que no cambiaría `[X5V4-C3]`: aun con la red perfecta, el techo conociendo el futuro no es alcanzable.
+
+## 2026-12-07 — X5V4-Q: dinamismo según cómo viene la cuenta (se prueba en el simulador antes de X1)
+
+**Decisión (Mauricio, a propuesta de Claude):** el dinamismo que sigue no viene del estado del mercado (sin señal en `[X5V4-P1]`, `[X5V4-C2]` y `[X5V4-C3]`) sino de cómo viene la cuenta: si cae desde su mejor punto, bajar el tope de Órdenes Abiertas; si viene ganando, subirlo con techo 1,0. Hoy el cupo ya depende del valor de la cuenta (`cupo_oa` con el `equity` en X1 y con `valor_cuenta` en el simulador), pero no de la caída desde el máximo. Se prueba primero en el simulador de `[X5V4-A3]` contra la fija de la demo (`[X5V4-Q1]` a `[X5V4-Q3]`), sin tocar X1; solo si gana pasa a demo (`[X5V4-Q4]`).
+
+**Descartado por ahora:** redes y soportes aprendidos (`X5_V4_pausa`); se retoman solo si la demo o otros activos muestran señal del estado del mercado.

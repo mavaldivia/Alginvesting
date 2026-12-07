@@ -44,7 +44,7 @@ Orden dentro de cada ciclo, por activo: reemplazo (u O0 → OE y poda), trailing
 Una OE solo sale sin pasar a OA por: reemplazo (5), poda (7), límite de órdenes de la cuenta, tope de posiciones o porque
 el bróker la elimina.
 
-## Tope de posiciones — aprobado; X1 lo aplica desde `[X5V4-P2]` (rama `x5v4-p2-tope-oa`, sin unir a `master`)
+## Tope de posiciones — aprobado; X1 lo aplica desde `[X5V4-P2]` (rama `x5v4-p2-tope-oa`, unida a `master` el 2026-12-07)
 
 Definición: cupo = parte entera de (fracción × valor de la cuenta / pérdida máxima, escalada por lote). Con las OA en
 el cupo se cancelan todas las OE y ningún O0 pasa a OE; no cierra OA. Un salto puede dejar más OA que el cupo.
@@ -73,7 +73,7 @@ Comprobado con límite 5, precio 60.000 y soportes cada 1.000 entre 59.000 y 50.
 `_ejecutar_con_liberacion`)
 
 **Aprobado:** la receta no cancela una OE para poner otra más baja (`oe_a_liberar`); entre activos, "más lejana" se mide en
-USD. X1 se corrige en `[X5V4-F5]`. El número del límite no está en el repositorio: hasta tenerlo, el simulador no lo aplica.
+USD. X1 quedó corregido en `[X5V4-F5]` solo en la rama `x5v4-f5-codigo` (se une a `master` tras probarlo en Windows): `liberar_orden_lejana` usa `oe_a_liberar` con la distancia de la OE nueva; con el mismo ejemplo quedan OE en 59.000 a 55.000 (`tests/test_x1_limite_ordenes.py`). El número del límite no está en el repositorio: hasta tenerlo, el simulador no lo aplica.
 
 ## Fuera de la receta (bróker u operación)
 

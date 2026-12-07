@@ -46,3 +46,22 @@ El 12 pone números a las opciones de `[X5V4-C1]` (objetivo y riesgo): efecto de
 (α y λ) sobre todas las iteraciones recolectadas; resultados en `C1_resultados.md`, tablas en `resources/x5/v4_c1/`.
 
     caffeinate -i python X5/verificaciones_v4/12_c1_riesgo.py
+
+El 16 fija los rivales de las redes (`[X5V4-C2]`): la mejor configuración fija y un modelo simple (regresión y árboles sumados) como evaluador y como decisor,
+con validación cruzada por bloques de `t` sobre el entrenamiento de `[X5V4-B4]` (el examen final no se abre); resultados en `C2_resultados.md`, tablas en `resources/x5/v4_c2/`.
+
+    caffeinate -i python X5/verificaciones_v4/16_c2_rivales.py
+
+El 17 mide el techo de lo óptimo (`[X5V4-C3]`): la política que elige la configuración conociendo el escenario del futuro `h_t` (y de qué parte de `h_t` viene la ganancia), la mejor de las 5 configuraciones de cada iteración
+y cuánto del futuro se anticipa con el estado; importa funciones del 16 y aplica el criterio de corte de `decisiones.md`; resultados en `C3_resultados.md`.
+
+    caffeinate -i python X5/verificaciones_v4/17_c3_techo.py
+
+El 18 prueba dar más peso a los futuros de meses parecidos a hoy (`[X5V4-B5]`): elige la celda (pérdida máxima × tope) con J ponderado por el parecido del estado de partida (`s2_*`) y lo compara contra la mejor fija con la validación de P1 (semestres con purga) y un placebo;
+importa `cargar`, `puntaje` y `mejor_celda` del 13; resultados en `B5_resultados.md`, tablas en `resources/x5/v4_b5/`.
+
+    caffeinate -i python X5/verificaciones_v4/18_b5_pesos.py
+
+El 19 prueba la red evaluadora (`[X5V4-C4]`): una red de propagación hacia adelante `(s_t, h_t, y)` → ΔP&L, mayor caída y casi quemar, contra los árboles de `[X5V4-C2]` en los mismos pliegues (se importa `16_c2_rivales.py`); 3 tamaños × 3 regularizaciones × 3 semillas, con el tramo interno de corte por tiempo. Resultados en `C4_resultados.md`, tablas `c4_*.csv` en `resources/x5/v4_c2/`; unos 4 minutos.
+
+    caffeinate -i python X5/verificaciones_v4/19_c4_evaluadora.py
