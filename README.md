@@ -252,6 +252,7 @@ python scripts/X2_fundamentals.py --forzar
 ---
 
 ## Changelog
+- **2026-12-07** — docs(x5-v4): revisión del zip de P2w (4 de 4 pruebas OK, cupo 2) y to dos de P2, F5, P5 y Q1
 - **2026-12-07** — feat(x5-v4): pesar los futuros por parecido al estado de hoy no le gana a la mejor fija en BTCUSD (B5)
 - **2026-12-06** — docs(x5-v4): registro de sesión del corte de MT5 (Terminal: Not found) que dio las 93 entradas en la prueba 4 de P2w y su arreglo en x5v4-p2-tope-oa
 - **2026-12-06** — feat(x5-v4): rivales de las redes y techo con el futuro conocido, sin señal del estado (C2, C3)
