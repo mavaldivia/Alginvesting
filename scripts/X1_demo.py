@@ -40,6 +40,8 @@ RE_TOPE = re.compile(r'tope de OA \((\d+) OA, cupo (\d+)\) — (\d+) OE eliminad
 RE_EQUITY = re.compile(r'equity ([\d,.]+)\)')
 RE_OA_CUPO = re.compile(r'\w+ (\d+)/(\d+)')
 SIN_SINCRONIZAR = 'cuenta sin sincronizar'
+MT5_NO_RESPONDE = 'Terminal: Not found'  # corte breve de MT5 (demo 2026-12-06, 93 errores en 1 s); X1 salta el activo y se recupera solo
+NO_CUENTAN = (SIN_SINCRONIZAR, MT5_NO_RESPONDE)
 HORAS_CUPO = (48, 96)  # la guía dice de 2 a 4 días de corrida para que BTCUSD llene el cupo
 HORAS_SIN_ERRORES = 6  # los errores de arranque salen en las primeras horas
 
@@ -268,8 +270,9 @@ def chequear(consola: str, errores: list, valores: list, horas: float = 0.0) -> 
     eventos = [e for e in RE_TOPE.finditer(consola) if int(e.group(2)) > 0]
     cierres_tras_tope = consola[eventos[0].end():].count('[OA > OC]') if eventos else 0
     sin_sincronizar = consola.count(SIN_SINCRONIZAR)
-    errores_x1 = sum('[X1] Error' in l and SIN_SINCRONIZAR not in l for l in consola.splitlines())
-    errores_log = [e for e in errores if SIN_SINCRONIZAR not in e]
+    mt5_no_responde = consola.count(MT5_NO_RESPONDE)
+    errores_x1 = sum('[X1] Error' in l and not any(m in l for m in NO_CUENTAN) for l in consola.splitlines())
+    errores_log = [e for e in errores if not any(m in e for m in NO_CUENTAN)]
     falla_cuenta = consola.count('account_info')
 
     pruebas = [
@@ -296,6 +299,8 @@ def chequear(consola: str, errores: list, valores: list, horas: float = 0.0) -> 
                           f'{max(c for _, c in pares)}; cierres de OA {consola.count("[OA > OC]")}, aperturas {consola.count("[OE > OA]")}')
     if sin_sincronizar:
         salida.append(f'   Ciclos saltados por cuenta sin sincronizar: {sin_sincronizar} (normal solo al arrancar X1)')
+    if mt5_no_responde:
+        salida.append(f'   Avisos de MT5 sin responder: {mt5_no_responde} (corte del terminal; si se repite, abre MT5 y avisa a Claude)')
 
     ok = sum(p[1] for p in pruebas)
     if ok == len(pruebas):
