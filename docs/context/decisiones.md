@@ -893,7 +893,7 @@ Pre-registro: (1) cada configuración se compara contra la actual (`A`=3, `facto
 
 **Descartado:** cambiar X1 para que siga pasando O0 a OE durante la pausa.
 
-**Consecuencia abierta:** X1 hoy no cumple (2) del todo: cancela la OE más lejana y pone la nueva aunque esté más abajo. La receta (`scripts/reglas_ordenes.py`) sigue (2) y X1 se corrigió aparte (`[X5V4-F5]`, rama `x5v4-f5-limite-ordenes`, 2026-12-04): `liberar_orden_lejana` compara con la distancia de la OE nueva usando `oe_a_liberar`, y si la nueva es la más lejana no cancela nada y queda en O0. Se comprueba contra X1 corriendo su loop real sobre un MetaTrader5 simulado (`tests/`). Detalle: `docs/plans/x5v4_reglas_ordenes.md`.
+**Consecuencia abierta:** X1 hoy no cumple (2) del todo: cancela la OE más lejana y pone la nueva aunque esté más abajo. La receta (`scripts/reglas_ordenes.py`) sigue (2) y X1 se corrigió aparte (`[X5V4-F5]`, rama `x5v4-f5-codigo`, 2026-12-04; se une a `master` tras probarlo en Windows): `liberar_orden_lejana` compara con la distancia de la OE nueva usando `oe_a_liberar`, y si la nueva es la más lejana no cancela nada y queda en O0. Se comprueba contra X1 corriendo su loop real sobre un MetaTrader5 simulado (`tests/`). Detalle: `docs/plans/x5v4_reglas_ordenes.md`.
 
 ## 2026-11-29 — X5V4-A2: núcleo del simulador
 
