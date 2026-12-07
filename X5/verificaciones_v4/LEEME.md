@@ -56,3 +56,8 @@ El 17 mide el techo de lo óptimo (`[X5V4-C3]`): la política que elige la confi
 y cuánto del futuro se anticipa con el estado; importa funciones del 16 y aplica el criterio de corte de `decisiones.md`; resultados en `C3_resultados.md`.
 
     caffeinate -i python X5/verificaciones_v4/17_c3_techo.py
+
+El 18 prueba dar más peso a los futuros de meses parecidos a hoy (`[X5V4-B5]`): elige la celda (pérdida máxima × tope) con J ponderado por el parecido del estado de partida (`s2_*`) y lo compara contra la mejor fija con la validación de P1 (semestres con purga) y un placebo;
+importa `cargar`, `puntaje` y `mejor_celda` del 13; resultados en `B5_resultados.md`, tablas en `resources/x5/v4_b5/`.
+
+    caffeinate -i python X5/verificaciones_v4/18_b5_pesos.py

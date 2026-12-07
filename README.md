@@ -31,7 +31,7 @@ Detalle de cada ítem en [`docs/tracking/todos.md`](docs/tracking/todos.md), sec
 | Fase | Ítems | Qué logra |
 |---|---|---|
 | **A. Recolector** | A1 a A7 (hechos: 50.000 iteraciones de BTCUSD recolectadas y revisadas) | `X4_v4_recolector` simula como X1, sortea iteraciones, guarda todo y junta los datos |
-| **B. Datos** | B1 a B4 (hechos), B5 | Define `s_t` y `h_t`, arma las tablas y separa entrenamiento de prueba |
+| **B. Datos** | B1 a B4 (hechos), B5 (analizado: pesar por parecido al estado de hoy no le gana a la fija; falta decidir si se usa) | Define `s_t` y `h_t`, arma las tablas y separa entrenamiento de prueba |
 | **C. Parámetros rápidos** | C1a a C1e, C2 y C3 (hechos: el estado de hoy no mejora a la mejor fija y el techo con futuro conocido no es alcanzable), C4 a C6 (por decidir) | Mide el techo, entrena la red que evalúa y la que decide, y verifica en el simulador |
 | **D. Soportes** | D1 a D4 | Aprende el `η_t` óptimo y decide si X0 y los parámetros lentos siguen |
 | **E. Ritmos y examen** | E1 y E2 | Fija C0, C1 y C2 y prueba todo con cuenta continua |
@@ -251,6 +251,7 @@ python scripts/X2_fundamentals.py --forzar
 ---
 
 ## Changelog
+- **2026-12-07** — feat(x5-v4): pesar los futuros por parecido al estado de hoy no le gana a la mejor fija en BTCUSD (B5)
 - **2026-12-06** — docs(x5-v4): registro de sesión del corte de MT5 (Terminal: Not found) que dio las 93 entradas en la prueba 4 de P2w y su arreglo en x5v4-p2-tope-oa
 - **2026-12-06** — feat(x5-v4): rivales de las redes y techo con el futuro conocido, sin señal del estado (C2, C3)
 - **2026-12-06** — docs(x5-v4): registro de sesión sobre la prueba 4 (sin errores) de P2w y los 93 errores de X1 en la demo de Windows
