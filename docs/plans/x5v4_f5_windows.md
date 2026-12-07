@@ -15,15 +15,19 @@ Windows, con MT5 abierto en la cuenta demo:
    ```
 3. Corre la prueba. Si la cuenta ya tiene OE (las que deja X1 al detenerse), agrega `--eliminar-previas`: borra solo buy limit y X1 las repone al arrancar; no toca las posiciones abiertas (OA).
    ```
-   python scripts/X1_prueba_f5.py --eliminar-previas
+   python scripts/X1_prueba_f5.py --eliminar-previas --tope 1100
    ```
-   Pide escribir `SI` para confirmar. Pone órdenes de a una; con un límite de unos cientos tarda unos minutos.
+   Pide escribir `SI` para confirmar. Pone órdenes de a una. En la demo actual el límite es 1024 (pendientes más posiciones) y el tope por defecto (1000) se queda corto: usa `--tope 1100`. Tarda unos 15 minutos.
 4. Al terminar imprime `Veredicto: ...` y deja `resources/x1/logs/prueba_f5_AAAAMMDD_HHMMSS.json`. Entrégale ese archivo a Claude entero (más la consola si hubo errores).
 5. Si la corrida se corta a medias (Ctrl+C, MT5 caído), borra lo que quedó con:
    ```
    python scripts/X1_prueba_f5.py --limpiar
    ```
 6. Vuelve a `master` para la demo (`git switch master`); F5 se une a `master` después de revisar el informe.
+
+## Diagnóstico corto
+
+Si el caso 1 falla (X1 no cancela nada), corre `python scripts/X1_prueba_f5.py --diagnostico --eliminar-previas` (segundos, X1 detenido, no llena la cuenta): pone 5 OE de prueba, llama a `liberar_orden_lejana` y deja en el JSON qué ve X1 (LOTAJES, mercado abierto, distancias) y el retcode exacto de cada `order_send`. Entrégale el JSON a Claude.
 
 ## Cómo leer el veredicto
 

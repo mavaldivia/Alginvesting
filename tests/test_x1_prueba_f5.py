@@ -80,3 +80,32 @@ def test_el_mercado_cerrado_no_pone_nada(monkeypatch, tmp_path):
     monkeypatch.setattr(prueba, 'ARCHIVO_TICKETS', tmp_path / 'tickets.json')
     informe = prueba.correr_prueba(x1, VALOR, 50)
     assert 'cerrado' in informe['veredicto'] and not broker.ordenes
+
+
+def test_diagnostico_libera_una_oe_y_deja_la_cuenta_limpia(monkeypatch, tmp_path):
+    broker = BrokerConLimite()
+    broker.precios[VALOR] = PRECIO
+    x1 = cargar_x1(broker, monkeypatch)
+    monkeypatch.setattr(prueba, 'ARCHIVO_TICKETS', tmp_path / 'tickets.json')
+
+    informe = prueba.diagnosticar_liberacion(x1, VALOR, n=5)
+
+    assert informe['veredicto'] == 'OK', informe
+    assert informe['liberada'][0] == VALOR and len(informe['distancias_de_las_OE']) == 5
+    assert informe['envios_de_liberacion'][0]['retcode'] == broker.TRADE_RETCODE_DONE
+    assert not broker.ordenes and not informe['sin_borrar']
+    assert broker.order_send.__func__ is BrokerConLimite.order_send  # el registro del envío no queda puesto
+
+
+def test_diagnostico_dice_que_no_libero_nada_si_x1_no_libera(monkeypatch, tmp_path):
+    broker = BrokerConLimite()
+    broker.precios[VALOR] = PRECIO
+    x1 = cargar_x1(broker, monkeypatch)
+    monkeypatch.setattr(prueba, 'ARCHIVO_TICKETS', tmp_path / 'tickets.json')
+    monkeypatch.setattr(x1, 'oe_a_liberar', lambda nueva, oe: None)
+
+    informe = prueba.diagnosticar_liberacion(x1, VALOR, n=5)
+
+    assert informe['veredicto'].startswith('NO OK: liberar_orden_lejana no liberó nada')
+    assert informe['liberada'] is None and informe['envios_de_liberacion'] == []
+    assert not broker.ordenes

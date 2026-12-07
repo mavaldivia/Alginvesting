@@ -142,6 +142,61 @@ def correr_prueba(x1, valor: str, tope: int) -> dict:
             ARCHIVO_TICKETS.unlink(missing_ok=True)
 
 
+def diagnosticar_liberacion(x1, valor: str, n: int = 5) -> dict:
+    """Prueba corta de `liberar_orden_lejana` sin llenar la cuenta: pone `n` OE de prueba, pide liberar una para una
+    soporte nuevo más cerca del precio y deja en el informe qué ve X1 y qué responde el bróker a cada envío."""
+    mt5 = x1.mt5
+    informe = {'valor': valor, 'modo': 'diagnostico', 'hora': datetime.now().isoformat(timespec='seconds')}
+    propias, envios = set(), []
+    order_send = mt5.order_send
+
+    def registrar(request):
+        resultado = order_send(request)
+        envios.append({'request': {k: v for k, v in request.items() if k != 'comment'},
+                       'retcode': getattr(resultado, 'retcode', None),
+                       'comment': resultado._asdict().get('comment') if resultado is not None else None,
+                       'last_error': str(mt5.last_error())})
+        return resultado
+
+    try:
+        informe['valor_en_LOTAJES'] = valor in x1.LOTAJES
+        informe['mercado_abierto'] = x1.mercado_abierto(valor)
+        if not informe['mercado_abierto']:
+            informe['veredicto'] = f'NO OK: el mercado de {valor} está cerrado, no se puede probar'
+            return informe
+        p0 = x1.obtener_precio_actual(valor, modo='B')
+        informe['precio'] = p0
+        for k in range(n):
+            antes = set(_ordenes(mt5))
+            precio = round(p0 * (FRACCION_PRIMERA - FRACCION_PASO * k), 2)
+            request = x1.generate_request_buy_limit(valor, mt5.ORDER_TYPE_BUY_LIMIT, x1.LOTAJES[valor], precio, precio)
+            if order_send(request).retcode != mt5.TRADE_RETCODE_DONE:
+                informe['veredicto'] = 'NO OK: el bróker rechazó una OE de prueba al armar el diagnóstico'
+                return informe
+            propias |= set(_ordenes(mt5)) - antes
+        _guardar_tickets(propias)
+
+        soporte_nuevo = round(p0 * FRACCION_NUEVA_CERCA, 2)
+        lotaje, units = x1.LOTAJES[valor], x1.UNITS[valor]
+        informe['soporte_nuevo'] = soporte_nuevo
+        informe['distancia_nueva'] = x1.distancia_usd(p0, soporte_nuevo, lotaje, units)
+        informe['distancias_de_las_OE'] = {t: x1.distancia_usd(p0, o.price_open, lotaje, units)
+                                           for t, o in _ordenes(mt5).items() if t in propias}
+        informe['ordenes_buy_limit_en_cuenta'] = sum(1 for o in _ordenes(mt5).values()
+                                                      if o.type == mt5.ORDER_TYPE_BUY_LIMIT)
+        mt5.order_send = registrar
+        informe['liberada'] = x1.liberar_orden_lejana({}, informe['distancia_nueva'])
+        informe['envios_de_liberacion'] = envios
+        informe['veredicto'] = ('OK' if informe['liberada'] is not None
+                                else 'NO OK: liberar_orden_lejana no liberó nada pese a haber OE más lejanas')
+        return informe
+    finally:
+        mt5.order_send = order_send
+        informe['sin_borrar'] = sorted(_borrar(x1, propias))
+        if not informe['sin_borrar']:
+            ARCHIVO_TICKETS.unlink(missing_ok=True)
+
+
 def _guardar_informe(informe: dict) -> Path:
     ruta = CARPETA_LOGS_X1 / f'prueba_f5_{datetime.now().strftime("%Y%m%d_%H%M%S")}.json'
     ruta.parent.mkdir(parents=True, exist_ok=True)
@@ -155,6 +210,8 @@ def main():
     parser.add_argument('--tope', type=int, default=1000, help='máximo de OE de prueba antes de darse por vencido')
     parser.add_argument('--limpiar', action='store_true')
     parser.add_argument('--eliminar-previas', action='store_true')
+    parser.add_argument('--diagnostico', action='store_true',
+                        help='prueba corta (segundos): pone 5 OE de prueba y mira solo si X1 libera una; no llena la cuenta')
     args = parser.parse_args()
 
     import X1_trading as x1
@@ -186,7 +243,7 @@ def main():
         if sin_borrar:
             sys.exit(f'No se pudieron borrar las OE previas: {sorted(sin_borrar)}')
 
-    informe = correr_prueba(x1, args.valor, args.tope)
+    informe = diagnosticar_liberacion(x1, args.valor) if args.diagnostico else correr_prueba(x1, args.valor, args.tope)
     ruta = _guardar_informe(informe)
     print(json.dumps(informe, indent=2, ensure_ascii=False))
     print(f'\nVeredicto: {informe["veredicto"]}\nInforme: {ruta}\nEntrégaselo a Claude.')
