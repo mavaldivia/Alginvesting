@@ -27,6 +27,7 @@ class MT5Simulado:
         self.ciclo = -1
         self.al_iniciar_ciclo = None
         self._ticket = 0
+        self.balance = 3000.0
 
     # ─── Mercado ──────────────────────────────────────────────────────────────
 
@@ -59,6 +60,10 @@ class MT5Simulado:
 
     def last_error(self):
         return (1, 'ok')
+
+    def account_info(self):
+        flotante = sum((self.precios[p['symbol']] - p['price_open']) * p['volume'] for p in self.posiciones.values())
+        return SimpleNamespace(equity=self.balance + sum(d.profit for d in self.deals.values()) + flotante)
 
     def symbol_info(self, valor):
         return SimpleNamespace(name=valor, visible=True, trade_mode=self.SYMBOL_TRADE_MODE_FULL)

@@ -44,10 +44,23 @@ Orden dentro de cada ciclo, por activo: reemplazo (u O0 → OE y poda), trailing
 Una OE solo sale sin pasar a OA por: reemplazo (5), poda (7), límite de órdenes de la cuenta, tope de posiciones o porque
 el bróker la elimina.
 
-## Tope de posiciones (apagado por defecto; X1 no tiene) — aprobado
+## Tope de posiciones — aprobado; X1 lo aplica desde `[X5V4-P2]` (rama `x5v4-p2-tope-oa`, sin unir a `master`)
 
-Definición de X4: cupo = parte entera de (fracción × valor de la cuenta / pérdida máxima, escalada por lote). Con las OA en
+Definición: cupo = parte entera de (fracción × valor de la cuenta / pérdida máxima, escalada por lote). Con las OA en
 el cupo se cancelan todas las OE y ningún O0 pasa a OE; no cierra OA. Un salto puede dejar más OA que el cupo.
+
+En X1: `cupo_de_valor` (`scripts/X1_trading.py`) usa `cupo_oa`, `TOPE_OA_FRACCION` de `config.py` (`None` lo apaga), el
+`equity` de la cuenta y `PERDIDA_MAX`/`LOTAJES` del activo. Se mira por activo, antes que el reemplazo y la promoción de O0 a
+OE, también en pausa. Con varios activos cada uno usa toda la cuenta: el riesgo total es la suma de sus cupos (la demo parte
+solo con BTCUSD).
+
+**Qué mirar en demo** (`[X5V4-P2]`, sigue en `[X5V4-P5]`):
+- Cada 5000 s X1 imprime `Tope de OA ... OA/cupo; equity ...`: las OA deben quedar en el cupo o por encima solo tras un salto.
+- Al llegar al cupo aparece `tope de OA (n OA, cupo c) — k OE eliminadas`; con el cupo lleno no debe haber OE nuevas en ese activo.
+- Al cerrar una OA el cupo se libera y las OE vuelven a ponerse por la regla 1 (con un ciclo de retraso si el cierre fue por
+  pérdida máxima).
+- `PERDIDA_MAX` de BTCUSD pasó de 200 a 250: el cupo baja con ella (con equity 3.000 y tope 0,85: 10 OA con el lote mínimo).
+- Si `account_info` falla, X1 salta ese activo ese ciclo y lo avisa; no pone ni cancela nada.
 
 ## Límite de órdenes de la cuenta
 
@@ -75,6 +88,7 @@ Spread, rechazos y reintentos, OE que el bróker elimina con la sesión cerrada,
 | 4 | límite escalado por lote | sin escalar (igual con multiplicador 1) |
 | 5 | puede dejar OE salientes vivas | las cancela siempre de inmediato |
 | 6 y 7 | existen | no existen |
+| tope | decide antes de cerrar por pérdida máxima: el cupo se libera un ciclo después | cierra y decide en el mismo instante |
 | 8 | 2 decimales | decimales completos |
 | margen | no lo mira | borra OE si falta margen |
 

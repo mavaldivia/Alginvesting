@@ -255,7 +255,7 @@ X1_ELIMINADAS_BROKER_VENTANA_H = 24
 # USD por cada 1x MIN_LOTAJES — el umbral real de cada posición abierta es
 # PERDIDA_MAX * (orden.volume / MIN_LOTAJES). Ej: 200 con 0.02 lot de BTC → corta a 400 USD.
 PERDIDA_MAX = {
-    'BTCUSD': 200,
+    'BTCUSD': 250,
     'ETHUSD': 200,
     'TSLA':   200,
     'GOOGL':  200,
@@ -265,7 +265,8 @@ PERDIDA_MAX = {
 }
 
 # Tope de Órdenes Abiertas (OA) de X1: fracción de la cuenta que se perdería si todas las OA llegaran a su
-# PERDIDA_MAX a la vez (`cupo_oa` en reglas_ordenes.py). X1 todavía no lo usa: lo conecta [X5V4-P2].
+# PERDIDA_MAX a la vez (`cupo_oa` en reglas_ordenes.py). X1 lo aplica por activo contra el valor de la cuenta
+# (`equity`); `None` apaga el tope.
 # Se elige con un solo número, NIVEL_RIESGO (0 a 100), mapeado lineal a esa fracción: 0 -> 0,5 y 100 -> 4,0.
 # Zonas (BTCUSD; 50.000 simulaciones a 365 días con tope de 0,5 a 3,0, capital 3.000, spread 0; detalle por tramo en
 # X5/verificaciones_v4/P3_resultados.md). Cada celda: promedio de la zona (rango entre sus tramos).

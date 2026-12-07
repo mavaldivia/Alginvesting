@@ -130,7 +130,7 @@ def crear_escenario(semilla: int) -> dict:
     return {'valores': valores, 'params': params, 'ciclos': ciclos}
 
 
-def correr_x1(esc: dict, carpeta: Path, monkeypatch) -> MT5Simulado:
+def correr_x1(esc: dict, carpeta: Path, monkeypatch, tope: float | None = None, con_errores: bool = False) -> MT5Simulado:
     valores, params, ciclos = esc['valores'], esc['params'], esc['ciclos']
     broker = MT5Simulado()
     escritas = {}
@@ -153,7 +153,7 @@ def correr_x1(esc: dict, carpeta: Path, monkeypatch) -> MT5Simulado:
         'A': por_valor('A'), 'B': por_valor('B'), 'PERDIDA_MAX': por_valor('PM'),
         'LOTAJES': por_valor('LOTE'), 'MIN_LOTAJES': por_valor('MIN'), 'UNITS': por_valor('UNITS'),
         'OFFSET_TRAILING': {v: params[v]['B'] / (params[v]['MIN'] * params[v]['UNITS']) for v in valores},
-        'n_sizes_ejecucion': por_valor('N'),
+        'n_sizes_ejecucion': por_valor('N'), 'TOPE_OA_FRACCION': tope,
     }.items():
         monkeypatch.setattr(config, nombre, nuevo)
     monkeypatch.setitem(sys.modules, 'MetaTrader5', broker)
@@ -163,7 +163,7 @@ def correr_x1(esc: dict, carpeta: Path, monkeypatch) -> MT5Simulado:
         runpy.run_path(str(SCRIPTS / 'X1_trading.py'), run_name='__main__')
 
     errores = carpeta / 'logs' / 'errores.log'
-    assert not errores.exists(), errores.read_text()
+    assert con_errores or not errores.exists(), errores.read_text()
     return broker
 
 

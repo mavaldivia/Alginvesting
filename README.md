@@ -108,6 +108,7 @@ Guarda historial en `fundamentals/x2_history.json` por periodos (`periodo_inicio
 scripts/
   X0_data_supports.py    # Descarga precios + algoritmo de soportes
   X1_trading.py          # Loop de trading semi-automático
+  X1_demo.py             # Registro y entrega de la demo de X1 en Windows: `correr` guarda la consola de X1 en resources/x1/logs/; `empaquetar` deja un zip con consola, logs, estado de MT5, configuración y chequeo de las 4 pruebas de P2 (OK o No OK aún con horas estimadas; dice cuándo entregar el zip)
   X2_fundamentals.py     # Score fundamental por activo
   X3_technical_features.py  # Features técnicas incrementales por activo
   market_status.py       # Estado de mercado por activo (abierto/pre-market/cerrado; acciones USA por horario NY + tick fresco) y próximo cambio de estado, vía MT5
@@ -124,7 +125,7 @@ scripts/
   X5V4_objetivo.py       # Función biobjetivo de X5 v4: no quemar la cuenta (P(quemar), colchón) y ganar lo más posible (media); `evaluar`, `frontera` y `elegir`
   X5_sampleo_config.py   # Parámetros configurables del sampleo: horizonte T (365 días), cantidades y rangos de los 8 parámetros C1
   X5_piloto.py           # Piloto de X5: soportes semanales guardados + grilla de A, factor_B, pérdida máxima y tope de OA sobre X4
-  reglas_ordenes.py      # Receta única de órdenes: las decisiones de X1 sin bróker, para el simulador X5 v4 (X1 aún no la importa)
+  reglas_ordenes.py      # Receta única de órdenes: las decisiones de X1 sin bróker, para el simulador X5 v4 (X1 solo importa `cupo_oa`, para el tope de OA)
   config.py              # Parámetros centralizados (rutas, VALORES, n_sizes, algoritmo, trading)
   limpiar_estructura.py  # Limpieza segura de carpetas fuera de la arquitectura vigente (útil en Windows tras reorganizar; ver --help)
   estructura_valida.json # Estructura de referencia (validas/opacas) para limpiar_estructura.py
@@ -172,7 +173,7 @@ Otros/                   # Fuera de foco hoy: docs supersedidos, Alginvesting_ba
 | `T_UPDATE_O0` | 15 (min) | Cadencia de flush del `conjunto_N` a `resources/conjuntos_N/` en producción |
 | `T_UPDATE_CICLO_X0` | 60 (min) | Cadencia de refresco de data/X2/X3/distancias en producción |
 | `N_MAX_MODELS` | `len(VALORES)` (7) | Tope de combos corriendo a la vez en el pool de procesos compartido (None/0 = sin tope) |
-| `NIVEL_RIESGO` | 10 (de 0 a 100) | Tope de Órdenes Abiertas de X1 con un solo número: `TOPE_OA_FRACCION` = 0,5 + 3,5 × nivel / 100. Zonas: verde 0–14 (sin quema simulada), amarilla 15–28, roja 29+. X1 todavía no lo usa (`[X5V4-P2]`) |
+| `NIVEL_RIESGO` | 10 (de 0 a 100) | Tope de Órdenes Abiertas de X1 con un solo número: `TOPE_OA_FRACCION` = 0,5 + 3,5 × nivel / 100. Zonas: verde 0–14 (sin quema simulada), amarilla 15–28, roja 29+. X1 lo aplica por activo desde `[X5V4-P2]` (rama `x5v4-p2-tope-oa`, pendiente de probar en demo); `TOPE_OA_FRACCION = None` lo apaga |
 | `FECHA_INICIAL` | 2022-01-01 | Inicio de la ventana de precios usada para buscar soportes |
 | `VALORES_TICKS` | `['BTCUSD']` | Activos de los que X0 descarga ticks a `Data_ticks/` (lista vacía = ninguno) |
 | `FECHA_INICIAL_TICKS` | 2026-09-01 | Desde cuándo trae ticks la primera descarga |
@@ -234,6 +235,10 @@ python scripts/X0_data_supports.py --ticks
 # Ejecutar loop de trading
 python scripts/X1_trading.py
 
+# Demo del tope de OA (rama x5v4-p2-tope-oa): X1 con la consola guardada, y el zip para entregar a Claude
+python scripts/X1_demo.py correr
+python scripts/X1_demo.py empaquetar
+
 # Score fundamental (guard de día, no re-ejecuta si ya corrió hoy)
 python scripts/X2_fundamentals.py
 
@@ -244,6 +249,10 @@ python scripts/X2_fundamentals.py --forzar
 ---
 
 ## Changelog
+- **2026-12-05** — fix(x5-v4): X1 salta el ciclo si MT5 devuelve equity 0.00 (antes cupo 0 y cancelaba todas las OE) y el chequeo de la demo muestra Prueba 1 a 4 con horas estimadas (P2w)
+- **2026-12-04** — feat(x5-v4): X1_demo.py guarda la consola de X1 y empaqueta en un zip lo que Claude revisa de la demo (P2w)
+- **2026-12-04** — feat(x5-v4): README y registro de sesión con el tope de OA en X1 (P2)
+- **2026-12-04** — feat(x5-v4): X1 con tope de Órdenes Abiertas y pérdida máxima 250 en BTCUSD (P2)
 - **2026-12-04** — feat(x5-v4): sampleo con tope 0,5 a 4,0 (nivel de riesgo 0 a 100) y registro del efecto de N sobre las zonas
 - **2026-12-04** — feat(x5-v4): la quema empieza sobre tope 1,0 y el tope se maneja con NIVEL_RIESGO por zonas (P3)
 - **2026-12-04** — feat(x5-v4): tablas de entrenamiento, política tabulada y función biobjetivo; plan replanificado hacia demo (B3, P1, P4)

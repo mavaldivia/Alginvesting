@@ -81,9 +81,12 @@
 
 **Fase P — Llevar a demo lo que ya sabemos**
 
+- [ ] **[X5V4-P2w] Ejecutar en windows según instrucciones en [`docs/plans/x5v4_p2_windows.md`](../plans/x5v4_p2_windows.md)**: probar en cuenta demo (BTCUSD) la rama `x5v4-p2-tope-oa`, con X1 y el tope de Órdenes Abiertas. Dejarlo correr unos días y avisar lo que se vea en la consola. (I:9 C:1 H:9 → 9.00) [dep: —]
+  - Mauricio: seguir las instrucciones del archivo en Windows (cuenta demo), correr X1 con `python scripts/X1_demo.py correr` y, al terminar, entregar el zip que deja `python scripts/X1_demo.py empaquetar`.
+  - Claude: revisar el zip (el comando `empaquetar` ya cuenta los cuatro criterios) y, si está bien, unir la rama a `master`.
 - [ ] **[X5V4-P2] X1 con tope de Órdenes Abiertas y pérdida máxima 250, en demo (BTCUSD)**: hoy X1 no tiene tope (quema 17,7 % de las cuentas simuladas; con tope 0,50–0,67, 0 %). Usar `cupo_oa` de `scripts/reglas_ordenes.py`: si las OA ya llegan al cupo, se cancelan las OE y no se ponen nuevas; parámetros en `config.py` (`NIVEL_RIESGO` = 10, que ya existe y da `TOPE_OA_FRACCION` = 0,85; y `PERDIDA_MAX` BTCUSD = 250), en rama aparte. (I:10 C:4 H:9 → 2.37) [dep: —]
-  - Claude: implementar en X1 y probarlo en el MetaTrader5 simulado (`tests/`); dejar la lista de qué mirar en demo.
-  - Mauricio: aprobar antes de unir a `master`; correr X1 en Windows en cuenta demo.
+  - Claude: hecho en la rama `x5v4-p2-tope-oa` (2026-12-04, 72 pruebas pasan; lista de qué mirar en `docs/plans/x5v4_reglas_ordenes.md`). Falta unirla a `master` tras `[X5V4-P2w]`.
+  - Mauricio: aprobar antes de unir a `master`; la prueba en Windows es `[X5V4-P2w]`.
 - [ ] **[X5V4-F5] Límite de órdenes en X1**: al chocar con el límite, X1 cancela la OE más lejana y pone la nueva aunque esté más abajo. Debe comparar antes (`oe_a_liberar` en `scripts/reglas_ordenes.py`): si la nueva es la más lejana, se queda en O0. No depende del resto de la fase y se puede adelantar. (I:6 C:2 H:3 → 2.12) [dep: X5V4-A1]
   - Claude: corregir `liberar_orden_lejana` y probarlo en el MetaTrader5 simulado.
   - Mauricio: aprobar y probar en Windows.

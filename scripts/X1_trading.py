@@ -38,7 +38,7 @@ warnings.filterwarnings('ignore')
 from config import (
     CARPETA_LOGS_X1,
     CARPETA_N_PROD,
-    VALORES, A, B, TS, PERDIDA_MAX,
+    VALORES, A, B, TS, PERDIDA_MAX, TOPE_OA_FRACCION,
     LOTAJES, MIN_LOTAJES, UNITS, OFFSET_TRAILING,
     ICONOS_VALOR,
     n_sizes_ejecucion as n_sizes,
@@ -52,6 +52,7 @@ from config import (
     X1_ELIMINADAS_BROKER_VENTANA_H,
     soporte_de_orden as _soporte_de_orden,
 )
+from reglas_ordenes import cupo_oa
 
 
 def _fmt_valor(valor: str) -> str:
@@ -958,6 +959,36 @@ def eliminar_oe_fuera_de_valores():
                   f'desde {min(precios)} hasta {max(precios)}  lotaje_total={lotaje_total}')
 
 
+def cupo_de_valor(valor: str) -> int | None:
+    """Tope de OA del activo con el valor actual de la cuenta (`equity`); None si el tope está apagado."""
+    if TOPE_OA_FRACCION is None:
+        return None
+    cuenta = mt5.account_info()
+    if cuenta is None:
+        raise RuntimeError(f'account_info retornó None: {mt5.last_error()}')
+    # Equity 0.00 aparece al arrancar, antes de que MT5 sincronice la cuenta (demo 2026-12-05): daría cupo 0 y
+    # cancelaría todas las OE. Es lectura mala, no cuenta en cero; el activo se salta este ciclo.
+    if cuenta.equity <= 0:
+        raise RuntimeError(f'MT5 retornó equity {cuenta.equity}: cuenta sin sincronizar')
+    return cupo_oa(TOPE_OA_FRACCION, cuenta.equity, PERDIDA_MAX[valor], LOTAJES[valor], MIN_LOTAJES[valor])
+
+
+def imprimir_estado_tope(valores: list):
+    """OA contra cupo por activo y valor de la cuenta, para seguir el tope en demo."""
+    if TOPE_OA_FRACCION is None:
+        return
+    partes = [f'{_fmt_valor(v)} {len(mt5.positions_get(symbol=v))}/{cupo_de_valor(v)}' for v in valores]
+    print(f'  Tope de OA {TOPE_OA_FRACCION:.2f} (OA/cupo; equity {mt5.account_info().equity:,.2f}): {" | ".join(partes)}')
+
+
+def cancelar_ordenes_por_tope(actual_OE: list, valor: str, n_oa: int, cupo: int):
+    """Con las OA en el cupo se cancelan todas las OE y ningún O0 pasa a OE; no cierra OA."""
+    canceladas = [o for o in actual_OE if _cancelar_orden(o, valor)]
+    if canceladas:
+        lotaje_total = sum(o.volume_initial for o in canceladas)
+        print(f'\n\n  {_fmt_valor(valor)}: tope de OA ({n_oa} OA, cupo {cupo}) — {len(canceladas)} OE eliminadas  lotaje_total={lotaje_total}')
+
+
 def cambiar_SL(orden, valor: str, sl: float, silent: bool = False) -> bool:
     """Modifica el SL. Retorna True solo si MT5 confirma el cambio Y la posición sigue abierta.
 
@@ -1271,7 +1302,11 @@ if __name__ == '__main__':
                         # activa: si el precio ya cruzó el margen, no debe esperar.
                         if mercado_abierto(valor):
                             hay_salientes = any(_soporte_de_orden(o) not in lista_N for o in actual_OE)
-                            if hay_salientes:
+                            cupo = cupo_de_valor(valor)
+                            if cupo is not None and len(actual_OA) >= cupo:
+                                # Tope de OA: manda sobre el reemplazo y la promoción de O0 a OE, también en pausa.
+                                cancelar_ordenes_por_tope(actual_OE, valor, len(actual_OA), cupo)
+                            elif hay_salientes:
                                 # Caso (a): el conjunto de soportes cambió — reemplazo total
                                 if not pausar_reemplazo_global:
                                     reemplazar_ordenes_espera(actual_OE, lista_OA, lista_N, valor, LOTAJES, dic_bloqueados)
@@ -1329,6 +1364,7 @@ if __name__ == '__main__':
                         detalle = ', '.join(f'{v}:{len(p)}' for v, p in dic_bloqueados.items() if p)
                         print(f'  Buy limits bloqueados temporalmente: {total_bloqueados} ({detalle})')
                     try:
+                        imprimir_estado_tope(VALORES)
                         informacion(VALORES, n_sizes, A)
                     except Exception as e:
                         print(f'  [X1] Error en informacion: {e}')
