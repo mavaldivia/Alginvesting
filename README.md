@@ -252,6 +252,7 @@ python scripts/X2_fundamentals.py --forzar
 ---
 
 ## Changelog
+- **2026-12-07** — docs(x5-v4): P2 unido a master (tope de OA en X1), cierre en done.md y registro de sesión
 - **2026-12-07** — docs(x5-v4): to do F6, fundamentales en acciones para decidir cuánto invertir, y registro de sesión
 - **2026-12-07** — docs(x5-v4): revisión del zip de P2w (4 de 4 pruebas OK, cupo 2) y to dos de P2, F5, P5 y Q1
 - **2026-12-07** — feat(x5-v4): pesar los futuros por parecido al estado de hoy no le gana a la mejor fija en BTCUSD (B5)

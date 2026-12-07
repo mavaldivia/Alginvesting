@@ -44,7 +44,7 @@ Orden dentro de cada ciclo, por activo: reemplazo (u O0 → OE y poda), trailing
 Una OE solo sale sin pasar a OA por: reemplazo (5), poda (7), límite de órdenes de la cuenta, tope de posiciones o porque
 el bróker la elimina.
 
-## Tope de posiciones — aprobado; X1 lo aplica desde `[X5V4-P2]` (rama `x5v4-p2-tope-oa`, sin unir a `master`)
+## Tope de posiciones — aprobado; X1 lo aplica desde `[X5V4-P2]` (rama `x5v4-p2-tope-oa`, unida a `master` el 2026-12-07)
 
 Definición: cupo = parte entera de (fracción × valor de la cuenta / pérdida máxima, escalada por lote). Con las OA en
 el cupo se cancelan todas las OE y ningún O0 pasa a OE; no cierra OA. Un salto puede dejar más OA que el cupo.

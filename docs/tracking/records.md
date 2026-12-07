@@ -2914,3 +2914,11 @@ Claude: mostró los 3 próximos (P2, F5, P5; 8 pendientes en la sección) y agre
 Mauricio: preguntó si X1 en demo sigue tomando la data del X0 tradicional.
 Claude: confirmó por código que sí: `leer_lista_N` (`scripts/X1_trading.py:189`) lee `resources/conjuntos_N/{VALOR}_{N}.json` escrito por X0, con `TIPO_EJECUCION = "est"`; lo único nuevo de la demo es el tope de OA (`NIVEL_RIESGO`) y la pérdida máxima 250. Sugirió verificar en Windows que ese JSON se actualice cada ~15 min.
 (Cierre: 2026-12-07 14:19)
+
+## SECCIÓN 360
+Mauricio: con `/todos main` eligió el ítem 1 de X5_V4, `[X5V4-P2]` (X1 con tope de Órdenes Abiertas), y confirmó la unión de la rama `x5v4-p2-tope-oa` a `master`.
+Claude: al simular la unión encontró que `master` avanzó con `95b12ea` (elimina OE de activos fuera de `VALORES`) y que `X1_trading.py` y `CLAUDE.md` chocaban. Unió con merge commit `fd6a833` (sin rebase, para no reescribir lo que ya está en `origin`), conservando `eliminar_oe_fuera_de_valores` y el tope de OA; las 82 pruebas pasan. El `todos.md` de `master` quedó desactualizado frente al de la rama de F5, así que el cierre de P2 en los documentos (P2 a `done.md`, nota en F5) se hizo en la rama `x5v4-f5-limite-ordenes`.
+Mauricio: pidió `/cerrado` solo para P2.
+Claude: respondió que no estaba cerrado: `decisiones.md:1069` y `x5v4_reglas_ordenes.md:47` aún decían "sin unir a `master`"; además faltaban commit y push. Corrigió ambas líneas y siguió con `/guardar`.
+Pendiente: F5 (traer `master` a su rama, correr pruebas y unirla; Mauricio aún decide si bastan las pruebas simuladas) y P5; `master` local queda 6 commits por delante de `origin`.
+(Cierre: 2026-12-07 14:26)

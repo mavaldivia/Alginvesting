@@ -1066,7 +1066,7 @@ Pre-registro: (1) cada configuración se compara contra la actual (`A`=3, `facto
 
 ## 2026-12-04 — X5V4-P2: X1 con tope de Órdenes Abiertas
 
-**Decisión (Claude, rama `x5v4-p2-tope-oa`, sin unir a `master` hasta que Mauricio apruebe):** X1 aplica `cupo_oa` por activo con el `equity` de la cuenta, antes del reemplazo y de la promoción de O0 a OE (también en pausa), igual que el simulador. `TOPE_OA_FRACCION = None` lo apaga. `PERDIDA_MAX` de BTCUSD pasa de 200 a 250 (`[X5V4-C1e]`); `NIVEL_RIESGO` queda en 10 (tope 0,85).
+**Decisión (Claude, rama `x5v4-p2-tope-oa`; Mauricio aprobó la unión y se unió a `master` el 2026-12-07, merge `fd6a833`):** X1 aplica `cupo_oa` por activo con el `equity` de la cuenta, antes del reemplazo y de la promoción de O0 a OE (también en pausa), igual que el simulador. `TOPE_OA_FRACCION = None` lo apaga. `PERDIDA_MAX` de BTCUSD pasa de 200 a 250 (`[X5V4-C1e]`); `NIVEL_RIESGO` queda en 10 (tope 0,85).
 
 **Diferencia conocida con el simulador:** X1 decide O0 → OE antes de cerrar por pérdida máxima, así que el cupo que libera ese cierre se usa un ciclo después (segundos en vivo). No se cambió el orden de X1 (aprobado en `[X5V4-A1]`); la prueba de paridad con tope usa pérdida máxima enorme para no cruzarla.
 
