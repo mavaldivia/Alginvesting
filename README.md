@@ -253,6 +253,7 @@ python scripts/X2_fundamentals.py --forzar
 ---
 
 ## Changelog
+- **2026-12-07** — docs(todos): etiqueta [NW] (No Windows) en los ítems de X5_V4, X5 y X5_V4_pausa que se avanzan en el Mac mientras corre la demo de X1
 - **2026-12-07** — docs(x5-v4): registro de sesión de F5 probado en Windows y cerrado, con la demo de P5 en marcha
 - **2026-12-07** — feat(x5-v4): F5 probado en la demo de Windows (veredicto OK) y unido a master con el arreglo del comentario de liberar_orden_lejana
 - **2026-12-07** — fix(x1): comentario de 32 caracteres hacía fallar en silencio el borrado de liberar_orden_lejana (MT5 acepta 31); el simulador ahora rechaza comentarios largos

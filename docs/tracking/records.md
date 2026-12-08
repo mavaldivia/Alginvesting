@@ -2952,3 +2952,8 @@ Mauricio: repitió la prueba completa en Windows (`--eliminar-previas --tope 110
 Claude: cerró `[X5V4-F5]` (pasó de `todos.md` a `done.md`), actualizó las 3 líneas de docs (`CLAUDE.md`, `x5v4_reglas_ordenes.md`, `decisiones.md`), el README y el md de Windows, y unió `x5v4-f5-codigo` a `master` por avance rápido; push de `master` a `5ed03c7`. Dio los pasos para pasar Windows a `master` (stash, switch, pull, pop), volver `TOPE_OA_FRACCION` a la fórmula, reiniciar la demo de P5 y anotar la fecha de partida; explicó que la demo corre continua y cada 7 días X1 arma un zip con veredicto (SUBIR, ESPERAR, BAJAR), 4 semanas por paso de `NIVEL_RIESGO`.
 Mauricio: dejó corriendo `python scripts/X1_demo.py correr` en Windows (inicio de `[X5V4-P5]`). `/cerrado` confirmó F5 cerrado y sin nada por subir; pidió `/guardar`.
 (Cierre: 2026-12-07 22:11)
+
+## SECCIÓN 365
+Mauricio: invocó `/todos` sin argumento; reclamó que no le mostré las secciones (había saltado directo a la sección main X5_V4). Pidió marcar con `[NW]` (No Windows), entre las secciones 1, 2 y 3, los ítems que no dependan de la ejecución en Windows (demo de X1), para avanzar en ellos mientras corre.
+Claude: mostré la tabla de 6 secciones con pendientes (X5_V4 7, X5 12, X5_V4_pausa 11, X4 2, Backlog 2, Definir si hacer 2). Marqué 23 ítems con `[NW]` en `docs/tracking/todos.md` según sus labores: X5_V4 (Q1, Q2, Q3), X5 (X5-1 a X5-10) y X5_V4_pausa (C4 a E2 y F1); sin marca quedan P5, F4, F6, Q4, X5-11, X5-12 y F3, que piden Windows. Agregué la convención de `[NW]` al encabezado del archivo. Aclaré que las `[dep: ...]` siguen mandando, que F1 la marqué por ser solo Mac y rama aparte (a confirmar), y que la sección X5 está superpuesta con V4 y sin decidir su vigencia.
+(Cierre: 2026-12-07 22:17)
