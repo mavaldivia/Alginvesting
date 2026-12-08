@@ -97,8 +97,6 @@
 
 > Idea de Mauricio: si la cuenta viene mal, protegerse; si viene bien, arriesgar más. Hoy el cupo de Órdenes Abiertas ya sube y baja con el valor de la cuenta (con 3.000 USD es 10; con 2.000, 6; con 4.000, 13), pero no mira cuánto cayó desde su mejor punto. A diferencia de las redes en pausa, no necesita adivinar el mercado: usa un dato que se conoce hoy y es propio.
 
-- [ ] [NW] **[X5V4-Q2] Tope que depende de la cuenta, en el simulador**: función nueva en `scripts/reglas_ordenes.py` (receta única; X1 podrá importarla después) y uso en `scripts/X4_v4_recolector.py`, en rama aparte. Con la regla apagada debe dar exactamente los resultados de hoy (diferencia 0), más pruebas de la regla con números a mano. No toca X1. (I:9 C:4 H:9 → 2.25) [dep: X5V4-Q1]
-  - Claude: implementar y mostrar las pruebas.
 - [ ] [NW] **[X5V4-Q3] Correr y comparar contra la fija (BTCUSD)**: mismas iteraciones y mismo criterio que `[X5V4-P4]`; la fija es la de la demo (tope 0,85, pérdida máxima 250). Ganancia, cuentas quemadas, casi quemar y peor 10 %, también por año. Resultados en `X5/verificaciones_v4/Q_resultados.md`. (I:9 C:3 H:8 → 2.83) [dep: X5V4-Q2]
   - Claude: correr en Mac (`caffeinate -i`) y reportar.
   - Mauricio: decidir si pasa a demo.

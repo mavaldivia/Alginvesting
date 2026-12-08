@@ -2965,3 +2965,11 @@ Claude: propuso la regla de `X5V4-Q1`: `fracción = 0,85 + 0,15 × min(1, gananc
 Mauricio: aprobó el criterio tal cual.
 Claude: escribió la decisión en `docs/context/decisiones.md`, movió `[X5V4-Q1]` de `todos.md` a `done.md` (subsección `X5V4 — reglas_ordenes.py`). Siguiente: `[X5V4-Q2]`, ya sin dependencias abiertas.
 (Cierre: 2026-12-07 22:25)
+
+## SECCIÓN 367
+Mauricio: invocó `/todos NW` (22 pendientes `[NW]` en 3 secciones), preguntó en qué sección estaban Q2 y Q3 (ya había cerrado Q1) y pidió partir con `[X5V4-Q2]`.
+Claude: Q2 y Q3 están en `X5_V4`; Q1 está en `done.md`, así que Q2 quedó sin dependencias abiertas. Mostró las labores del ítem (solo Claude) y leyó el diseño de Q1 en `decisiones.md`, `reglas_ordenes.py` y `X4_v4_recolector.py`. Guardó antes de tocar código los resultados de 9 corridas con datos reales de BTCUSD (3 ventanas × tope None, 0,85 y 0,5) como referencia de la regla apagada.
+Claude: creó la rama `x5v4-q2-tope-cuenta` e implementó `ReglaCuenta`, `REGLAS_CUENTA` (A, B, C) y `fraccion_tope` en `reglas_ordenes.py`, más `Params.regla_cuenta` y `Simulador.maximo_cuenta` en el simulador; X1 no se toca. Dos aclaraciones a la fórmula de Q1: la ganancia solo sube (bajo el capital vale 0) y el máximo de la cuenta se actualiza al cierre de cada hora.
+Claude: pruebas nuevas con los cupos de Q1 a mano (fija/A/B/C), un escenario de caída (máx. de OA 10/9/8), regla neutra igual a la fija y atajo de minutos igual a minutos siempre con A, B y C. Regla apagada: diferencia 0 contra la referencia en las 9 corridas; 103 pruebas del resto de `tests/` pasan. Anotó la decisión en `decisiones.md`, una línea en `CLAUDE.md` y actualizó el grafo.
+Mauricio: invocó `/guardar`. Claude movió `[X5V4-Q2]` de `todos.md` a `done.md` (subsección `X5V4 — reglas_ordenes.py`); siguiente: `[X5V4-Q3]`.
+(Cierre: 2026-12-08 15:18)
