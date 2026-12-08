@@ -93,6 +93,35 @@ def cupo_oa(fraccion: float, valor_cuenta: float, perdida_max: float, lotaje: fl
     return math.floor(fraccion * valor_cuenta / (perdida_max * (lotaje / min_lotaje)))
 
 
+class ReglaCuenta(NamedTuple):
+    """Fracción del tope de OA según cómo viene la cuenta (`[X5V4-Q1]`, decisiones.md). Con `ganancia` = valor sobre el
+    capital inicial y `caída` = baja desde el máximo de la cuenta: `base + sube × min(1, ganancia / ganancia_ref)
+    − baja × min(1, caída / caida_ref)`, acotada entre `piso` y `techo`."""
+    sube: float
+    ganancia_ref: float
+    baja: float
+    caida_ref: float
+    piso: float = 0.5
+    techo: float = 1.0  # sobre 1,0 empieza la quema (P3_resultados.md)
+
+
+REGLAS_CUENTA = {
+    'A': ReglaCuenta(sube=0.0, ganancia_ref=0.20, baja=0.35, caida_ref=0.30),  # solo protege
+    'B': ReglaCuenta(sube=0.15, ganancia_ref=0.20, baja=0.35, caida_ref=0.30),  # protege y sube
+    'C': ReglaCuenta(sube=0.0, ganancia_ref=0.20, baja=0.35, caida_ref=0.15),  # protege más rápido
+}
+
+
+def fraccion_tope(regla: ReglaCuenta, base: float, valor_cuenta: float, maximo_cuenta: float, capital: float) -> float:
+    """Fracción del tope para `cupo_oa`. La ganancia solo sube (bajo el capital inicial vale 0): la pérdida ya la
+    castiga la caída."""
+    ganancia = max(0.0, valor_cuenta / capital - 1)
+    caida = max(0.0, 1 - valor_cuenta / maximo_cuenta)
+    sube = regla.sube * min(1.0, ganancia / regla.ganancia_ref)
+    baja = regla.baja * min(1.0, caida / regla.caida_ref)
+    return min(regla.techo, max(regla.piso, base + sube - baja))
+
+
 def distancia_usd(precio: float, soporte: float, lotaje: float, units: float) -> float:
     return (precio - soporte) * lotaje * units
 

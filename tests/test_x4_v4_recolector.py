@@ -14,13 +14,14 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).parent.parent / 'scripts'))
 
+import reglas_ordenes as reglas  # noqa: E402
 import X4_v4_recolector as r  # noqa: E402
 
 TS = pd.Timestamp('2025-01-01')
 
 
-def simulador(soportes, tope=None, capital=3000.0, minutos=None):
-    params = r.Params('BTCUSD', 3.0, 1.5, 200.0, tope, 0.01, 0.01, 1, 400, capital)
+def simulador(soportes, tope=None, capital=3000.0, minutos=None, regla=None):
+    params = r.Params('BTCUSD', 3.0, 1.5, 200.0, tope, 0.01, 0.01, 1, 400, capital, regla_cuenta=regla)
     return r.Simulador(soportes, params, minutos)
 
 
@@ -126,6 +127,77 @@ def test_atajo_igual_a_minutos_siempre(tope):
         assert 0 < atajo['velas_con_minutos'] <= len(velas)
         assert siempre['velas_con_minutos'] == len(velas) and siempre['velas_sin_m1'] == 0
         pd.testing.assert_frame_equal(atajo['curva'], siempre['curva'])
+
+
+# ─── Tope según la cuenta ([X5V4-Q2]) ─────────────────────────────────────────────────────────────
+
+def test_sin_regla_el_tope_es_el_de_siempre():
+    sim = simulador([60000.0], tope=0.85)
+    sim.balance, sim.maximo_cuenta = 2100.0, 3000.0
+    assert sim._cupo(2100.0) == 8   # 0,85 × 2.100 / 200: el máximo de la cuenta no cuenta
+
+
+def test_la_regla_baja_el_cupo_cuando_la_cuenta_cae_desde_su_maximo():
+    sim = simulador([60000.0], tope=0.85, regla=reglas.REGLAS_CUENTA['A'])
+    assert sim._cupo(3000.0) == 12            # en su máximo da lo mismo que la fija: 0,85 × 3.000 / 200
+    sim.maximo_cuenta = 3000.0
+    assert sim._cupo(2100.0) == 5             # caída 30 %: fracción 0,5 contra los 8 de la fija
+
+
+def test_el_maximo_de_la_cuenta_sube_con_las_ganancias_y_no_baja():
+    sim = simulador([10000.0], tope=0.85, regla=reglas.REGLAS_CUENTA['A'])
+    hora(sim, 0, 10300, 10320, 10290, 10300)   # O0 → OE
+    hora(sim, 1, 10100, 10120, 9990, 10050)    # OE → OA
+    hora(sim, 2, 10500, 10600, 10460, 10580)   # el precio sube: el valor de la cuenta sube
+    maximo = sim.maximo_cuenta
+    assert maximo == pytest.approx(sim.valor_cuenta(10580)) and maximo > 3000
+    hora(sim, 3, 10580, 10590, 10400, 10420)   # cierra en el stop con menos valor
+    assert sim.maximo_cuenta == maximo and sim.valor_cuenta(10420) < maximo
+
+
+def test_la_regla_recorta_las_oa_cuando_el_precio_cae_sin_parar():
+    # Veinte soportes cada 1.000; el precio baja 500 por hora desde 60.500. Con 9 OA abiertas (51.000 a 59.000) y el
+    # precio en 50.500 la cuenta vale 2.595 (caída 13,5 %): la fija da cupo 11 y sigue comprando, A da 8 y cancela
+    # las OE; C ya había parado en 8 OA (su cupo baja antes).
+    soportes = [float(s) for s in range(40000, 60000, 1000)]
+    max_oa = {}
+    for nombre, regla in (('fija', None), ('A', reglas.REGLAS_CUENTA['A']), ('C', reglas.REGLAS_CUENTA['C'])):
+        sim = simulador(soportes, 0.85, regla=regla)
+        precio = 60500.0
+        hora(sim, 0, precio, precio + 10, precio - 10, precio)
+        for h in range(1, 40):
+            hora(sim, h, precio, precio, precio - 500, precio - 500)
+            precio -= 500
+            if precio == 50500:
+                assert (len(sim.oa), len(sim.oe) > 0) == ({'fija': 9, 'A': 9, 'C': 8}[nombre], nombre == 'fija')
+        max_oa[nombre] = sim.max_oa
+    assert max_oa == {'fija': 10, 'A': 9, 'C': 8}
+
+
+@pytest.mark.parametrize('tope', [None, 0.3])
+def test_regla_que_no_cambia_nada_da_lo_mismo_que_la_fija(tope):
+    # Sin subida ni bajada la fracción es la base; el piso en 0 para que no la suba.
+    neutra = reglas.ReglaCuenta(sube=0.0, ganancia_ref=0.2, baja=0.0, caida_ref=0.3, piso=0.0)
+    soportes = [58000.0 + 170 * i for i in range(25)]
+    for semilla in range(6):
+        velas, m1 = horas_con_minutos(semilla)
+        sin = simulador(soportes, tope, minutos=m1).correr(velas)
+        con = simulador(soportes, tope, minutos=m1, regla=neutra).correr(velas)
+        for campo in ('resultado_usd', 'cerrado_usd', 'max_oa', 'tope_activado', 'velas_con_minutos'):
+            assert con[campo] == sin[campo]
+        for tabla in ('curva', 'operaciones', 'soportes'):
+            pd.testing.assert_frame_equal(con[tabla], sin[tabla])
+
+
+def test_atajo_igual_a_minutos_siempre_con_la_regla():
+    soportes = [58000.0 + 170 * i for i in range(25)]
+    for semilla in range(12):
+        velas, m1 = horas_con_minutos(semilla)
+        for v in 'ABC':
+            regla = reglas.REGLAS_CUENTA[v]
+            atajo = simulador(soportes, 0.3, minutos=m1, regla=regla).correr(velas)
+            siempre = simulador(soportes, 0.3, minutos=m1, regla=regla).correr(velas, usar_minutos=True)
+            pd.testing.assert_frame_equal(atajo['curva'], siempre['curva'])
 
 
 def test_se_usan_los_minutos_de_esa_hora_tambien_con_la_vela_multiplicada():

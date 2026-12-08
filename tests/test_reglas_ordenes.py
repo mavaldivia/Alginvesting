@@ -17,6 +17,8 @@ import time
 from collections import Counter
 from pathlib import Path
 
+import pytest
+
 SCRIPTS = Path(__file__).parent.parent / 'scripts'
 sys.path.insert(0, str(SCRIPTS))
 
@@ -78,6 +80,41 @@ def test_tope_de_oa():
     assert reglas.cupo_oa(0.5, 3000, 200, 0.01, 0.01) == 7
     assert reglas.cupo_oa(0.5, 3000, 200, 0.02, 0.01) == 3
     assert decidir([59000.0, 58000.0], [59000.0], [60000.0], 61000, cupo=1) == reglas.Decision(cancelar=(59000.0,))
+
+
+@pytest.mark.parametrize('valor, maximo, cupos', [
+    (3000, 3000, (10, 10, 10, 10)),   # fija / A / B / C, con capital 3.000, pérdida máxima 250 y lotaje mínimo
+    (2700, 3000, (9, 7, 7, 6)),
+    (2100, 3000, (7, 4, 4, 4)),
+    (3600, 3600, (12, 12, 14, 12)),
+])
+def test_cupo_segun_la_cuenta(valor, maximo, cupos):
+    fija = reglas.cupo_oa(0.85, valor, 250, 0.01, 0.01)
+    reglas_cuenta = [reglas.cupo_oa(reglas.fraccion_tope(reglas.REGLAS_CUENTA[v], 0.85, valor, maximo, 3000),
+                                    valor, 250, 0.01, 0.01) for v in 'ABC']
+    assert (fija, *reglas_cuenta) == cupos
+
+
+def test_fraccion_segun_la_cuenta():
+    a, b, c = (reglas.REGLAS_CUENTA[v] for v in 'ABC')
+    assert reglas.fraccion_tope(a, 0.85, 3000, 3000, 3000) == pytest.approx(0.85)
+    assert reglas.fraccion_tope(a, 0.85, 2700, 3000, 3000) == pytest.approx(0.85 - 0.35 / 3)   # caída 10 % de 30 %
+    assert reglas.fraccion_tope(c, 0.85, 2700, 3000, 3000) == pytest.approx(0.85 - 0.35 * 2 / 3)   # 10 % de 15 %
+    assert reglas.fraccion_tope(a, 0.85, 2000, 3000, 3000) == 0.5     # piso: caída sobre el 30 %
+    assert reglas.fraccion_tope(c, 0.85, 2550, 3000, 3000) == 0.5     # piso con 15 % de caída
+    assert reglas.fraccion_tope(b, 0.85, 3300, 3300, 3000) == pytest.approx(0.85 + 0.15 / 2)   # ganancia 10 % de 20 %
+    assert reglas.fraccion_tope(b, 0.85, 4500, 4500, 3000) == 1.0     # techo
+    assert reglas.fraccion_tope(b, 0.95, 3600, 3600, 3000) == 1.0     # el techo también acota la base más la ganancia
+    assert reglas.fraccion_tope(a, 0.85, 3600, 3600, 3000) == 0.85    # A no sube con la ganancia
+
+
+def test_la_ganancia_solo_sube_y_la_cuenta_sobre_su_maximo_no_cae():
+    b = reglas.REGLAS_CUENTA['B']
+    # Bajo el capital inicial, B y A dan lo mismo: la pérdida la castiga la caída, no se cuenta dos veces.
+    assert reglas.fraccion_tope(b, 0.85, 2700, 3000, 3000) == reglas.fraccion_tope(reglas.REGLAS_CUENTA['A'],
+                                                                                 0.85, 2700, 3000, 3000)
+    # Valor sobre el máximo registrado (dentro de una hora, antes de cerrarla): sin caída.
+    assert reglas.fraccion_tope(b, 0.85, 3100, 3000, 3000) == reglas.fraccion_tope(b, 0.85, 3100, 3100, 3000)
 
 
 def test_limite_de_ordenes_deja_las_mas_cercanas():

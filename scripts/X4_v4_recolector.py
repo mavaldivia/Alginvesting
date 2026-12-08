@@ -40,12 +40,13 @@ class Params(NamedTuple):
     apalancamiento: float
     capital: float = 3000.0
     stop_out_level: float = 50.0
+    regla_cuenta: reglas.ReglaCuenta | None = None  # None = `tope` fijo; con regla, `tope` es su base (0,85 en la demo)
 
 
 def construir_params(activo: str, a: float, factor_b: float, perdida_max: float, tope: float | None,
-                     capital: float = 3000.0) -> Params:
+                     capital: float = 3000.0, regla_cuenta: reglas.ReglaCuenta | None = None) -> Params:
     return Params(activo, a, factor_b * a, perdida_max, tope, gc.LOTAJES[activo], gc.MIN_LOTAJES[activo],
-                  gc.UNITS[activo], gc.APALANCAMIENTO[activo], capital)
+                  gc.UNITS[activo], gc.APALANCAMIENTO[activo], capital, regla_cuenta=regla_cuenta)
 
 
 class Minutos:
@@ -106,6 +107,7 @@ class Simulador:
         self.velas_sin_m1 = 0
         self.tope_activado = False
         self.ts_quemado = None
+        self.maximo_cuenta = params.capital
         self._maximo_previo = None
 
     # ─── Cuenta ───────────────────────────────────────────────────────────────
@@ -115,7 +117,10 @@ class Simulador:
 
     def _cupo(self, valor: float) -> int:
         p = self.p
-        return reglas.cupo_oa(p.tope, valor, p.perdida_max, p.lote, p.min_lotaje)
+        fraccion = p.tope
+        if p.regla_cuenta is not None:
+            fraccion = reglas.fraccion_tope(p.regla_cuenta, p.tope, valor, self.maximo_cuenta, p.capital)
+        return reglas.cupo_oa(fraccion, valor, p.perdida_max, p.lote, p.min_lotaje)
 
     # ─── Receta ───────────────────────────────────────────────────────────────
 
@@ -298,6 +303,9 @@ class Simulador:
 
     def _anotar_cuenta(self, ts, cierre: float):
         valor = self.valor_cuenta(cierre)
+        # El máximo se actualiza solo al cierre de cada hora. Así, dentro de la hora, el cupo sube con el valor de la
+        # cuenta y `_tope_puede_actuar` lo acota con el valor en el mínimo y en el máximo de la vela.
+        self.maximo_cuenta = max(self.maximo_cuenta, valor)
         self.curva.append((ts, self.balance, valor, len(self.oa), len(self.oe)))
         if self.ts_quemado is None:
             margen = sum(pos.precio for pos in self.oa.values()) * self.L / self.p.apalancamiento
