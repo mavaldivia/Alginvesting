@@ -9,6 +9,8 @@ from types import SimpleNamespace
 
 from config import soporte_de_orden
 
+COMENTARIO_MAX = 31   # MT5 real: order_send devuelve None con "Invalid comment argument" si el comentario es más largo
+
 
 class MT5Simulado:
     TRADE_ACTION_DEAL, TRADE_ACTION_PENDING, TRADE_ACTION_SLTP, TRADE_ACTION_REMOVE = 1, 5, 6, 8
@@ -28,6 +30,7 @@ class MT5Simulado:
         self.al_iniciar_ciclo = None
         self._ticket = 0
         self.balance = 3000.0
+        self._ultimo_error = (1, 'ok')
 
     # ─── Mercado ──────────────────────────────────────────────────────────────
 
@@ -59,7 +62,7 @@ class MT5Simulado:
         return True
 
     def last_error(self):
-        return (1, 'ok')
+        return self._ultimo_error
 
     def account_info(self):
         flotante = sum((self.precios[p['symbol']] - p['price_open']) * p['volume'] for p in self.posiciones.values())
@@ -99,6 +102,10 @@ class MT5Simulado:
         return ()
 
     def order_send(self, request):
+        if len(request.get('comment', '')) > COMENTARIO_MAX:
+            self._ultimo_error = (-2, 'Invalid "comment" argument')
+            return None
+        self._ultimo_error = (1, 'ok')
         accion = request['action']
         if accion == self.TRADE_ACTION_PENDING:
             self._ticket += 1

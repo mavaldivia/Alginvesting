@@ -473,7 +473,7 @@ def liberar_orden_lejana(dic_bloqueados: dict, distancia_nueva: float):
         'symbol': mas_lejana.symbol,
         'type': mas_lejana.type,
         'position': mas_lejana.position_id,
-        'comment': 'Liberacion por limite de ordenes',
+        'comment': 'Liberacion por limite ordenes',
     }
     result = mt5.order_send(request)
     if result is None or result.retcode != mt5.TRADE_RETCODE_DONE:

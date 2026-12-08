@@ -253,6 +253,7 @@ python scripts/X2_fundamentals.py --forzar
 ---
 
 ## Changelog
+- **2026-12-07** — fix(x1): comentario de 32 caracteres hacía fallar en silencio el borrado de liberar_orden_lejana (MT5 acepta 31); el simulador ahora rechaza comentarios largos
 - **2026-12-07** — feat(x5-v4): prueba de F5 en Windows (caso 1 falla) y modo --diagnostico para ver por qué X1 no libera la OE más lejana
 - **2026-12-07** — docs(x5-v4): F5 separado en x5v4-f5-codigo con su prueba de Windows (X1_prueba_f5.py), el resto unido a master sin el código de F5 y registro de sesión
 - **2026-12-07** — docs(x5-v4): F5 queda abierto hasta probarlo en Windows (prueba corta antes de P5), master traído a la rama y registro de sesión
