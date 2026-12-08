@@ -2973,3 +2973,11 @@ Claude: creó la rama `x5v4-q2-tope-cuenta` e implementó `ReglaCuenta`, `REGLAS
 Claude: pruebas nuevas con los cupos de Q1 a mano (fija/A/B/C), un escenario de caída (máx. de OA 10/9/8), regla neutra igual a la fija y atajo de minutos igual a minutos siempre con A, B y C. Regla apagada: diferencia 0 contra la referencia en las 9 corridas; 103 pruebas del resto de `tests/` pasan. Anotó la decisión en `decisiones.md`, una línea en `CLAUDE.md` y actualizó el grafo.
 Mauricio: invocó `/guardar`. Claude movió `[X5V4-Q2]` de `todos.md` a `done.md` (subsección `X5V4 — reglas_ordenes.py`); siguiente: `[X5V4-Q3]`.
 (Cierre: 2026-12-08 15:18)
+
+## SECCIÓN 368
+Mauricio: durante `/guardar`, al pedirle confirmar el push a `x5v4-q2-tope-cuenta` (no es la rama por defecto), preguntó si debía ir a esa rama.
+Claude: recomendó separar como en F5 y P2: el código (`reglas_ordenes.py`, `X4_v4_recolector.py` y sus pruebas) a la rama, porque X1 importa `reglas_ordenes.py` en Windows, la demo de P5 sigue corriendo y Q3 aún no mide si la regla gana; los documentos de seguimiento a `master`, para que muestre Q2 cerrado y Q3 como siguiente.
+Mauricio: aprobó con "hazlos".
+Claude: commit `743cb58` con el código en `x5v4-q2-tope-cuenta` (rama nueva en origin) y commit `52ad36b` con README, `CLAUDE.md`, `decisiones.md`, `done.md`, `todos.md` y `records.md` en `master`. El README marca Q2 como hecho en la rama, sin mezclar. Quedó sin subir `.claude/`, `X5/X5V4.pdf` y `graphify-out/`. El repo quedó en `master`; para correr Q3 hay que estar en la rama de Q2.
+Mauricio: invocó `/guardar` otra vez para registrar este tramo.
+(Cierre: 2026-12-08 15:21)

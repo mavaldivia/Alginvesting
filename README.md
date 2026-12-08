@@ -253,6 +253,7 @@ python scripts/X2_fundamentals.py --forzar
 ---
 
 ## Changelog
+- **2026-12-08** — docs(x5-v4): registro de sesión de Q2 con el código en rama aparte y los documentos en master
 - **2026-12-08** — docs(x5-v4): Q2 cerrado con el tope según la cuenta en el simulador (rama x5v4-q2-tope-cuenta, sin mezclar a master) y registro de sesión
 - **2026-12-07** — docs(x5-v4): regla de Q1 (tope según la cuenta) con 3 variantes y criterio aprobado, anotados antes de calcular
 - **2026-12-07** — docs(todos): etiqueta [NW] (No Windows) en los ítems de X5_V4, X5 y X5_V4_pausa que se avanzan en el Mac mientras corre la demo de X1
