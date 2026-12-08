@@ -261,3 +261,7 @@
 ### X5V4 — X1_demo.py
 
 - [x] **[X5V4-P2w] Probar en Windows (cuenta demo, BTCUSD) X1 con el tope de Órdenes Abiertas** (2026-12-04 a 2026-12-07, rama `x5v4-p2-tope-oa`; zip `demo_p2_20261207_1401.zip`, guardado en `resources/x1/entrega/`): 4 de 4 pruebas OK en 63,6 h y 3 corridas (la primera, con el bug de equity 0.00, no cuenta). Con el cupo real (10) no se llenó nunca (máximo 6 OA; 54 cierres, todos con ganancia, +158,89 USD, ninguno por pérdida máxima). Con el cupo forzado a 2 (`TOPE_OA_FRACCION = 0.2`) X1 eliminó las 51 OE al llenarse, no puso nuevas y repuso 50 al cerrar una OA: un solo episodio de ~17 min, sin salto de precio con el cupo lleno. Dos cortes breves de MT5 ("Terminal: Not found") y dos de red: X1 se recuperó solo. Quedaron 4 errores con retcode 10013 al eliminar OE y 2 con 10011 al mover el SL, sueltos y sin efecto, que el chequeo no cuenta (`[X5V4-P5]`). El zip no trae estado del bróker ni deals (MT5 no estaba disponible al empaquetar), y el límite de órdenes de la cuenta no apareció (`[X5V4-F5]`). Aprobado por Mauricio.
+
+### X5V4 — reglas_ordenes.py
+
+- [x] **[X5V4-Q1] Regla según la cuenta: diseño y criterio, antes de calcular** (2026-12-07): regla, 3 variantes (A solo protege, B protege y sube, C protege más rápido) y criterio de cuatro condiciones, con confirmación en semilla nueva, en `decisiones.md` (2026-12-07 — X5V4-Q1). Aprobado por Mauricio antes de calcular. Siguiente: `[X5V4-Q2]`.

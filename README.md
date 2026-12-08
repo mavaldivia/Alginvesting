@@ -36,7 +36,7 @@ Detalle de cada ítem en [`docs/tracking/todos.md`](docs/tracking/todos.md), sec
 | **D. Soportes** | D1 a D4 | Aprende el `η_t` óptimo y decide si X0 y los parámetros lentos siguen |
 | **E. Ritmos y examen** | E1 y E2 | Fija C0, C1 y C2 y prueba todo con cuenta continua |
 | **F. Producción** | F1 a F6 | X1 usa la receta, demo, real, otros activos, límite de órdenes en X1 y, en acciones, si los fundamentales explican cuánto invertir (F6, por hacer) |
-| **Q. Dinamismo según la cuenta** | Q1 a Q4 (por hacer, en el Mac) | Prueba en el simulador un tope de Órdenes Abiertas que baja si la cuenta cae desde su mejor punto y sube con techo si viene ganando; solo si le gana a la fija pasa a X1 en demo |
+| **Q. Dinamismo según la cuenta** | Q1 (hecho: regla de 3 variantes y criterio anotados antes de calcular), Q2 a Q4 (por hacer, en el Mac) | Prueba en el simulador un tope de Órdenes Abiertas que baja si la cuenta cae desde su mejor punto y sube con techo si viene ganando; solo si le gana a la fija pasa a X1 en demo |
 
 ---
 
@@ -253,6 +253,7 @@ python scripts/X2_fundamentals.py --forzar
 ---
 
 ## Changelog
+- **2026-12-07** — docs(x5-v4): regla de Q1 (tope según la cuenta) con 3 variantes y criterio aprobado, anotados antes de calcular
 - **2026-12-07** — docs(todos): etiqueta [NW] (No Windows) en los ítems de X5_V4, X5 y X5_V4_pausa que se avanzan en el Mac mientras corre la demo de X1
 - **2026-12-07** — docs(x5-v4): registro de sesión de F5 probado en Windows y cerrado, con la demo de P5 en marcha
 - **2026-12-07** — feat(x5-v4): F5 probado en la demo de Windows (veredicto OK) y unido a master con el arreglo del comentario de liberar_orden_lejana

@@ -2957,3 +2957,11 @@ Mauricio: dejó corriendo `python scripts/X1_demo.py correr` en Windows (inicio 
 Mauricio: invocó `/todos` sin argumento; reclamó que no le mostré las secciones (había saltado directo a la sección main X5_V4). Pidió marcar con `[NW]` (No Windows), entre las secciones 1, 2 y 3, los ítems que no dependan de la ejecución en Windows (demo de X1), para avanzar en ellos mientras corre.
 Claude: mostré la tabla de 6 secciones con pendientes (X5_V4 7, X5 12, X5_V4_pausa 11, X4 2, Backlog 2, Definir si hacer 2). Marqué 23 ítems con `[NW]` en `docs/tracking/todos.md` según sus labores: X5_V4 (Q1, Q2, Q3), X5 (X5-1 a X5-10) y X5_V4_pausa (C4 a E2 y F1); sin marca quedan P5, F4, F6, Q4, X5-11, X5-12 y F3, que piden Windows. Agregué la convención de `[NW]` al encabezado del archivo. Aclaré que las `[dep: ...]` siguen mandando, que F1 la marqué por ser solo Mac y rama aparte (a confirmar), y que la sección X5 está superpuesta con V4 y sin decidir su vigencia.
 (Cierre: 2026-12-07 22:17)
+
+## SECCIÓN 366
+Mauricio: pidió que `/todos NW` muestre solo los ítems con la etiqueta `[NW]` (no Windows). Preguntó qué es `X5V4-P4` y si está listo, y pidió partir con `X5V4-Q1`.
+Claude: agregó a la skill `todos` (`~/.claude/skills/todos/SKILL.md`) la sección "Filtro por etiqueta" (`/todos {ETIQUETA}`) y la aplicó: 23 pendientes `[NW]` en 3 secciones. Aclaró que `X5V4-P4` (función biobjetivo) está cerrado desde el 2026-12-04, corrigiendo su error de decir que Q1 estaba bloqueado.
+Claude: propuso la regla de `X5V4-Q1`: `fracción = 0,85 + 0,15 × min(1, ganancia/20 %) − 0,35 × min(1, caída/30 %)`, entre 0,5 y 1,0. Tres variantes (A solo protege, B protege y sube, C protege más rápido) con ejemplos de cupo en USD, y un criterio de cuatro condiciones (ganancia con IC 90 % sobre 0, 0 quemadas, `p_casi` no peor en más de 1 punto, mejora en 3 de 4 años), con confirmación en semilla nueva `BTCUSD_s2`.
+Mauricio: aprobó el criterio tal cual.
+Claude: escribió la decisión en `docs/context/decisiones.md`, movió `[X5V4-Q1]` de `todos.md` a `done.md` (subsección `X5V4 — reglas_ordenes.py`). Siguiente: `[X5V4-Q2]`, ya sin dependencias abiertas.
+(Cierre: 2026-12-07 22:25)

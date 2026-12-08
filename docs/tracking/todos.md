@@ -97,9 +97,6 @@
 
 > Idea de Mauricio: si la cuenta viene mal, protegerse; si viene bien, arriesgar más. Hoy el cupo de Órdenes Abiertas ya sube y baja con el valor de la cuenta (con 3.000 USD es 10; con 2.000, 6; con 4.000, 13), pero no mira cuánto cayó desde su mejor punto. A diferencia de las redes en pausa, no necesita adivinar el mercado: usa un dato que se conoce hoy y es propio.
 
-- [ ] [NW] **[X5V4-Q1] Regla según la cuenta: diseño y criterio, antes de calcular**: definir en `decisiones.md` la regla (la fracción del tope baja según la caída desde el máximo de la cuenta, con piso 0,5, y sube con cuidado si la cuenta viene ganando, con techo 1,0 porque sobre eso empieza la quema, `P3_resultados.md`), 2 o 3 variantes, y el criterio: gana si supera a la fija en ganancia, sin cuentas quemadas y sin más "casi quemar" (`scripts/X5V4_objetivo.py`), con intervalo del 90 % sobre 0. (I:9 C:2 H:9 → 4.50) [dep: X5V4-P4]
-  - Claude: proponer la regla con ejemplos en USD y el criterio (se puede partir ya, en el Mac, mientras corre la demo: `[X5V4-P4]` está hecho).
-  - Mauricio: aprobar el criterio.
 - [ ] [NW] **[X5V4-Q2] Tope que depende de la cuenta, en el simulador**: función nueva en `scripts/reglas_ordenes.py` (receta única; X1 podrá importarla después) y uso en `scripts/X4_v4_recolector.py`, en rama aparte. Con la regla apagada debe dar exactamente los resultados de hoy (diferencia 0), más pruebas de la regla con números a mano. No toca X1. (I:9 C:4 H:9 → 2.25) [dep: X5V4-Q1]
   - Claude: implementar y mostrar las pruebas.
 - [ ] [NW] **[X5V4-Q3] Correr y comparar contra la fija (BTCUSD)**: mismas iteraciones y mismo criterio que `[X5V4-P4]`; la fija es la de la demo (tope 0,85, pérdida máxima 250). Ganancia, cuentas quemadas, casi quemar y peor 10 %, también por año. Resultados en `X5/verificaciones_v4/Q_resultados.md`. (I:9 C:3 H:8 → 2.83) [dep: X5V4-Q2]
