@@ -109,7 +109,7 @@ Guarda historial en `fundamentals/x2_history.json` por periodos (`periodo_inicio
 scripts/
   X0_data_supports.py    # Descarga precios + algoritmo de soportes
   X1_trading.py          # Loop de trading semi-automático
-  X1_prueba_f5.py        # Prueba en Windows (cuenta demo, X1 detenido) del límite de órdenes de X1 (F5): llena la cuenta de OE de prueba hasta el rechazo del bróker, fuerza los dos casos de `crear_ordenes_espera` y borra todo; deja el informe en resources/x1/logs/prueba_f5_*.json; `--diagnostico` es una prueba corta de `liberar_orden_lejana` (solo en la rama `x5v4-f5-codigo` hasta probarlo)
+  X1_prueba_f5.py        # Prueba en Windows (cuenta demo, X1 detenido) del límite de órdenes de X1 (F5): llena la cuenta de OE de prueba hasta el rechazo del bróker, fuerza los dos casos de `crear_ordenes_espera` y borra todo; deja el informe en resources/x1/logs/prueba_f5_*.json; `--diagnostico` es una prueba corta de `liberar_orden_lejana`
   X1_demo.py             # Registro y entrega de la demo de X1 en Windows: `correr` corre X1_trading.py sin cambios, guarda la consola en resources/x1/logs/ y, con un hilo, anota equity/OA/cupo cada minuto (`equity_demo.csv`) y arma solo el zip semanal con el veredicto de P5 (SUBIR/ESPERAR/BAJAR/TECHO); `empaquetar` deja un zip con consola, logs, estado de MT5, configuración, chequeo de las 4 pruebas de P2 y resumen de P5
   X2_fundamentals.py     # Score fundamental por activo
   X3_technical_features.py  # Features técnicas incrementales por activo
@@ -253,6 +253,7 @@ python scripts/X2_fundamentals.py --forzar
 ---
 
 ## Changelog
+- **2026-12-07** — feat(x5-v4): F5 probado en la demo de Windows (veredicto OK) y unido a master con el arreglo del comentario de liberar_orden_lejana
 - **2026-12-07** — fix(x1): comentario de 32 caracteres hacía fallar en silencio el borrado de liberar_orden_lejana (MT5 acepta 31); el simulador ahora rechaza comentarios largos
 - **2026-12-07** — feat(x5-v4): prueba de F5 en Windows (caso 1 falla) y modo --diagnostico para ver por qué X1 no libera la OE más lejana
 - **2026-12-07** — docs(x5-v4): F5 separado en x5v4-f5-codigo con su prueba de Windows (X1_prueba_f5.py), el resto unido a master sin el código de F5 y registro de sesión

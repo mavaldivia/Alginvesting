@@ -73,7 +73,7 @@ Comprobado con límite 5, precio 60.000 y soportes cada 1.000 entre 59.000 y 50.
 `_ejecutar_con_liberacion`)
 
 **Aprobado:** la receta no cancela una OE para poner otra más baja (`oe_a_liberar`); entre activos, "más lejana" se mide en
-USD. X1 quedó corregido en `[X5V4-F5]` solo en la rama `x5v4-f5-codigo` (se une a `master` tras probarlo en Windows): `liberar_orden_lejana` usa `oe_a_liberar` con la distancia de la OE nueva; con el mismo ejemplo quedan OE en 59.000 a 55.000 (`tests/test_x1_limite_ordenes.py`). El número del límite no está en el repositorio: hasta tenerlo, el simulador no lo aplica.
+USD. X1 quedó corregido en `[X5V4-F5]` (probado en la demo de Windows el 2026-12-07, límite de 1024): `liberar_orden_lejana` usa `oe_a_liberar` con la distancia de la OE nueva; con el mismo ejemplo quedan OE en 59.000 a 55.000 (`tests/test_x1_limite_ordenes.py`). El número del límite no está en el repositorio: hasta tenerlo, el simulador no lo aplica.
 
 ## Fuera de la receta (bróker u operación)
 

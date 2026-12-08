@@ -1,5 +1,7 @@
 # X5V4-F5 — Probar el límite de órdenes de X1 en Windows (cuenta demo)
 
+**Resultado (2026-12-07): `OK`** con `--tope 1100` (límite 1024, retcode 10040; los dos casos pasan). F5 quedó unido a `master`.
+
 Qué se prueba: con la cuenta en el límite de órdenes del bróker, X1 cancela la OE más lejana solo si la nueva está más cerca (caso 1), y si la nueva es la más lejana no cancela nada y la deja en O0 (caso 2). Dura minutos y se hace **antes de partir `[X5V4-P5]`**, con una sola cosa corriendo en Windows.
 
 Qué hace el script `scripts/X1_prueba_f5.py`: llena la cuenta de OE de prueba lejos del precio de BTCUSD (entre el 40 y el 60 % del precio, nunca se ejecutan) hasta que el bróker rechaza una nueva; ahí llama a `crear_ordenes_espera` de X1 dos veces (soporte al 80 % del precio y soporte al 20 %); mide el número del límite y el retcode real del rechazo; borra todo lo que puso. Solo corre en cuenta demo.
