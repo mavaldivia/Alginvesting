@@ -1,0 +1,695 @@
+% X5 v4 contado en simple. Compilar: tectonic X5V4_historia.tex
+% Cifras: X5/verificaciones_v4/*_resultados.md y docs/context/decisiones.md; las nuevas, en verificaciones_v4/informe_historia_cifras.py.
+\documentclass[11pt,a4paper]{article}
+\usepackage[spanish,es-noshorthands,es-nodecimaldot,es-tabla]{babel}
+\usepackage[margin=2.3cm]{geometry}
+\usepackage{fontspec}
+\setmainfont{texgyrepagella}[Extension=.otf,UprightFont=*-regular,BoldFont=*-bold,ItalicFont=*-italic,BoldItalicFont=*-bolditalic]
+\usepackage{amsmath,amssymb}
+\usepackage{xcolor}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{enumitem}
+\usepackage{titlesec}
+\usepackage{caption}
+\usepackage{float}
+\usepackage{microtype}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,calc}
+\usepackage{pgfplots}
+\pgfplotsset{compat=1.18}
+\usepackage[most]{tcolorbox}
+\usepackage{fancyhdr}
+\usepackage[hidelinks]{hyperref}
+
+\definecolor{cazul}{HTML}{2C5F8A}
+\definecolor{cverde}{HTML}{2E8B57}
+\definecolor{cnaranja}{HTML}{C1660A}
+\definecolor{cgris}{HTML}{5B6770}
+\definecolor{crojo}{HTML}{B3261E}
+\definecolor{camarillo}{HTML}{B58900}
+
+\titleformat{\section}{\normalfont\Large\bfseries\color{cazul}}{\thesection.}{0.5em}{}
+\titleformat{\subsection}{\normalfont\large\bfseries\color{cazul}}{\thesubsection}{0.6em}{}
+\titlespacing*{\section}{0pt}{16pt plus 4pt minus 2pt}{6pt}
+\titlespacing*{\subsection}{0pt}{10pt plus 2pt minus 2pt}{4pt}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{6pt}
+\setlist{itemsep=2pt,topsep=2pt,leftmargin=1.5em}
+\renewcommand{\arraystretch}{1.22}
+\captionsetup{font=small,labelfont=bf}
+
+\pagestyle{fancy}
+\fancyhf{}
+\renewcommand{\headrulewidth}{0pt}
+\fancyfoot[L]{\small\color{cgris}X5 v4: la historia hasta ahora}
+\fancyfoot[R]{\small\color{cgris}\thepage}
+\setlength{\headheight}{14pt}
+
+\tcbset{caja/.style={enhanced,boxrule=0pt,leftrule=3pt,arc=0pt,left=8pt,right=8pt,top=4pt,bottom=4pt,
+  before skip=8pt,after skip=8pt,fonttitle=\bfseries,coltitle=black,attach title to upper={\par\smallskip}}}
+\newtcolorbox{analogia}[1][Piénsalo así]{caja,colback=cnaranja!7,colframe=cnaranja,title={#1}}
+\newtcolorbox{ejemplo}[1][Ejemplo]{caja,colback=cazul!6,colframe=cazul,title={#1}}
+\newtcolorbox{aprendimos}[1][Lo que nos llevamos]{caja,colback=cverde!8,colframe=cverde,title={#1}}
+\newtcolorbox{ojo}[1][Ojo]{caja,colback=crojo!6,colframe=crojo,title={#1}}
+
+\newcommand{\estado}[2]{\tikz[baseline=(e.base)]\node[rounded corners=2pt,fill=#1!15,draw=#1,inner sep=2pt,font=\small\bfseries] (e) {#2};}
+
+\begin{document}
+
+%% =============================================================== Portada y resumen
+\thispagestyle{empty}
+\begin{center}
+{\LARGE\bfseries\color{cazul} X5 v4: la historia hasta ahora}\\[6pt]
+{\large Un robot que compra en las caídas, y el intento de enseñarle a cambiar de marcha}\\[4pt]
+{\small\color{cgris} Proyecto Alginvesting. Estado al 8 de diciembre de 2026.}
+\end{center}
+
+\vspace{4pt}
+Esto es lo que contaría si me preguntas en qué estoy. No necesitas conocer el proyecto: basta con saber algo de ingeniería y haber mirado alguna vez un gráfico de precios. Las palabras raras están en el diccionario del final.
+
+\subsection*{La historia en seis frases}
+\begin{enumerate}
+  \item Tengo un robot que \textbf{compra Bitcoin cuando cae} hasta ciertos precios y vende cuando rebota. Gana poco y seguido; cuando pierde, pierde fuerte.
+  \item Sus ``perillas'' (cuánto arriesgar, cuándo vender) están fijas. \textbf{X5} es el intento de que se muevan solas según el momento.
+  \item Para averiguarlo revisamos a fondo un simulador y \textbf{simulamos más de medio millón de años} de operación.
+  \item Encontramos \textbf{una perilla que de verdad importa}: cuántas compras se permiten abiertas a la vez. Con un máximo razonable, en las simulaciones la cuenta casi nunca se quema.
+  \item No encontramos que \textbf{mirar el mercado de hoy} sirva para mover las perillas. Probamos varias formas y no apareció.
+  \item Hoy el robot corre en una cuenta de práctica con ese máximo puesto, y en paralelo probamos otra idea: que las perillas dependan de \textbf{cómo viene la cuenta}, no de lo que haga el mercado.
+\end{enumerate}
+
+\subsection*{El mapa del viaje}
+\begin{center}
+\begin{tikzpicture}[font=\footnotesize,>={Stealth[length=2mm]},line width=0.7pt,
+  h/.style={rounded corners=3pt,draw=#1,fill=#1!10,text width=2.55cm,minimum height=1.55cm,align=center,inner sep=3pt}]
+  \node[h=cazul] (a) {\textbf{1. Arreglar el simulador}\\hecho};
+  \node[h=cazul,right=4mm of a] (b) {\textbf{2. Fabricar datos}\\hecho};
+  \node[h=cverde,right=4mm of b] (c) {\textbf{3. Medir el riesgo}\\encontramos la perilla};
+  \node[h=crojo,right=4mm of c] (d) {\textbf{4. Leer el mercado}\\no apareció señal};
+  \node[h=camarillo,below=8mm of d] (e) {\textbf{5. Demo en vivo}\\corriendo};
+  \node[h=camarillo,left=4mm of e] (f) {\textbf{6. Mirar la propia cuenta}\\probando ahora};
+  \node[h=cgris,left=4mm of f] (g) {\textbf{7. Otros activos, costos, redes}\\pendiente};
+  \draw[->] (a)--(b); \draw[->] (b)--(c); \draw[->] (c)--(d); \draw[->] (d)--(e); \draw[->] (e)--(f); \draw[->] (f)--(g);
+\end{tikzpicture}
+\end{center}
+
+\vspace{2pt}
+{\small\color{cgris}\textbf{Una advertencia que vale para todo lo que sigue:} los resultados son de \emph{un} activo (Bitcoin), de unos cuatro años de historia y de un simulador. Sirven para decidir qué hacer ahora, no para prometer cuánto se gana.}
+
+\newpage
+%% =============================================================== 1
+\section{Cómo gana (y pierde) plata el robot}
+
+Parto por lo básico. El robot solo \textbf{compra} (nunca apuesta a la baja) Bitcoin (BTC), con precios en dólares (USD), y trabaja con dos programas que se reparten la pega:
+
+\begin{center}
+\begin{tikzpicture}[font=\small,>={Stealth[length=2.2mm]},line width=0.8pt,
+  c/.style={rounded corners=3pt,draw=cazul,fill=cazul!7,align=center,text width=3.5cm,minimum height=1.4cm}]
+  \node[c] (x0) {\textbf{X0, el cartógrafo}\\mira la historia y marca 180 \emph{soportes}};
+  \node[c,right=12mm of x0] (x1) {\textbf{X1, el operador}\\pone y cuida las órdenes de compra y venta};
+  \node[c,right=12mm of x1,draw=cgris,fill=cgris!8] (mt) {\textbf{El bróker}\\vía MetaTrader 5 (MT5), la plataforma de trading};
+  \draw[->] (x0)--(x1); \draw[<->] (x1)--(mt);
+\end{tikzpicture}
+\end{center}
+
+Un \textbf{soporte} es un precio donde, en el pasado, la caída se frenó y rebotó. Cada soporte pasa por cuatro estados. Les puse nombre corto porque los vas a escuchar todo el rato:
+
+\begin{center}\small
+\begin{tabularx}{\linewidth}{@{}lX@{}}
+\toprule
+\estado{cgris}{O0} & El soporte está anotado, pero todavía no hay orden: el precio anda demasiado cerca. \\
+\estado{cazul}{OE} & \textbf{Orden en Espera}: dejé encargada una compra a ese precio. Si el precio baja hasta ahí, se compra sola. \\
+\estado{cnaranja}{OA} & \textbf{Orden Abierta}: ya compré. La posición sube o baja con el mercado. \\
+\estado{cverde}{OC} & \textbf{Orden Cerrada}: ya vendí. El soporte vuelve a O0 y el ciclo se repite. \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\begin{figure}[H]\centering
+\begin{tikzpicture}[x=1.11cm,y=1.15cm,font=\footnotesize,>={Stealth[length=2mm]}]
+  % y = (precio - 60000)/200
+  \draw[dashed,cgris] (-0.2,0) -- (10.3,0) node[right,text=cgris] {soporte 60.000};
+  \draw[dotted,cgris,line width=0.8pt] (-0.2,1.5) -- (10.3,1.5) node[right,text=cgris] {60.300};
+  \draw[line width=1.3pt,cazul] (0,0.5) -- (1.4,2.1) -- (3.4,0) -- (4.8,-1.25) -- (6.8,1.5) -- (8.3,2.5) -- (9.8,1.75);
+  \draw[line width=1.3pt,crojo] (6.8,0.75) -- (7.55,0.75) -- (7.55,1.25) -- (8.3,1.75) -- (9.8,1.75);
+  \fill[cgris] (0,0.5) circle (2pt) node[below=2pt] {O0};
+  \fill[cazul] (1.03,1.68) circle (2.4pt) node[above left] {OE: precio ya 300 arriba};
+  \fill[cnaranja] (3.4,0) circle (2.4pt) node[above right] {OA: compré};
+  \fill[crojo] (4.8,-1.25) circle (1.8pt) node[below] {voy perdiendo, aguanto};
+  \fill[crojo] (6.8,0.75) circle (1.8pt) node[below right,text=crojo] {nace el stop (60.150)};
+  \fill[cverde] (9.8,1.75) circle (2.4pt) node[above right] {OC: vendí en 60.350};
+  \node[text=cazul] at (8.3,2.8) {60.500};
+\end{tikzpicture}
+\caption{La vida de una compra. Línea azul: el precio. Línea roja: el \emph{trailing stop} (una venta automática que va persiguiendo al precio).}
+\end{figure}
+
+\begin{ejemplo}[Con los números de hoy (se compra 0,01 BTC por orden)]
+\begin{itemize}
+  \item El precio está en 60.400, al menos 300 sobre el soporte de 60.000: se deja la OE.
+  \item El precio cae a 60.000: la OE se ejecuta y pasa a OA.
+  \item Más tarde sube a 60.300: aparece un stop 150 más abajo, en 60.150.
+  \item Sigue a 60.500: el stop sube a 60.350. \textbf{El stop solo sube, nunca baja.}
+  \item El precio retrocede y toca 60.350: se vende (OC). Ganancia: $350 \times 0{,}01 = 3{,}5$ USD.
+\end{itemize}
+\end{ejemplo}
+
+\begin{analogia}
+El stop que persigue es como una \textbf{llave de chicharra}: avanza en un sentido y se traba en el otro. Lo ganado hasta cierto punto ya no se devuelve.
+\end{analogia}
+
+¿Y si el precio no vuelve a subir? La OA se queda esperando. Solo se vende a pérdida si esa posición llega a perder \textbf{250 USD} (la \emph{pérdida máxima}), lo que con 0,01 BTC exige una caída de 25.000 dólares en el precio.
+
+\begin{ojo}[El corazón del problema]
+La ganancia mínima de una compra ronda 1,5 USD. La pérdida máxima es 250 USD. \textbf{Una sola pérdida borra más de 160 ganancias pequeñas.} En la jerga: es como juntar monedas delante de una aplanadora. Además, lo ya vendido siempre se ve bonito (casi todo son ganancias); el dolor se esconde en lo que sigue abierto.
+\end{ojo}
+
+La última pieza es el \textbf{tope de OA}: cuántas compras abiertas permito a la vez. Se calcula con la plata que hay:
+\[
+\text{cupo} = \text{parte entera de }\;\frac{\text{fracción} \times \text{valor de la cuenta}}{\text{pérdida máxima}}
+= \frac{0{,}85 \times 3.000}{250} \;\rightarrow\; 10 \text{ compras}
+\]
+Si el cupo está lleno, se retiran las OE y no se encargan nuevas. Recuerda esta ``fracción'': es la protagonista de la historia.
+
+%% =============================================================== 2
+\section{La pregunta: ¿perillas fijas o que se muevan?}
+
+El robot tiene perillas. Hay dos familias:
+
+\begin{center}\small
+\begin{tabularx}{\linewidth}{@{}llX@{}}
+\toprule
+\textbf{Familia} & \textbf{Perilla} & \textbf{Qué decide} \\
+\midrule
+Rápidas & \texttt{A} & Qué tan lejos debe estar el precio para encargar la compra, y cuánto debe ganar para activar el stop. Hoy 3 USD (= 300 de precio). \\
+(operación) & \texttt{B} & A qué distancia persigue el stop. Hoy 1,5 USD (= 150 de precio). A veces uso \texttt{factor\_B} = \texttt{B}/\texttt{A}. \\
+ & Pérdida máxima & Cuánto le aguanto a una compra antes de venderla perdiendo. Hoy 250 USD. \\
+ & Tope & La fracción que fija el cupo de OA. Hoy 0,85. \\
+\midrule
+Lentas & \texttt{N} & Cuántos soportes hay. Hoy 180. \\
+(mapa) & \texttt{K}, \texttt{N\_EXP}, \texttt{LAMBDA} & Cómo X0 puntúa un soporte (aislamiento, recencia, reparto). \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\begin{analogia}
+Manejar con las perillas fijas es manejar \textbf{siempre en tercera}: en la carretera y en el taco. \textbf{X5} es el intento de ponerle caja automática al robot.
+\end{analogia}
+
+No es el primer intento. Entre junio y noviembre de 2026 hubo tres generaciones de X5, cada una más elaborada que la anterior. Ninguna demostró funcionar: la versión que se movía con reglas escritas a mano perdió contra las perillas fijas \textbf{en 10 de 10 combinaciones de año y activo}, y la que aprendía de los datos no encontró señal. El diagnóstico fue incómodo, y es la lección que más pesa hoy:
+
+\begin{itemize}
+  \item La suerte de cada semana tapaba cualquier efecto de las perillas.
+  \item El instrumento de medición era malo: se probaban cosas que el simulador no podía distinguir.
+  \item Se saltó un paso: nunca se buscó primero \emph{la mejor configuración fija}, que es el rival honesto.
+\end{itemize}
+
+De ahí salieron dos decisiones: \textbf{empezar de cero} y que \textbf{X5 solo vale si le gana a la mejor configuración fija}.
+
+%% =============================================================== 3
+\section{La idea de la versión 4: fabricar universos paralelos}
+
+La versión 4 nació de ocho páginas escritas a mano. El problema de fondo es que la historia ocurre una sola vez: con un único pasado no puedes saber si una decisión fue buena o solo tuvo suerte. La propuesta: \textbf{inventar muchos futuros posibles a partir de pedazos reales}.
+
+\begin{center}
+\begin{tikzpicture}[font=\footnotesize,>={Stealth[length=2mm]},line width=0.9pt]
+  \draw[->,cgris] (0,0) -- (14.5,0) node[below left,text=cgris] {tiempo};
+  \draw[cazul] plot coordinates {(0,0.5) (0.8,1.0) (1.6,0.7) (2.4,1.3) (3.2,1.1) (4,1.5)};
+  \fill[cazul] (4,1.5) circle (2.2pt) node[above] {\textbf{hoy} ($t$)};
+  \node[text=cazul] at (1.6,1.8) {lo que ya pasó};
+  \draw[crojo] plot coordinates {(8.6,0.6) (9.4,1.1) (10.2,0.35) (11,0.9) (11.8,0.5) (12.6,1.2)};
+  \draw[crojo,dashed,line width=0.6pt] (8.4,0.15) rectangle (12.8,1.5);
+  \node[text=crojo] at (10.6,1.8) {un pedazo de otra época ($t_2$)};
+  \draw[crojo,dashed] plot coordinates {(4,1.5) (4.8,2.0) (5.6,1.25) (6.4,1.8) (7.2,1.4) (8,2.1)};
+  \draw[->,crojo,line width=0.6pt] (8.4,1.2) to[bend right=18] node[above,pos=0.7] {copiar y pegar} (6.6,2.2);
+\end{tikzpicture}
+\end{center}
+
+Cada ``universo'' se arma así: elijo un hoy al azar, le pego un año sacado de otra época, reparto soportes al azar, sorteo las perillas, parto con 3.000 USD y miro cómo termina.
+
+\begin{ejemplo}[Cómo se pega un pedazo de otra época]
+Hoy el precio es 100 y el pedazo prestado empieza en 120. Se \textbf{multiplica} todo el pedazo por $100/120 = 0{,}833$. Así una caída de 10\,\% sigue siendo de 10\,\%.\\[3pt]
+La propuesta original \emph{restaba} la diferencia. Parece inofensivo, pero Bitcoin pasó de 16 mil a 126 mil dólares: al restar, una caída real de 23,6\,\% se convertía en una de 142,6\,\%, con precio negativo. Se corrigió antes de simular nada.
+\end{ejemplo}
+
+\begin{analogia}
+Es un \textbf{simulador de vuelo}: no puedes provocar cien tormentas reales para entrenar, pero sí combinar tormentas que ocurrieron de verdad.
+\end{analogia}
+
+\subsection{Qué significa ``que le vaya bien''}
+
+La propuesta quería maximizar \emph{cambio del valor de la cuenta} más \emph{ganancia ya cobrada}. Suena razonable y tiene una trampa: lo cobrado ya está dentro del valor de la cuenta, así que se cuenta dos veces.
+
+\begin{center}\small
+\begin{tabular}{@{}lrrrr@{}}
+\toprule
+ & Cobrado & Posiciones abiertas & Cambio real de la cuenta & La suma propuesta \\
+\midrule
+Estrategia 1 & $+100$ & $-150$ & $\mathbf{-50}$ & $+50$ \\
+Estrategia 2 & $0$ & $+40$ & $\mathbf{+40}$ & $+40$ \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+La suma premia a la estrategia que \textbf{perdió plata}: enseña a cobrar las ganadoras y guardar las perdedoras bajo la alfombra, justo el vicio de este robot. Quedó una regla: la vara es \textbf{cuánto vale la cuenta si vendo todo hoy}. Esa cifra es la ganancia y pérdida (P\&L) que aparece en el resto del informe.
+
+%% =============================================================== 4
+\section{Antes de creerle al simulador}
+
+Un simulador de vuelo con los mandos distintos a los del avión es peor que no tener simulador. Revisamos el nuestro antes de recolectar un solo dato, y por suerte.
+
+\subsection{El simulador no hacía lo mismo que el robot}
+
+El simulador antiguo (X4) tenía \emph{su propia copia} de las reglas del operador (X1). X1 cambió en septiembre y la copia no. Resultado: el simulador volvía a comprar donde el robot ya no compraba, y en ciertos casos \textbf{hacía desaparecer posiciones}. El resultado de un mes cambiaba hasta en unos 900 USD sobre una cuenta de 3.000.
+
+La solución fue escribir las reglas aparte, en un archivo que es la ``receta'' del simulador nuevo, y vigilarla así: se corre el robot de verdad contra un bróker de mentira, en 40 escenarios, y la receta debe mandar exactamente las mismas órdenes.
+
+\begin{analogia}
+Para saber si el control funcionaba, \textbf{metimos 7 errores a propósito}, como quien pasa billetes falsos para probar el detector. Detectó los 7.
+\end{analogia}
+
+\subsection{Lo que pasa dentro de una vela}
+
+Una vela de una hora te dice cuatro precios: apertura, máximo, mínimo y cierre. No te dice \textbf{en qué orden ocurrieron}. Y para este robot el orden lo es todo: comprar y después subir no es lo mismo que subir y después comprar.
+
+\begin{analogia}
+Es conocer el marcador final de un partido y los momentos de máxima ventaja, pero no el orden de los goles.
+\end{analogia}
+
+El simulador antiguo rellenaba cada hora con \emph{60 minutos tomados al azar} de la historia. Al usar los minutos reales de esa hora, febrero de 2025 pasó de ganar 884 USD a \textbf{perder 1.449}. El simulador nuevo usa siempre los reales (el antiguo sigue sin corregir). Quedaba el orden dentro de cada minuto: se adoptó una regla simple (si el minuto bajó, primero fue el máximo; si subió, primero el mínimo) y se contrastó con 35 millones de cambios de precio, uno por uno (\emph{ticks}). Acierta cuál fue primero en el 88,6\,\% de los minutos.
+
+\begin{ojo}[Un límite que sigue ahí]
+Cuando \texttt{A} es muy chico, dentro de un solo minuto caben varias compras y ventas que el simulador no ve, y termina \textbf{ganando de más}. Error típico por mes simulado: 825 USD con \texttt{A} = 1; 107 con \texttt{A} = 3 (lo que usa hoy el robot); 13 con \texttt{A} = 10.
+\end{ojo}
+
+\subsection{Dos hallazgos que no esperábamos}
+
+\textbf{Un conjunto de soportes vale la suma de sus soportes.} Cada soporte tiene su propia orden y no se entera de los demás (mientras no actúe el tope). Simular 180 juntos dio 611,34 USD; simularlos de a uno y sumar, 611,33. Esto abre una puerta: evaluar soportes uno por uno es muchísimo más barato.
+
+\textbf{El cartógrafo (X0) está buscando, sin saberlo, una regla pareja.} X0 le pone una nota a cada mapa de soportes: un premio por estar cerca de precios importantes menos un castigo por repartirlos de forma despareja. En la práctica el castigo pesa entre 2 y 60 veces más que el premio.
+
+\begin{analogia}
+Es una pauta de corrección que dice evaluar el contenido, pero donde la ortografía pesa 60 veces más. El curso termina entregando textos impecables sin nada adentro.
+\end{analogia}
+
+En cuatro meses de prueba, el promedio fue: soportes de X0, $-30$ USD; repartidos parejos como una regla, $-193$; \textbf{tirados al azar, $-50$}. X0 no se distinguió del azar. Cuatro meses son pocos, así que no está condenado; pero todavía no ha demostrado su sueldo. Sigue sin arreglar.
+
+%% =============================================================== 5
+\section{La fábrica de datos}
+
+Con el instrumento revisado, a producir universos. Cada \emph{iteración} sortea un hoy, un futuro prestado, entre 40 y 180 soportes, y prueba 5 juegos distintos de perillas rápidas sobre ese mismo escenario (así la suerte se anula al compararlos). Cada simulación dura un año.
+
+\begin{center}\small
+\begin{tabularx}{\linewidth}{@{}lrXl@{}}
+\toprule
+\textbf{Tanda} & \textbf{Años simulados} & \textbf{Para qué} & \textbf{Estado} \\
+\midrule
+Primera & 250.000 & Tope entre 0,5 y 1,0, o sin tope & Analizada \\
+Segunda & 50.000 & Subir el tope hasta 3,0 para ver dónde se quema & Analizada \\
+Tercera & 250.000 & Tope hasta 4,0 & Recolectada, sin analizar \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+La tanda grande toma entre 25 y 32 horas de computador y pesa cerca de 1 GB. Se puede cortar y retomar sin perder nada, y pasa por un control de calidad antes de usarse.
+
+Además de las perillas y el resultado, de cada universo se anota:
+\begin{itemize}
+  \item \textbf{El estado} (cómo está el mercado en un momento): cuánto se ha movido en 7 y en 56 días, qué tan ancho fue el último mes, cuánto cayó desde el máximo del mes y si se está transando más de lo normal.
+  \item \textbf{El escenario} (cómo resultó el futuro): cuánto subió o bajó, cuánto se sacudió, su peor caída y si fue una tendencia limpia o puro vaivén.
+\end{itemize}
+
+\begin{figure}[H]\centering
+\begin{tikzpicture}
+\begin{axis}[width=0.96\linewidth,height=4.9cm,ylabel={miles de USD},xmin=2022,xmax=2027,ymin=0,ymax=130,
+  xtick={2022,2023,2024,2025,2026,2027},xticklabel style={/pgf/number format/.cd,1000 sep={},fixed},
+  tick label style={font=\footnotesize},label style={font=\footnotesize},grid=major,grid style={gray!25}]
+\addplot[cazul,line width=1.2pt,mark=none] coordinates {
+(2022.042,38.5)(2022.125,43.2)(2022.208,45.5)(2022.292,37.6)(2022.375,31.8)(2022.458,20.0)(2022.542,23.3)(2022.625,20.1)(2022.708,19.4)(2022.792,20.5)(2022.875,17.2)(2022.958,16.5)
+(2023.042,23.1)(2023.125,23.1)(2023.208,28.5)(2023.292,29.3)(2023.375,27.2)(2023.458,30.5)(2023.542,29.2)(2023.625,25.9)(2023.708,27.0)(2023.792,34.6)(2023.875,37.7)(2023.958,42.2)
+(2024.042,42.6)(2024.125,61.2)(2024.208,71.3)(2024.292,60.6)(2024.375,67.5)(2024.458,62.7)(2024.542,64.6)(2024.625,59.0)(2024.708,63.3)(2024.792,70.2)(2024.875,96.5)(2024.958,93.4)
+(2025.042,102.4)(2025.125,84.4)(2025.208,82.5)(2025.292,94.1)(2025.375,104.6)(2025.458,107.2)(2025.542,115.9)(2025.625,108.3)(2025.708,114.1)(2025.792,109.6)(2025.875,90.4)(2025.958,87.5)
+(2026.042,78.6)(2026.125,67.0)(2026.208,68.2)(2026.292,76.3)(2026.375,73.6)(2026.458,58.5)(2026.542,62.8)(2026.625,78.6)(2026.708,83.6)(2026.792,77.4)(2026.875,59.5)(2026.958,59.3)};
+\end{axis}
+\end{tikzpicture}
+\caption{Todo el material disponible: Bitcoin desde 2022 (cierre de cada mes). De aquí salen todos los futuros prestados.}
+\end{figure}
+
+\begin{ojo}[La trampa de los números grandes]
+Medio millón de años simulados \textbf{no son medio millón de historias distintas}. Todos los futuros salen de la misma curva de arriba, y los pedazos de un año se pisan unos a otros: en la práctica hay unas \textbf{cuatro historias independientes}. Fotocopiar mil veces cuatro fotos no crea paisajes nuevos.
+\end{ojo}
+
+También se apartó un ``examen final'' (los universos cuyo hoy cae desde abril de 2026) para no hacer trampa estudiando con las respuestas. Confieso: varias pruebas de riesgo lo usaron antes de que quedara apartado, así que ya no está virgen.
+
+%% =============================================================== 6
+\section{Lo que sí encontramos: el riesgo tiene una perilla}
+
+\subsection{Primero, quién manda de verdad}
+
+Promedio de la primera tanda, según el año en que empieza el futuro prestado (cuenta de 3.000 USD, resultado a un año):
+
+\begin{center}\small
+\begin{tabular}{@{}lrrrr@{}}
+\toprule
+El futuro empieza en & 2022 & 2023 & 2024 & 2025 \\
+\midrule
+Cambio medio de la cuenta (USD) & $+801$ & $+1.949$ & $+2.073$ & $\mathbf{-1.116}$ \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\textbf{El año pesa más que cualquier perilla.} Con futuros que parten en 2025 (y se meten en la caída de 2026) pierde el 88\,\% de las simulaciones.
+
+Y una sorpresa: \texttt{A} y \texttt{factor\_B}, dos perillas que parecían centrales, \textbf{casi no mueven el resultado a un año}. En un piloto anterior de un mes, \texttt{A} parecía la más importante; aquel piloto usaba el simulador antiguo, otro plazo y otros soportes.
+
+\subsection{La perilla que importa: el tope}
+
+\begin{figure}[H]\centering
+\begin{tikzpicture}
+\begin{axis}[name=r,width=0.56\linewidth,height=5.6cm,xlabel={fracción del tope},ylabel={\% de las simulaciones},
+  xmin=0.5,xmax=3.0,ymin=0,ymax=40,tick label style={font=\footnotesize},label style={font=\footnotesize},
+  grid=major,grid style={gray!25},legend style={font=\scriptsize,at={(0.97,0.03)},anchor=south east},
+  /pgf/number format/use comma]
+\addplot[cnaranja,line width=1.2pt,mark=*,mark size=1.3pt] coordinates {(0.625,13.4)(0.875,23.7)(1.125,26.2)(1.375,29.6)(1.625,31.6)(1.875,33.0)(2.125,33.4)(2.375,33.7)(2.625,34.2)(2.875,35.5)};
+\addplot[crojo,line width=1.2pt,mark=square*,mark size=1.3pt] coordinates {(0.625,0)(0.875,0)(1.125,1.9)(1.375,8.5)(1.625,12.3)(1.875,15.7)(2.125,16.6)(2.375,16.6)(2.625,18.8)(2.875,19.3)};
+\legend{bajó de la mitad,se quemó}
+\draw[dashed,cgris] (axis cs:1.0,0) -- (axis cs:1.0,40);
+\end{axis}
+\begin{axis}[at={($(r.south east)+(1.6cm,0)$)},anchor=south west,width=0.43\linewidth,height=5.6cm,xlabel={fracción del tope},
+  title={Ganancia media (USD)},title style={font=\footnotesize},xmin=0.5,xmax=3.0,ymin=0,ymax=1500,
+  tick label style={font=\footnotesize},label style={font=\footnotesize},grid=major,grid style={gray!25},
+  /pgf/number format/.cd,use comma,1000 sep={.}]
+\addplot[cverde,line width=1.2pt,mark=*,mark size=1.3pt] coordinates {(0.625,718)(0.875,851)(1.125,1074)(1.375,1141)(1.625,1176)(1.875,1204)(2.125,1234)(2.375,1291)(2.625,1273)(2.875,1275)};
+\draw[dashed,cgris] (axis cs:1.0,0) -- (axis cs:1.0,1500);
+\end{axis}
+\end{tikzpicture}
+\caption{Segunda tanda (50.000 años simulados). ``Se quemó'': la cuenta quedó en cero o el bróker la liquidó. ``Bajó de la mitad'': en algún momento valió menos de 1.500 USD. Sin tope, se quema el 20,1\,\%.}
+\end{figure}
+
+Se lee así:
+\begin{itemize}
+  \item \textbf{Hasta un tope de 1,0 prácticamente no se quemó ninguna cuenta} (1 entre unas 167.000 de la primera tanda; 0 en la segunda). Justo encima empieza a quemarse.
+  \item Pasado 2,5 el tope ya no hace nada: es igual que no tenerlo.
+  \item La ganancia sube con el tope, pero cada vez menos. Pasar de 1,0 cuesta más de lo que entrega.
+\end{itemize}
+
+\begin{analogia}
+El tope es el \textbf{aforo de un local}. Con aforo, una noche mala es una noche mala. Sin aforo, algunas noches se cae el piso.
+\end{analogia}
+
+Para manejarlo con un solo número se creó el \textbf{nivel de riesgo}, de 0 a 100, con tres colores:
+
+\begin{center}\small
+\begin{tabular}{@{}lllrrr@{}}
+\toprule
+Zona & Nivel & Tope & Se quema & Baja de la mitad & Ganancia media \\
+\midrule
+\estado{cverde}{Verde} & 0 a 14 & 0,50 a 0,99 & 0\,\% & 18\,\% & $+783$ \\
+\estado{camarillo}{Amarilla} & 15 a 28 & 1,03 a 1,48 & 5\,\% & 28\,\% & $+1.108$ \\
+\estado{crojo}{Roja} & 29 a 100 & 1,52 a 4,00 & 17\,\% & 34\,\% & $+1.242$ \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+La demo partió en nivel 10 (tope 0,85, verde). La \emph{pérdida máxima} subió de 200 a 250: con tope casi no cambia la ganancia, y al ser más alta caben menos compras abiertas, lo que suaviza los peores casos.
+
+\subsection{Tres letras chicas, antes de entusiasmarse}
+
+\textbf{1. Verde no significa tranquilo.} Casi no se quema, pero en cerca de 1 de cada 5 años simulados la cuenta bajó de la mitad en algún momento.
+
+\textbf{2. La cantidad de soportes cambia el riesgo.} La tabla de colores promedia universos con 40 a 180 soportes, y el robot real usa 180. En la zona verde, ``bajar de la mitad'' pasa de 13\,\% (40 a 70 soportes) a 27\,\% (más de 160). En la amarilla, quemarse pasa de 1,3\,\% a 10,7\,\%. Más soportes son más anzuelos en el agua: más pesca y más riesgo.
+
+\textbf{3. Los soportes de la simulación no son los del robot.} Fueron tirados al azar y quedaron fijos todo el año; en vivo, X0 los actualiza cada 15 minutos.
+
+\begin{ejemplo}[Lo más parecido a la demo que hay en los datos]
+Tope 0,75 a 1,0, pérdida máxima 225 a 300 y entre 160 y 180 soportes, con las demás perillas sorteadas (4.916 simulaciones; calculado para este informe):
+\begin{center}\small
+\begin{tabular}{@{}lrrrrr@{}}
+\toprule
+El futuro empieza en & 2022 & 2023 & 2024 & 2025 & Todos \\
+\midrule
+Se quemó & 0\,\% & 0\,\% & 0\,\% & 0\,\% & 0\,\% \\
+Bajó de la mitad & 42\,\% & 1\,\% & 13\,\% & 59\,\% & 27\,\% \\
+Cambio medio (USD) & $+1.018$ & $+2.502$ & $+2.442$ & $-1.330$ & $+1.268$ \\
+\bottomrule
+\end{tabular}
+\end{center}
+En un año como 2025, es más probable que la cuenta baje de la mitad a que no lo haga. Conviene saberlo \emph{antes} de que ocurra.
+\end{ejemplo}
+
+%% =============================================================== 7
+\section{Lo que no encontramos: leer el mercado de hoy}
+
+Esta era la apuesta grande: si el mercado está agitado, usar unas perillas; si está calmado, otras. La probamos de varias formas, cada vez comparando contra el rival honesto, \textbf{la mejor configuración fija}.
+
+\begin{analogia}
+Es preguntarse si mirar el cielo hoy sirve para decidir qué ropa usar \emph{durante todo el próximo año}.
+\end{analogia}
+
+\textbf{Prueba 1: una tabla simple.} ``Si la agitación es baja, media o alta, usa tal juego de perillas''. En 30 de 30 casos (5 formas de medir el estado, 3 niveles, 2 plazos) \textbf{ganó el mismo juego}: poco tope y pérdida máxima alta. Cuando la tabla se salía de ahí, perdía.
+
+\textbf{Prueba 2: pesar más los futuros ``parecidos a hoy''.} Como buscar días de la historia que se parecen al de hoy y fijarse en qué vino después. Ningún caso le ganó a la fija. La razón es linda: ``parecido a hoy'' resultó ser casi lo mismo que ``del mismo año''. Entre 80 y 97\,\% del peso caía en solo dos años.
+
+\textbf{Prueba 3: preguntarle a un modelo.} Dos modelos clásicos (una regresión y un conjunto de árboles de decisión), intentando adivinar cómo terminará la cuenta. La medida es el \textbf{coeficiente de determinación (R²)}: 0 es no explicar nada, 1 es explicarlo todo, y negativo es peor que repetir siempre el promedio.
+
+\begin{center}\small
+\begin{tabular}{@{}lr@{}}
+\toprule
+El modelo puede ver\dots & R² \\
+\midrule
+las perillas y el estado de hoy & $-0{,}06$ \\
+lo anterior y además \textbf{cómo resultó el futuro} (trampa, solo para medir) & $0{,}37$ \\
+lo anterior y además dónde quedaron los soportes & $0{,}67$ \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\begin{ojo}[Una honestidad incómoda sobre esta prueba]
+La primera fila \emph{casi no podía salir de otra forma}: como el futuro se pega al azar, el estado de ``hoy'' no tiene ningún vínculo con él. Es como sortear el clima de mañana entre todos los días del año y concluir que mirar el cielo no sirve. Esa fila no prueba nada sobre el mercado. Las pruebas que sí lo preguntan en serio son la 1, la 2 y la 4, que usan el estado que había \emph{justo antes} del futuro prestado.
+\end{ojo}
+
+\textbf{Prueba 4: ¿y si un adivino me contara el futuro?} Es el techo: lo máximo que se podría ganar. Un modelo que conoce cómo será el año le saca unos \textbf{1.000 USD de ventaja} a la configuración fija (arriesgando algo más: quema entre 1 y 1,6\,\% de las cuentas, contra ninguna de la fija). Parece una mina de oro, hasta que se mira cuánto de ese futuro se puede anticipar de verdad. Medimos la relación entre el estado de partida y lo que vino (0 es ninguna, 1 es perfecta):
+
+\begin{center}\small
+\begin{tabular}{@{}lcl@{}}
+\toprule
+Lo que quisiera anticipar & Relación & En castellano \\
+\midrule
+Cuánto se va a sacudir el mercado & cerca de 0,3 & algo se adivina \\
+Si va a subir o bajar & $-0{,}10$ a $0{,}13$ & nada \\
+Cuán fea será la peor caída & $0{,}00$ a $0{,}15$ & casi nada \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+Lo más probable es que la ventaja del adivino venga de saber ``qué año le tocó'', y eso no se ve desde hoy. \textbf{Es el valor de conocer los números del sorteo: enorme e inútil.}
+
+\textbf{Prueba 5: una red neuronal.} Por si el problema era el modelo, probamos una red neuronal de propagación hacia adelante (FFNN) contra los árboles, con la regla para declarar ganador escrita \emph{antes} de calcular. Empató en ganancia (R² 0,377 contra 0,374) y perdió en prever caídas (0,212 contra 0,266). Esto no responde si hay señal en el mercado (ambos conocían el futuro); responde que un modelo más sofisticado no saca más jugo de estos datos.
+
+\begin{aprendimos}
+Con Bitcoin y cuatro años de historia, \textbf{el estado del mercado no ayuda a mover las perillas}. El problema no parece ser la herramienta: es que la señal, si existe, no se ve con estos datos. No está probado que no exista. Por ahora las redes quedan en pausa: construir un cerebro más grande para leer una hoja en blanco no tiene sentido.
+\end{aprendimos}
+
+%% =============================================================== 8
+\section{Del computador a la cuenta de práctica}
+
+Con lo que sí sabemos (poner tope) pasamos al mundo real, en una cuenta demo: mercado de verdad, plata de mentira. El robot vive en un computador con Windows, que es donde corre MetaTrader.
+
+\subsection{Primero, probar que el freno frena}
+
+En 63,6 horas, las cuatro pruebas salieron bien. Con el cupo real (10) no se llegó a llenar: hubo como máximo 6 OA, y 54 ventas, todas con ganancia ($+158{,}89$ USD; recuerda que lo vendido siempre se ve bonito). Para forzar la prueba se bajó el cupo a 2: al llenarse, el robot retiró sus 51 OE, no puso nuevas, y repuso 50 apenas se liberó un puesto.
+
+\subsection{Los bichos que aparecieron en el camino}
+
+\begin{itemize}
+  \item Al cerrar una compra perdedora, el robot vendía el tamaño anotado en su configuración y no el de la compra. Podía dejar media posición viva.
+  \item Al arrancar, el bróker a veces informaba que la cuenta valía 0,00.
+  \item El mejor de todos: el bróker admite 1.024 órdenes. Al llegar al límite, el robot debía retirar la OE más lejana para poner una más cercana. \textbf{Nunca había funcionado}: la nota que acompañaba la instrucción tenía 32 caracteres, el bróker acepta 31, y el fallo era silencioso. Estuvo así sin que nadie lo notara.
+\end{itemize}
+
+\begin{aprendimos}[Moraleja]
+Un freno de emergencia que nunca se ha probado no es un freno: es un adorno.
+\end{aprendimos}
+
+\subsection{La escalera de la demo}
+
+La demo oficial partió el 7 de diciembre de 2026. La idea es subir el riesgo \textbf{un peldaño a la vez}, con cuatro semanas en cada uno.
+
+\begin{center}
+\begin{tikzpicture}[font=\footnotesize,line width=0.7pt]
+  \foreach \i/\niv/\tp/\cupo/\col/\q in {0/10/0{,}85/10/cverde/0, 1/14/0{,}99/11/cverde/0, 2/18/1{,}13/13/camarillo/2, 3/22/1{,}27/15/camarillo/5 a 8, 4/26/1{,}41/16/camarillo/8}{
+    \pgfmathsetmacro{\x}{\i*2.9}
+    \pgfmathsetmacro{\h}{0.9+\i*0.42}
+    \draw[draw=\col,fill=\col!14] (\x,0) rectangle (\x+2.75,\h);
+    \node at (\x+1.375,\h+0.78) {\textbf{nivel \niv}};
+    \node at (\x+1.375,\h+0.3) {tope \tp, cupo \cupo};
+    \node at (\x+1.375,0.35) {quema \q\,\%};
+  }
+  \node[text=cverde] at (1.375,-0.35) {\textbf{aquí partimos}};
+  \node[text=cgris] at (4.3,-0.35) {techo para plata real};
+  \node[text=cgris] at (12.95,-0.35) {techo en demo};
+\end{tikzpicture}
+\end{center}
+{\small\color{cgris}Cupo calculado con 3.000 USD y pérdida máxima 250. ``Quema'': aproximada, de la simulación, por año.}
+
+Las reglas para moverse (propuestas, todavía por aprobar):
+\begin{itemize}
+  \item \textbf{Subo} si en 4 semanas la cuenta nunca bajó del 60\,\% del capital, el cupo se llenó y se liberó al menos una vez, y no hubo errores.
+  \item \textbf{Me quedo} si bajó a entre 50 y 60\,\%.
+  \item \textbf{Vuelvo al primer peldaño} si bajó del 50\,\%.
+\end{itemize}
+El robot arma cada semana un resumen con el veredicto: subir, esperar, bajar o techo.
+
+\begin{ejemplo}[El primer parte, 8 de diciembre]
+La cuenta partió este paso en 3.180 USD y va en 3.200; lo más bajo fue 3.167. En promedio tuvo 1,6 compras abiertas de un cupo de 10, sin errores nuevos. Veredicto: \textbf{esperar} (faltan las cuatro semanas, y que el cupo se llene y se libere).
+\end{ejemplo}
+
+\begin{ojo}[Lo que la demo no puede demostrar]
+Si algo quema la cuenta una vez cada 20 años, pasar cuatro semanas sin quemarse no dice nada. La demo sirve para ver que \textbf{la máquina hace lo que debe}, no para validar que un nivel de riesgo sea seguro. Por eso el techo con plata real sería más bajo.
+\end{ojo}
+
+%% =============================================================== 9
+\section{Lo que estoy probando ahora: mirar la propia cuenta}
+
+Si el mercado no avisa nada, queda una fuente de información que sí conozco con certeza: \textbf{cómo me está yendo}. La idea es de sentido común: si la cuenta viene mal, protegerse; si viene bien, arriesgar un poco más. No hay que adivinar nada.
+
+Hoy el cupo ya sube y baja con el valor de la cuenta. Lo nuevo es que también mire \textbf{cuánto se ha caído desde su mejor momento}. En la versión completa (B), la fracción parte en 0,85, sube hasta 1,0 cuando voy ganando 20\,\% y baja hasta 0,50 cuando me he caído 30\,\% desde el máximo. La variante A protege igual pero nunca sube; la C es como A, pero llega al mínimo con solo 15\,\% de caída:
+
+\begin{center}\small\setlength{\tabcolsep}{4.5pt}
+\begin{tabular}{@{}lrrrr@{}}
+\toprule
+Cupo de compras según la situación & Hoy (fija) & A: solo protege & B: protege y sube & C: protege rápido \\
+\midrule
+Cuenta en 3.000, en su máximo & 10 & 10 & 10 & 10 \\
+Cuenta en 2.700 (máximo fue 3.000) & 9 & 7 & 7 & 6 \\
+Cuenta en 2.100 (máximo fue 3.000) & 7 & 4 & 4 & 4 \\
+Cuenta en 3.600, en su máximo & 12 & 12 & 14 & 12 \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\begin{analogia}
+Es \textbf{achicar la apuesta en la mala racha} y subirla con mesura en la buena, con las reglas decididas antes de sentarse a la mesa.
+\end{analogia}
+
+Para no engañarnos, el criterio para declarar ganadora una variante quedó escrito \textbf{antes de calcular}. Debe cumplir las cuatro condiciones:
+\begin{enumerate}
+  \item Ganar más que la fija en promedio, con un margen que no se explique por azar.
+  \item Cero cuentas quemadas.
+  \item No empeorar en más de un punto las veces que se baja de la mitad.
+  \item Ganar más en al menos 3 de los 4 años.
+\end{enumerate}
+Y la que gane debe volver a ganar con universos nuevos que no haya visto.
+
+\textbf{Estado hoy:} la regla ya está en el simulador y con pruebas; la comparación está corriendo mientras escribo. \textbf{No hay resultado todavía.} La duda razonable es esta: cuando la cuenta cae suele ser porque el precio está barato, y justo ahí la regla compra menos. Proteger puede salir caro.
+
+%% =============================================================== 10
+\section{Lo que queda por probar y hacia dónde va}
+
+\subsection{Lo de las próximas semanas}
+
+\begin{enumerate}
+  \item \textbf{Leer la comparación de la cuenta propia.} Si una variante gana las cuatro condiciones, se lleva a la demo. Si ninguna gana, se descarta y se anota.
+  \item \textbf{Mirar la demo} semana a semana y decidir cada peldaño.
+  \item \textbf{Rehacer la tabla de colores solo con 160 a 180 soportes}, aprovechando la tercera tanda, antes de subir de nivel.
+\end{enumerate}
+
+\subsection{Los agujeros que conozco}
+
+\textbf{El costo de operar está en cero.} El simulador no cobra el \emph{spread} (la diferencia entre el precio de compra y el de venta) ni el \emph{swap} (el interés por dejar la posición abierta de un día para otro). Una cuenta gruesa del spread: cuesta entre 0,07 y 0,19 USD por operación. Al ritmo simulado (unas 1.050 ventas al año, cerca de 3 al día) son 75 a 200 USD al año, entre 6 y 16\,\% de la ganancia. No parece catastrófico, pero hay una alerta: en menos de cuatro días de demo hubo 68 ventas, 42 de ellas en un solo día. Son muy pocos días para saber si fue ese mercado o una diferencia real entre simulador y robot. En esas 68 ventas el bróker de la demo no cobró swap ni comisión; falta confirmarlo con posiciones de semanas y con plata real.
+
+\textbf{Falta comparar la demo con el simulador en los mismos días.} Es lo que me parece más urgente: si el simulador recorre las semanas de la demo con los mismos soportes y no hace aproximadamente las mismas operaciones, hay que saber por qué antes de creerle las cifras.
+
+\textbf{Un solo activo.} Faltan Ethereum y cinco acciones (Tesla, Google, Nvidia, Amazon, Microsoft). Las acciones tienen otro horario y habrá que medir el tiempo en días de mercado.
+
+\textbf{Una idea nueva para acciones:} usar datos de la salud de cada empresa para decidir cuánto invertir. En Bitcoin el estado del mercado no ayudó, pero una empresa tiene balances que quizás sí digan algo. La condición es contar con datos fechados de verdad, para no mirar el futuro sin querer.
+
+\subsection{Lo que quedó en pausa}
+
+\begin{center}\small
+\begin{tabularx}{\linewidth}{@{}lX@{}}
+\toprule
+\textbf{Idea} & \textbf{Qué falta y cuándo se retoma} \\
+\midrule
+Una red que \emph{decida} las perillas & Se retoma solo si otro activo o la demo muestran señal. Habría que cambiar antes cómo se arman los universos: con el futuro al azar no puede aprender nada del hoy. \\
+Aprender qué soportes sirven & Apoyado en que el total es la suma de las partes. Es la pista que más me intriga: en las pruebas, dónde quedan los soportes pesó más que las perillas. \\
+Una sola receta de verdad & Que el robot use el mismo archivo de reglas que el simulador. Hoy son dos copias vigiladas por pruebas. \\
+¿Jubilar a X0? & Compararlo contra una regla pareja y contra el azar, con muchos más meses. Antes, arreglar su forma de poner nota. \\
+Tres ritmos de decisión & Operar con ajustes frecuentes, soportes cada cierto tiempo y parámetros del mapa muy de vez en cuando. \\
+Examen final & Todo el sistema operando de corrido contra la mejor configuración fija, una sola vez. \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\subsection{Hacia dónde va esto}
+
+\begin{center}
+\begin{tikzpicture}[font=\footnotesize,>={Stealth[length=2mm]},line width=0.8pt,
+  p/.style={rounded corners=3pt,draw=#1,fill=#1!9,text width=12.5cm,align=left,inner sep=5pt}]
+  \node[p=camarillo] (a) {\textbf{Ahora.} Sobrevivir: freno puesto, demo corriendo, comparación de la cuenta propia.};
+  \node[p=cazul,below=4mm of a] (b) {\textbf{Después.} Confiar en los números: costos, demo contra simulador, 180 soportes.};
+  \node[p=cazul,below=4mm of b] (c) {\textbf{Luego.} Ampliar: más activos y, en acciones, los datos de cada empresa.};
+  \node[p=cgris,below=4mm of c] (d) {\textbf{Si aparece señal.} Redes, soportes aprendidos y, recién ahí, la ``caja automática'' completa.};
+  \draw[->,cgris] (a)--(b); \draw[->,cgris] (b)--(c); \draw[->,cgris] (c)--(d);
+\end{tikzpicture}
+\end{center}
+
+El proyecto cambió de carácter. Partió buscando un cerebro que adivinara el momento; hoy se parece más a \textbf{gestión de riesgo bien medida}. No es menos valioso: es lo que decide si dentro de un año todavía hay cuenta.
+
+%% =============================================================== 11
+\section{Resumen honesto: qué sé, qué creo y qué no sé}
+
+\begin{aprendimos}[Lo que sé (medido)]
+\begin{itemize}
+  \item El simulador antiguo tenía errores que cambiaban los resultados; el nuevo, en las pruebas, manda las mismas órdenes que el robot.
+  \item Sin tope, una fracción importante de las cuentas simuladas se quema. Con tope hasta 1,0, prácticamente ninguna.
+  \item El año de mercado pesa más que cualquier perilla.
+  \item El freno funciona en la cuenta demo.
+\end{itemize}
+\end{aprendimos}
+
+\begin{analogia}[Lo que creo (con evidencia parcial)]
+\begin{itemize}
+  \item Mirar el estado del mercado no va a servir para mover las perillas, al menos en Bitcoin y con esta historia.
+  \item Dónde se ponen los soportes importa, pero X0 todavía no demuestra que los ponga mejor que el azar.
+  \item La próxima mejora real vendrá del control de riesgo, no de un modelo más grande.
+\end{itemize}
+\end{analogia}
+
+\begin{ojo}[Lo que no sé]
+\begin{itemize}
+  \item Cuánto se gana de verdad, con costos incluidos y con los soportes del robot.
+  \item Si algo de esto vale para otro activo.
+  \item Si mirar la propia cuenta mejora el resultado.
+  \item Cómo se comporta en un año que no se parezca a ninguno de los cuatro que tenemos.
+\end{itemize}
+\end{ojo}
+
+Y la lección que me llevo del proceso, más que del trading: \textbf{escribir el criterio antes de mirar el resultado, comparar siempre contra el rival simple y desconfiar del instrumento antes que del mundo}.
+
+%% =============================================================== Diccionario
+\section*{Diccionario}
+\begin{center}\small
+\begin{tabularx}{\linewidth}{@{}lX@{}}
+\toprule
+Bitcoin (BTC) & La criptomoneda; BTCUSD es su precio en dólares. \\
+Soporte & Precio donde antes se frenó una caída y donde el robot quiere comprar. \\
+O0, OE, OA, OC & Sin orden todavía; orden en espera; orden abierta (comprado); orden cerrada (vendido). \\
+Trailing stop & Venta automática que sube detrás del precio y nunca baja. \\
+Pérdida máxima & Pérdida con la que una compra se vende sí o sí. \\
+Tope y cupo & La fracción elegida y la cantidad de OA que resulta de ella. \\
+Quemar la cuenta & Quedarse sin plata o que el bróker liquide todo. \\
+Ganancia y pérdida (P\&L) & Cambio del valor de la cuenta, contando lo vendido y lo que sigue abierto. \\
+Backtesting & Probar una estrategia sobre precios pasados. \\
+Tick & Cada cambio de precio informado por el bróker; el dato más fino que hay. \\
+Spread y swap & Costo de comprar y vender; interés por mantener la posición de un día a otro. \\
+X0, X1, X4, X5 & Cartógrafo de soportes; operador; simulador antiguo; el intento de perillas que se mueven. \\
+Sobreajuste & Aprenderse de memoria el pasado y fallar con lo nuevo. \\
+Coeficiente de determinación (R²) & Cuánto de las diferencias entre resultados explica un modelo. \\
+Red neuronal de propagación hacia adelante (FFNN) & Modelo flexible que aprende relaciones complejas a partir de ejemplos. \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+{\footnotesize\color{cgris}\sloppy\textbf{De dónde salen las cifras:} \path{X5/X5V4_v2.pdf} (secciones 3 y 4), \path{X5/verificaciones_v4/} (un archivo de resultados por prueba), \path{docs/context/decisiones.md} y, para la tabla parecida a la demo, el desglose por cantidad de soportes y la cuenta del spread, \path{X5/verificaciones_v4/informe_historia_cifras.py}; las de la demo, los zips de \path{resources/x1/entrega/}. Salvo que se diga otra cosa, las simulaciones son de Bitcoin, con capital de 3.000 USD y sin costos de operación.\par}
+
+\end{document}

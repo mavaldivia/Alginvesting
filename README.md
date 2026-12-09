@@ -134,7 +134,7 @@ scripts/
   estructura_valida.json # Estructura de referencia (validas/opacas) para limpiar_estructura.py
   agregar_valor.ipynb    # Interrogatorio para integrar un activo nuevo: escribe en config.py y X2_fundamentals.py
 tests/                   # MetaTrader5 simulado, pruebas de la receta contra el loop de X1, del simulador X5 v4, de su sampleo y su guardado, de sus tablas de entrenamiento, su separación por tiempo y su función biobjetivo, de la descarga de ticks y del cierre por pérdida máxima de X1 (`python -m pytest tests -q`)
-X5/                      # X5 nuevo: informe, contexto, propuesta v4 (transcripción y respuesta v2) y verificaciones_v4/ (pruebas)
+X5/                      # X5 nuevo: informe, contexto, propuesta v4 (transcripción y respuesta v2), la v4 contada en simple (X5V4_historia.pdf) y verificaciones_v4/ (pruebas)
 Data/                    # Parquet OHLCV H1 por activo — fuera de git (se generan en Windows)
 Data_minuto/             # Parquet OHLCV M1 — para simulación intra-vela en X4 y X4_v4, fuera de git
 Data_ticks/              # Parquet de ticks (Bid/Ask) de VALORES_TICKS — fuera de git
@@ -150,6 +150,7 @@ resources/               # Todo generado en Windows, fuera de git
 docs/
   context/               # decisiones.md, vision.md, guia_git_v2.md
   plans/                 # Planes de implementación por módulo (x2, x3, x4) + reglas de órdenes (x5v4) + documentacion.html (doc interactiva por sección, ver /documentar)
+  informes/              # Documentos en LaTeX/PDF hechos con /documentar_latex
   tracking/              # todos.md, done.md, records.md
 Otros/                   # Fuera de foco hoy: docs supersedidos, Alginvesting_base/, prompts
   docs/context/          # guia_git.md, paso_a_paso_git.md, documentacion_V0.md
@@ -176,7 +177,7 @@ Otros/                   # Fuera de foco hoy: docs supersedidos, Alginvesting_ba
 | `T_UPDATE_O0` | 15 (min) | Cadencia de flush del `conjunto_N` a `resources/conjuntos_N/` en producción |
 | `T_UPDATE_CICLO_X0` | 60 (min) | Cadencia de refresco de data/X2/X3/distancias en producción |
 | `N_MAX_MODELS` | `len(VALORES)` (7) | Tope de combos corriendo a la vez en el pool de procesos compartido (None/0 = sin tope) |
-| `NIVEL_RIESGO` | 10 (de 0 a 100) | Tope de Órdenes Abiertas de X1 con un solo número: `TOPE_OA_FRACCION` = 0,5 + 3,5 × nivel / 100. Zonas: verde 0–14 (sin quema simulada), amarilla 15–28, roja 29+. X1 lo aplica por activo desde `[X5V4-P2]` (rama `x5v4-p2-tope-oa`, pendiente de probar en demo); `TOPE_OA_FRACCION = None` lo apaga |
+| `NIVEL_RIESGO` | 10 (de 0 a 100) | Tope de Órdenes Abiertas de X1 con un solo número: `TOPE_OA_FRACCION` = 0,5 + 3,5 × nivel / 100. Zonas: verde 0–14 (sin quema simulada), amarilla 15–28, roja 29+. X1 lo aplica por activo desde `[X5V4-P2]` (probado en demo, en `master`); `TOPE_OA_FRACCION = None` lo apaga |
 | `X5V4_FECHA_INTOCABLE` | 2026-04-01 | X5 v4: las iteraciones con `t` desde esta fecha son el examen final (se usa una sola vez); el resto se parte en `X5V4_BLOQUES_VALIDACION` = 3 bloques de tiempo |
 | `FECHA_INICIAL` | 2022-01-01 | Inicio de la ventana de precios usada para buscar soportes |
 | `VALORES_TICKS` | `['BTCUSD']` | Activos de los que X0 descarga ticks a `Data_ticks/` (lista vacía = ninguno) |
@@ -239,7 +240,7 @@ python scripts/X0_data_supports.py --ticks
 # Ejecutar loop de trading
 python scripts/X1_trading.py
 
-# Demo del tope de OA (rama x5v4-p2-tope-oa): X1 con la consola guardada, y el zip para entregar a Claude
+# Demo del tope de OA: X1 con la consola guardada, y el zip para entregar a Claude
 python scripts/X1_demo.py correr
 python scripts/X1_demo.py empaquetar
 
@@ -253,6 +254,7 @@ python scripts/X2_fundamentals.py --forzar
 ---
 
 ## Changelog
+- **2026-12-08** — docs(x5-v4): informe de la v4 contado en simple, muestra de /documentar_latex y registro de sesión
 - **2026-12-08** — docs(x5-v4): registro de sesión de Q2 con el código en rama aparte y los documentos en master
 - **2026-12-08** — docs(x5-v4): Q2 cerrado con el tope según la cuenta en el simulador (rama x5v4-q2-tope-cuenta, sin mezclar a master) y registro de sesión
 - **2026-12-07** — docs(x5-v4): regla de Q1 (tope según la cuenta) con 3 variantes y criterio aprobado, anotados antes de calcular

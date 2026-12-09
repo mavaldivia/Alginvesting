@@ -1,0 +1,202 @@
+% Compilar: tectonic tope_ordenes_abiertas.tex
+\documentclass[11pt,a4paper]{article}
+\usepackage[spanish,es-noshorthands,es-nodecimaldot,es-tabla]{babel}
+\usepackage[margin=2.3cm]{geometry}
+\usepackage{fontspec}
+\setmainfont{texgyrepagella}[Extension=.otf,UprightFont=*-regular,BoldFont=*-bold,ItalicFont=*-italic,BoldItalicFont=*-bolditalic]
+\usepackage{amsmath,amssymb}
+\usepackage{xcolor}
+\usepackage{booktabs,tabularx}
+\usepackage{enumitem}
+\usepackage{titlesec}
+\usepackage{caption,float,microtype}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,calc}
+\usepackage{pgfplots}
+\pgfplotsset{compat=1.18}
+\usepackage[most]{tcolorbox}
+\usepackage{fancyhdr}
+\usepackage{needspace}
+\usepackage[hidelinks]{hyperref}
+
+\newcommand{\tituloinforme}{El tope de compras abiertas}
+\newcommand{\subtituloinforme}{Cómo evito que una caída larga me deje sin cuenta}
+\newcommand{\fechainforme}{Proyecto Alginvesting, 8 de diciembre de 2026}
+
+\definecolor{cazul}{HTML}{2C5F8A}
+\definecolor{cverde}{HTML}{2E8B57}
+\definecolor{cnaranja}{HTML}{C1660A}
+\definecolor{cgris}{HTML}{5B6770}
+\definecolor{crojo}{HTML}{B3261E}
+\definecolor{camarillo}{HTML}{B58900}
+
+\titleformat{\section}{\normalfont\Large\bfseries\color{cazul}}{\thesection.}{0.5em}{}
+\titleformat{\subsection}{\normalfont\large\bfseries\color{cazul}}{\thesubsection}{0.6em}{}
+\titlespacing*{\section}{0pt}{16pt plus 4pt minus 2pt}{6pt}
+\titlespacing*{\subsection}{0pt}{10pt plus 2pt minus 2pt}{4pt}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{6pt}
+\setlist{itemsep=2pt,topsep=2pt,leftmargin=1.5em}
+\renewcommand{\arraystretch}{1.22}
+\captionsetup{font=small,labelfont=bf}
+
+\pagestyle{fancy}
+\fancyhf{}
+\renewcommand{\headrulewidth}{0pt}
+\fancyfoot[L]{\small\color{cgris}\tituloinforme}
+\fancyfoot[R]{\small\color{cgris}\thepage}
+\setlength{\headheight}{14pt}
+
+\newcommand{\portada}{%
+  \begin{center}
+  {\LARGE\bfseries\color{cazul}\tituloinforme}\\[6pt]
+  {\large\subtituloinforme}\\[4pt]
+  {\small\color{cgris}\fechainforme}
+  \end{center}\vspace{4pt}}
+
+% Cajas de color
+\tcbset{caja/.style={enhanced,boxrule=0pt,leftrule=3pt,arc=0pt,left=8pt,right=8pt,top=4pt,bottom=4pt,
+  before skip=8pt,after skip=8pt,fonttitle=\bfseries,coltitle=black,attach title to upper={\par\smallskip}}}
+\newtcolorbox{ejemplo}[1][Ejemplo]{caja,colback=cazul!6,colframe=cazul,title={#1}}
+\newtcolorbox{analogia}[1][Piénsalo así]{caja,colback=cnaranja!7,colframe=cnaranja,title={#1}}
+\newtcolorbox{aprendi}[1][Lo que me llevo]{caja,colback=cverde!8,colframe=cverde,title={#1}}
+\newtcolorbox{ojo}[1][Ojo]{caja,colback=crojo!6,colframe=crojo,title={#1}}
+
+% Toques de apuntes
+\newcommand{\quiero}{\textbf{\color{cazul}Qué quiero:} }
+\newcommand{\nose}{\textbf{\color{cnaranja}Qué no sé todavía:} }
+\newtcolorbox{cuentas}{enhanced,boxrule=0pt,leftrule=1.5pt,arc=0pt,colback=cgris!6,colframe=cgris,
+  left=12pt,right=8pt,top=4pt,bottom=4pt,before skip=8pt,after skip=8pt,before upper={\setlength{\parskip}{4pt}}}
+\newlist{pasos}{enumerate}{1}
+\setlist[pasos]{label=\textbf{\color{cazul}\arabic*.},itemsep=3pt,leftmargin=2em}
+
+\newenvironment{fuentes}{\par\medskip\footnotesize\color{cgris}\sloppy\textbf{De dónde salen las cifras:} }{\par}
+
+% Etiqueta de color para estados o categorías: \etiqueta{cazul}{OE}
+\newcommand{\etiqueta}[2]{\tikz[baseline=(e.base)]\node[rounded corners=2pt,fill=#1!15,draw=#1,inner sep=2pt,font=\small\bfseries] (e) {#2};}
+
+\tikzset{
+  bloque/.style={rounded corners=3pt,draw=#1,fill=#1!8,align=center,text width=3.5cm,minimum height=1.4cm,line width=0.8pt},
+  bloque/.default=cazul,
+  flecha/.style={->,>={Stealth[length=2.2mm]},line width=0.8pt}}
+\pgfplotsset{informe/.style={width=0.8\linewidth,height=5cm,axis lines=left,ymajorgrids,grid style={cgris!20},
+  tick label style={font=\footnotesize},label style={font=\footnotesize},legend style={font=\footnotesize,draw=none}}}
+
+\begin{document}
+\portada
+
+\subsection*{En cuatro frases}
+\begin{enumerate}
+  \item Mi robot compra Bitcoin (BTC) cuando el precio baja. Si la caída sigue, sigue comprando.
+  \item Le puse un máximo de compras abiertas a la vez, el \textbf{cupo}, que sube y baja con el valor de la cuenta.
+  \item Hoy, con 3.000 dólares (USD), el cupo es de \textbf{10 compras}.
+  \item En las simulaciones, con este tope la cuenta casi nunca se quema, pero igual puede bajar de la mitad.
+\end{enumerate}
+
+\section{El problema}
+
+\quiero que una caída larga no me deje sin cuenta.
+
+El robot deja compras encargadas a distintos precios. A cada encargo le digo \textbf{Orden en Espera (OE)}. Cuando el precio baja hasta ahí, la compra se hace y pasa a ser una \textbf{Orden Abierta (OA)}. Cada compra es de 0,01 BTC, y si una llega a perder 250 USD la vendo igual. A eso le digo \textbf{pérdida máxima}.
+
+\begin{cuentas}
+Supongamos que el precio cae fuerte, termino con 20 OA y todas llegan a su pérdida máxima:
+\[ 20 \times 250 = 5.000 \text{ USD} \]
+Mi cuenta tiene 3.000. No alcanza.
+\end{cuentas}
+
+\section{La regla}
+
+Entonces limito cuántas OA puedo tener a la vez.
+
+\begin{analogia}
+Es como el aforo de un local: cuando está lleno no entra nadie más, pero no echo a los que ya están adentro.
+\end{analogia}
+
+\begin{cuentas}
+Sea $Z$ = valor de la cuenta (lo ya cobrado, más lo que van ganando o perdiendo las OA).\\
+Sea $P$ = pérdida máxima por compra (250 USD).\\
+Sea $f$ = qué parte de la cuenta acepto arriesgar (hoy $0{,}85$).
+\[ \text{cupo} = \left\lfloor \frac{f \times Z}{P} \right\rfloor \]
+Los signos $\lfloor\ \rfloor$ significan quedarse con la parte entera.
+\end{cuentas}
+
+\needspace{8\baselineskip}
+Por ejemplo:\footnote{Si compro de a más de 0,01 BTC, la pérdida máxima crece en la misma proporción y el cupo baja.}
+\begin{center}\small
+\begin{tabular}{@{}lrr@{}}
+\toprule
+La cuenta vale ($Z$) & $f \times Z / P$ & Cupo \\
+\midrule
+3.600 USD & 12,24 & 12 \\
+3.000 USD (hoy) & 10,20 & 10 \\
+2.100 USD & 7,14 & 7 \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+Así el cupo se achica solo cuando la cuenta va mal.
+
+\section{Qué hace el robot cuando se llena}
+
+\begin{center}
+\begin{tikzpicture}
+  \node[bloque,text width=4.2cm] (a) {\textbf{Hay puesto libre}\\deja OE encargadas};
+  \node[bloque=cnaranja,text width=4.2cm,right=32mm of a] (b) {\textbf{Cupo lleno}\\no deja ninguna OE};
+  \draw[flecha] ([yshift=3mm]a.east) -- node[above,font=\footnotesize]{se compra} ([yshift=3mm]b.west);
+  \draw[flecha] ([yshift=-3mm]b.west) -- node[below,font=\footnotesize]{se vende una} ([yshift=-3mm]a.east);
+\end{tikzpicture}
+\end{center}
+
+Cuando las OA llegan al cupo:
+\begin{pasos}
+  \item Elimina todas las OE.
+  \item No pone nuevas.
+  \item No cierra ninguna OA. Cada una sigue hasta venderse con ganancia o llegar a su pérdida máxima.
+  \item Cuando una OA se cierra, queda un puesto libre y las OE vuelven.
+\end{pasos}
+
+\begin{ejemplo}[Lo probé en la cuenta de práctica]
+Bajé el cupo a 2 a propósito. Al llenarse, el robot retiró sus 51 OE y no puso nuevas. Apenas se liberó un puesto, repuso 50.
+\end{ejemplo}
+
+\begin{ojo}
+El tope no es un muro. Si el precio salta y se ejecutan varias OE antes de que el robot alcance a borrarlas, puedo quedar con más OA que el cupo. Además, si opero varios activos, cada uno calcula su cupo con toda la cuenta y los riesgos se suman. La demo usa solo BTC.
+\end{ojo}
+
+\needspace{9\baselineskip}
+\section{Cuánto protege}
+
+Lo medí en un simulador: BTC, cuenta de 3.000 USD, un año por simulación y sin costos de comprar y vender. ``Se quema'' es quedar en cero o que el bróker\footnote{La empresa a través de la que compro y vendo. Si las pérdidas son muy grandes, cierra las compras por su cuenta.} cierre todo. ``Baja de la mitad'' es que en algún momento la cuenta valga menos de 1.500 USD.
+
+\begin{center}\small
+\begin{tabular}{@{}lrrr@{}}
+\toprule
+Valor de $f$ & Se quema & Baja de la mitad & Ganancia media al año \\
+\midrule
+\textbf{0,50 a 0,99} (aquí estoy) & 0\,\% & 18\,\% & +783 USD \\
+1,03 a 1,48 & 5\,\% & 28\,\% & +1.108 USD \\
+1,52 a 3,0 & 17\,\% & 34\,\% & +1.242 USD \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+Subir $f$ sube la ganancia promedio, cada vez menos, y empiezan a aparecer cuentas quemadas.
+
+La tabla mezcla robots con 40 a 180 soportes (los precios donde dejo compras encargadas). Yo uso 180. Con algo más parecido a lo mío, la cuenta bajó de la mitad en 27 de cada 100 simulaciones, y en 59 de cada 100 cuando el futuro simulado partía en 2025.
+
+\begin{aprendi}
+El tope me sirve para seguir vivo. No me asegura que no voy a pasar un año malo.
+\end{aprendi}
+
+\nose
+\begin{itemize}
+  \item Cuánto cambia todo esto con los costos de comprar y vender.
+  \item Si pasa lo mismo con otros activos.
+  \item Si conviene que $f$ dependa de cómo viene la cuenta. Lo estoy probando y todavía no tengo resultado.
+\end{itemize}
+
+\begin{fuentes}
+\path{scripts/reglas_ordenes.py}, \path{scripts/config.py}, \path{docs/plans/x5v4_reglas_ordenes.md}, \path{X5/verificaciones_v4/P3_resultados.md} y, para las cifras con 180 soportes, \path{X5/verificaciones_v4/informe_historia_cifras.py}.
+\end{fuentes}
+\end{document}

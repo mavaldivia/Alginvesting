@@ -2981,3 +2981,12 @@ Mauricio: aprobó con "hazlos".
 Claude: commit `743cb58` con el código en `x5v4-q2-tope-cuenta` (rama nueva en origin) y commit `52ad36b` con README, `CLAUDE.md`, `decisiones.md`, `done.md`, `todos.md` y `records.md` en `master`. El README marca Q2 como hecho en la rama, sin mezclar. Quedó sin subir `.claude/`, `X5/X5V4.pdf` y `graphify-out/`. El repo quedó en `master`; para correr Q3 hay que estar en la rama de Q2.
 Mauricio: invocó `/guardar` otra vez para registrar este tramo.
 (Cierre: 2026-12-08 15:21)
+
+## SECCIÓN 369
+Mauricio: pidió un informe en LaTeX de 12 a 15 páginas con todo X5 v4 contado como una historia, en lenguaje muy simple, con ejemplos y analogías, para alguien que estudió ingeniería y no está en el proyecto.
+Claude: escribió `X5/X5V4_historia.tex`/`.pdf` (14 páginas), con cifras nuevas calculadas por `X5/verificaciones_v4/informe_historia_cifras.py` y el estado de la demo al 2026-12-08 (veredicto: esperar). Q3 seguía corriendo y no se tocó.
+Claude: avisó tres cosas: las zonas de riesgo promedian 40 a 180 soportes y producción usa 180 (con eso se baja de la mitad bastante más seguido); la prueba del estado de hoy con futuro pegado al azar casi no podía encontrar señal; y falta comparar la demo con el simulador en los mismos días. Preguntó si dejar la primera y la tercera como to dos (sin respuesta aún).
+Mauricio: sin haberlo leído, el informe le pareció visualmente mucho mejor que lo habitual. Pidió una skill `/documentar_latex` con esa base: lenguaje sencillo, agradable, con ejemplos y analogías, como si él mismo documentara, sin IA. Eligió la voz en primera persona con analogías, con toques de sus apuntes ("Qué quiero", "Sea Z", pasos numerados).
+Claude: creó la skill global `~/.claude/skills/documentar_latex/` (`SKILL.md`, `plantilla.tex`, `preferencias.md`, donde se acumulan sus comentarios) y la anotó en `_contexto_global/skills_summary.md`. La probó con una muestra de 3 páginas: `docs/informes/tope_ordenes_abiertas.pdf`.
+Mauricio: conforme ("perfecto").
+(Cierre: 2026-12-08 21:10)
