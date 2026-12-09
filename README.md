@@ -254,6 +254,7 @@ python scripts/X2_fundamentals.py --forzar
 ---
 
 ## Changelog
+- **2026-12-09** — docs(x5-v4): registro de sesión de Q3 con la regla descartada y corridas largas en otro terminal
 - **2026-12-09** — docs(x5-v4): Q3 cerrado (la regla según la cuenta se descarta), informes actualizados y to dos P6 y P7
 - **2026-12-08** — docs(x5-v4): informe de la v4 contado en simple, muestra de /documentar_latex y registro de sesión
 - **2026-12-08** — docs(x5-v4): registro de sesión de Q2 con el código en rama aparte y los documentos en master
