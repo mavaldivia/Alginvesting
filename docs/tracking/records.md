@@ -2990,3 +2990,11 @@ Mauricio: sin haberlo leído, el informe le pareció visualmente mucho mejor que
 Claude: creó la skill global `~/.claude/skills/documentar_latex/` (`SKILL.md`, `plantilla.tex`, `preferencias.md`, donde se acumulan sus comentarios) y la anotó en `_contexto_global/skills_summary.md`. La probó con una muestra de 3 páginas: `docs/informes/tope_ordenes_abiertas.pdf`.
 Mauricio: conforme ("perfecto").
 (Cierre: 2026-12-08 21:10)
+
+## SECCIÓN 370
+Mauricio: invocó `/guardar` al cierre de la sesión anterior; `update-push` pidió confirmar la rama porque no era master. Eligió subir a la rama `x5v4-q2-tope-cuenta`.
+Claude: antes de commitear vio que otra sesión había pasado la carpeta a master (cerraba la comparación del tope) y que el commit había caído en master local. No subió nada y preguntó; Mauricio eligió subirlo a master. Push `e24014a` (informe, muestra, script de cifras, README y bitácora); los cambios sin guardar de la otra sesión quedaron fuera.
+Mauricio: pidió actualizar lo que correspondiera. Claude: leyó el resultado de `[X5V4-Q3]` (`Q_resultados.md`): ninguna variante gana, la regla según la cuenta se descarta y `[X5V4-Q4]` también. Actualizó `X5V4_historia.tex` (portada, mapa, sección 9 con la tabla de resultados, próximos pasos, ideas en pausa y resumen; 15 páginas) y la muestra `tope_ordenes_abiertas.tex`.
+Mauricio: aceptó agregar a los to dos las dos cosas pendientes del informe. Claude: agregó `[X5V4-P7]` (rehacer las zonas de riesgo con 160 a 180 soportes, `[NW]`, 2,45) y `[X5V4-P6]` (comparar la demo con el simulador en los mismos días, 1,50) a `todos.md`. Para P6 anotó que los zips de la demo no traen los soportes de cada día (el archivo se pisa cada 15 minutos): hay que reconstruirlos o guardar una copia horaria desde `X1_demo.py`.
+Pendiente: `20_q3_regla_cuenta.py` sigue sin commitear; vive en la rama `x5v4-q2-tope-cuenta` porque importa `REGLAS_CUENTA`.
+(Cierre: 2026-12-09 07:37)

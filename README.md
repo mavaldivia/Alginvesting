@@ -36,7 +36,7 @@ Detalle de cada ítem en [`docs/tracking/todos.md`](docs/tracking/todos.md), sec
 | **D. Soportes** | D1 a D4 | Aprende el `η_t` óptimo y decide si X0 y los parámetros lentos siguen |
 | **E. Ritmos y examen** | E1 y E2 | Fija C0, C1 y C2 y prueba todo con cuenta continua |
 | **F. Producción** | F1 a F6 | X1 usa la receta, demo, real, otros activos, límite de órdenes en X1 y, en acciones, si los fundamentales explican cuánto invertir (F6, por hacer) |
-| **Q. Dinamismo según la cuenta** | Q1 (hecho: regla de 3 variantes y criterio anotados antes de calcular), Q2 (hecho: regla en el simulador, en la rama `x5v4-q2-tope-cuenta`, sin mezclar a master), Q3 y Q4 (por hacer, en el Mac) | Prueba en el simulador un tope de Órdenes Abiertas que baja si la cuenta cae desde su mejor punto y sube con techo si viene ganando; solo si le gana a la fija pasa a X1 en demo |
+| **Q. Dinamismo según la cuenta** | Q1 y Q2 (hechos: regla de 3 variantes con su criterio, y la regla en el simulador, en la rama `x5v4-q2-tope-cuenta`, sin mezclar a master), Q3 (hecho: ninguna variante le ganó a la fija, se descartó), Q4 (descartado) | Probó en el simulador un tope de Órdenes Abiertas que baja si la cuenta cae desde su mejor punto y sube con techo si viene ganando: protege más pero cede ganancia, así que no pasa a X1 |
 
 ---
 
@@ -254,6 +254,7 @@ python scripts/X2_fundamentals.py --forzar
 ---
 
 ## Changelog
+- **2026-12-09** — docs(x5-v4): Q3 cerrado (la regla según la cuenta se descarta), informes actualizados y to dos P6 y P7
 - **2026-12-08** — docs(x5-v4): informe de la v4 contado en simple, muestra de /documentar_latex y registro de sesión
 - **2026-12-08** — docs(x5-v4): registro de sesión de Q2 con el código en rama aparte y los documentos en master
 - **2026-12-08** — docs(x5-v4): Q2 cerrado con el tope según la cuenta en el simulador (rama x5v4-q2-tope-cuenta, sin mezclar a master) y registro de sesión

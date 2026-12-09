@@ -65,3 +65,8 @@ importa `cargar`, `puntaje` y `mejor_celda` del 13; resultados en `B5_resultados
 El 19 prueba la red evaluadora (`[X5V4-C4]`): una red de propagación hacia adelante `(s_t, h_t, y)` → ΔP&L, mayor caída y casi quemar, contra los árboles de `[X5V4-C2]` en los mismos pliegues (se importa `16_c2_rivales.py`); 3 tamaños × 3 regularizaciones × 3 semillas, con el tramo interno de corte por tiempo. Resultados en `C4_resultados.md`, tablas `c4_*.csv` en `resources/x5/v4_c2/`; unos 4 minutos.
 
     caffeinate -i python X5/verificaciones_v4/19_c4_evaluadora.py
+
+El 20 compara el tope según cómo viene la cuenta (reglas A, B y C de `[X5V4-Q1]`) contra la fija de la demo sobre las mismas iteraciones de `BTCUSD_s0` (`[X5V4-Q3]`): `correr` simula (reanudable, 4 configuraciones por iteración, unos 8 h con 7 procesos para 10.000) y `analizar` aplica el criterio de cuatro condiciones con bootstrap en bloques de mes. Vive en la rama `x5v4-q2-tope-cuenta` porque importa `REGLAS_CUENTA` (aún no está en `master`); resultados en `Q_resultados.md`, tablas en `resources/x5/v4_q3/`.
+
+    caffeinate -i python X5/verificaciones_v4/20_q3_regla_cuenta.py correr --semilla 0 --n 10000 --procesos 7
+    caffeinate -i python X5/verificaciones_v4/20_q3_regla_cuenta.py analizar --semilla 0

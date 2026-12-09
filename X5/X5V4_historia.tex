@@ -62,7 +62,7 @@
 \begin{center}
 {\LARGE\bfseries\color{cazul} X5 v4: la historia hasta ahora}\\[6pt]
 {\large Un robot que compra en las caídas, y el intento de enseñarle a cambiar de marcha}\\[4pt]
-{\small\color{cgris} Proyecto Alginvesting. Estado al 8 de diciembre de 2026.}
+{\small\color{cgris} Proyecto Alginvesting. Estado al 9 de diciembre de 2026.}
 \end{center}
 
 \vspace{4pt}
@@ -75,7 +75,7 @@ Esto es lo que contaría si me preguntas en qué estoy. No necesitas conocer el 
   \item Para averiguarlo revisamos a fondo un simulador y \textbf{simulamos más de medio millón de años} de operación.
   \item Encontramos \textbf{una perilla que de verdad importa}: cuántas compras se permiten abiertas a la vez. Con un máximo razonable, en las simulaciones la cuenta casi nunca se quema.
   \item No encontramos que \textbf{mirar el mercado de hoy} sirva para mover las perillas. Probamos varias formas y no apareció.
-  \item Hoy el robot corre en una cuenta de práctica con ese máximo puesto, y en paralelo probamos otra idea: que las perillas dependan de \textbf{cómo viene la cuenta}, no de lo que haga el mercado.
+  \item Hoy el robot corre en una cuenta de práctica con ese máximo puesto. Probé además que las perillas dependan de \textbf{cómo viene la cuenta}, no del mercado, y tampoco le ganó a dejarlas fijas.
 \end{enumerate}
 
 \subsection*{El mapa del viaje}
@@ -87,7 +87,7 @@ Esto es lo que contaría si me preguntas en qué estoy. No necesitas conocer el 
   \node[h=cverde,right=4mm of b] (c) {\textbf{3. Medir el riesgo}\\encontramos la perilla};
   \node[h=crojo,right=4mm of c] (d) {\textbf{4. Leer el mercado}\\no apareció señal};
   \node[h=camarillo,below=8mm of d] (e) {\textbf{5. Demo en vivo}\\corriendo};
-  \node[h=camarillo,left=4mm of e] (f) {\textbf{6. Mirar la propia cuenta}\\probando ahora};
+  \node[h=crojo,left=4mm of e] (f) {\textbf{6. Mirar la propia cuenta}\\descartado};
   \node[h=cgris,left=4mm of f] (g) {\textbf{7. Otros activos, costos, redes}\\pendiente};
   \draw[->] (a)--(b); \draw[->] (b)--(c); \draw[->] (c)--(d); \draw[->] (d)--(e); \draw[->] (e)--(f); \draw[->] (f)--(g);
 \end{tikzpicture}
@@ -548,11 +548,11 @@ Si algo quema la cuenta una vez cada 20 años, pasar cuatro semanas sin quemarse
 \end{ojo}
 
 %% =============================================================== 9
-\section{Lo que estoy probando ahora: mirar la propia cuenta}
+\section{Lo último que probé: mirar la propia cuenta}
 
 Si el mercado no avisa nada, queda una fuente de información que sí conozco con certeza: \textbf{cómo me está yendo}. La idea es de sentido común: si la cuenta viene mal, protegerse; si viene bien, arriesgar un poco más. No hay que adivinar nada.
 
-Hoy el cupo ya sube y baja con el valor de la cuenta. Lo nuevo es que también mire \textbf{cuánto se ha caído desde su mejor momento}. En la versión completa (B), la fracción parte en 0,85, sube hasta 1,0 cuando voy ganando 20\,\% y baja hasta 0,50 cuando me he caído 30\,\% desde el máximo. La variante A protege igual pero nunca sube; la C es como A, pero llega al mínimo con solo 15\,\% de caída:
+Hoy el cupo ya sube y baja con el valor de la cuenta. Lo nuevo era que también mirara \textbf{cuánto se ha caído desde su mejor momento}. En la versión completa (B), la fracción parte en 0,85, sube hasta 1,0 cuando voy ganando 20\,\% y baja hasta 0,50 cuando me he caído 30\,\% desde el máximo. La variante A protege igual pero nunca sube; la C es como A, pero llega al mínimo con solo 15\,\% de caída:
 
 \begin{center}\small\setlength{\tabcolsep}{4.5pt}
 \begin{tabular}{@{}lrrrr@{}}
@@ -567,20 +567,44 @@ Cuenta en 3.600, en su máximo & 12 & 12 & 14 & 12 \\
 \end{tabular}
 \end{center}
 
-\begin{analogia}
-Es \textbf{achicar la apuesta en la mala racha} y subirla con mesura en la buena, con las reglas decididas antes de sentarse a la mesa.
-\end{analogia}
-
-Para no engañarnos, el criterio para declarar ganadora una variante quedó escrito \textbf{antes de calcular}. Debe cumplir las cuatro condiciones:
+Para no engañarnos, el criterio para declarar ganadora a una variante quedó escrito \textbf{antes de calcular}. Tenía que cumplir las cuatro condiciones:
 \begin{enumerate}
   \item Ganar más que la fija en promedio, con un margen que no se explique por azar.
   \item Cero cuentas quemadas.
   \item No empeorar en más de un punto las veces que se baja de la mitad.
   \item Ganar más en al menos 3 de los 4 años.
 \end{enumerate}
-Y la que gane debe volver a ganar con universos nuevos que no haya visto.
 
-\textbf{Estado hoy:} la regla ya está en el simulador y con pruebas; la comparación está corriendo mientras escribo. \textbf{No hay resultado todavía.} La duda razonable es esta: cuando la cuenta cae suele ser porque el precio está barato, y justo ahí la regla compra menos. Proteger puede salir caro.
+\subsection*{El resultado}
+
+Lo corrí en 10.000 años simulados de Bitcoin, cada uno con las cuatro versiones del cupo (40.000 simulaciones). Cambia solo el cupo; lo demás es idéntico. La fija es la de la demo.
+
+\begin{center}\small\setlength{\tabcolsep}{5pt}
+\begin{tabular}{@{}lrrrr@{}}
+\toprule
+ & Se quema & Baja de la mitad & Ganancia media (USD) & Años malos (USD) \\
+\midrule
+La fija de la demo & 0 & 22,6\,\% & $+970$ & $-2.090$ \\
+A: solo protege & 0 & 18,1\,\% & $+880$ & $-1.805$ \\
+B: protege y sube & 0 & 20,5\,\% & $+946$ & $-1.919$ \\
+C: protege rápido & 0 & 15,8\,\% & $+840$ & $-1.709$ \\
+\bottomrule
+\end{tabular}
+\end{center}
+{\footnotesize\color{cgris}``Años malos'' es el promedio del 10\,\% de los años con peor resultado. Los soportes van de 40 a 180, como en las zonas de la sección 6; con 180, como el robot real, ``baja de la mitad'' sería más alto.\par}
+
+\textbf{Ninguna variante cumple las cuatro condiciones, así que la regla se descarta.} Hace lo que promete, pero cuesta más de lo que protege:
+\begin{itemize}
+  \item La cuenta baja de la mitad entre 2 y 7 puntos menos veces, y los años malos duelen entre 171 y 381 USD menos.
+  \item A cambio, la ganancia media baja entre 24 y 131 USD al año, y la diferencia no se explica por azar.
+  \item Ganó más que la fija solo en 1 o 2 de los 4 años, y uno de ellos fue 2025, el año con más cuentas cerca de quemarse.
+\end{itemize}
+
+\begin{aprendimos}[Lo que me llevo]
+La sospecha era justa: cuando la cuenta cae suele ser porque el precio está barato, y justo ahí la regla compra menos. \textbf{Protegerse no sale gratis.} Descarté también llevarla a la demo.
+\end{aprendimos}
+
+Valen las salvedades de siempre: solo Bitcoin, unos cuatro años, y esos mismos años ya los habían usado pruebas anteriores. Lo que no medí es si la variante B, la que menos ganancia cede por cada punto de protección, le gana a simplemente bajar el cupo fijo. Son unas 2 horas por cada cupo que se pruebe.
 
 %% =============================================================== 10
 \section{Lo que queda por probar y hacia dónde va}
@@ -588,8 +612,8 @@ Y la que gane debe volver a ganar con universos nuevos que no haya visto.
 \subsection{Lo de las próximas semanas}
 
 \begin{enumerate}
-  \item \textbf{Leer la comparación de la cuenta propia.} Si una variante gana las cuatro condiciones, se lleva a la demo. Si ninguna gana, se descarta y se anota.
   \item \textbf{Mirar la demo} semana a semana y decidir cada peldaño.
+  \item \textbf{Comparar la demo con el simulador} en los mismos días (más abajo).
   \item \textbf{Rehacer la tabla de colores solo con 160 a 180 soportes}, aprovechando la tercera tanda, antes de subir de nivel.
 \end{enumerate}
 
@@ -614,6 +638,7 @@ Una red que \emph{decida} las perillas & Se retoma solo si otro activo o la demo
 Aprender qué soportes sirven & Apoyado en que el total es la suma de las partes. Es la pista que más me intriga: en las pruebas, dónde quedan los soportes pesó más que las perillas. \\
 Una sola receta de verdad & Que el robot use el mismo archivo de reglas que el simulador. Hoy son dos copias vigiladas por pruebas. \\
 ¿Jubilar a X0? & Compararlo contra una regla pareja y contra el azar, con muchos más meses. Antes, arreglar su forma de poner nota. \\
+Un cupo que se mueve con la cuenta & Probado y descartado. Solo falta ver si la variante B le gana a simplemente bajar el cupo fijo (unas 2 horas por cupo probado); lo retomo si lo pido. \\
 Tres ritmos de decisión & Operar con ajustes frecuentes, soportes cada cierto tiempo y parámetros del mapa muy de vez en cuando. \\
 Examen final & Todo el sistema operando de corrido contra la mejor configuración fija, una sola vez. \\
 \bottomrule
@@ -625,7 +650,7 @@ Examen final & Todo el sistema operando de corrido contra la mejor configuració
 \begin{center}
 \begin{tikzpicture}[font=\footnotesize,>={Stealth[length=2mm]},line width=0.8pt,
   p/.style={rounded corners=3pt,draw=#1,fill=#1!9,text width=12.5cm,align=left,inner sep=5pt}]
-  \node[p=camarillo] (a) {\textbf{Ahora.} Sobrevivir: freno puesto, demo corriendo, comparación de la cuenta propia.};
+  \node[p=camarillo] (a) {\textbf{Ahora.} Sobrevivir: freno puesto y demo corriendo. Mirar la propia cuenta, probado y descartado.};
   \node[p=cazul,below=4mm of a] (b) {\textbf{Después.} Confiar en los números: costos, demo contra simulador, 180 soportes.};
   \node[p=cazul,below=4mm of b] (c) {\textbf{Luego.} Ampliar: más activos y, en acciones, los datos de cada empresa.};
   \node[p=cgris,below=4mm of c] (d) {\textbf{Si aparece señal.} Redes, soportes aprendidos y, recién ahí, la ``caja automática'' completa.};
@@ -644,6 +669,7 @@ El proyecto cambió de carácter. Partió buscando un cerebro que adivinara el m
   \item Sin tope, una fracción importante de las cuentas simuladas se quema. Con tope hasta 1,0, prácticamente ninguna.
   \item El año de mercado pesa más que cualquier perilla.
   \item El freno funciona en la cuenta demo.
+  \item Un cupo que se achica cuando la cuenta cae protege, pero cede más ganancia de la que cuida.
 \end{itemize}
 \end{aprendimos}
 
@@ -659,7 +685,7 @@ El proyecto cambió de carácter. Partió buscando un cerebro que adivinara el m
 \begin{itemize}
   \item Cuánto se gana de verdad, con costos incluidos y con los soportes del robot.
   \item Si algo de esto vale para otro activo.
-  \item Si mirar la propia cuenta mejora el resultado.
+  \item Si esa regla le gana a simplemente bajar el cupo fijo.
   \item Cómo se comporta en un año que no se parezca a ninguno de los cuatro que tenemos.
 \end{itemize}
 \end{ojo}
