@@ -32,7 +32,7 @@ Detalle de cada ítem en [`docs/tracking/todos.md`](docs/tracking/todos.md), sec
 |---|---|---|
 | **A. Recolector** | A1 a A7 (hechos: 50.000 iteraciones de BTCUSD recolectadas y revisadas) | `X4_v4_recolector` simula como X1, sortea iteraciones, guarda todo y junta los datos |
 | **B. Datos** | B1 a B5 (hechos; B5, pesar los futuros por parecido al estado de hoy, no le ganó a la fija y se descartó) | Define `s_t` y `h_t`, arma las tablas y separa entrenamiento de prueba |
-| **C. Parámetros rápidos** | C1a a C1e, C2 y C3 (hechos: el estado de hoy no mejora a la mejor fija y el techo con futuro conocido no es alcanzable), C4 (la red que evalúa empata en ΔP&L y pierde en mayor caída y casi quemar contra los árboles; falta decidir si la sección sigue), C5 y C6 (en pausa) | Mide el techo, entrena la red que evalúa y la que decide, y verifica en el simulador |
+| **C. Parámetros rápidos** | C1a a C1e, C2 y C3 (hechos: el estado de hoy no mejora a la mejor fija y el techo con futuro conocido no es alcanzable), C4 (la red que evalúa empata en ΔP&L y pierde en mayor caída y casi quemar contra los árboles, también en la ronda 3; la sección se detiene y C4 se repite con un activo nuevo, una acción), C5 y C6 (en pausa) | Mide el techo, entrena la red que evalúa y la que decide, y verifica en el simulador |
 | **D. Soportes** | D1 a D4 | Aprende el `η_t` óptimo y decide si X0 y los parámetros lentos siguen |
 | **E. Ritmos y examen** | E1 y E2 | Fija C0, C1 y C2 y prueba todo con cuenta continua |
 | **F. Producción** | F1 a F6 | X1 usa la receta, demo, real, otros activos, límite de órdenes en X1 y, en acciones, si los fundamentales explican cuánto invertir (F6, por hacer) |
@@ -254,6 +254,7 @@ python scripts/X2_fundamentals.py --forzar
 ---
 
 ## Changelog
+- **2026-12-10** — docs(x5-v4): ronda 3 de la red evaluadora C4 (no gana, la sección de redes se detiene hasta tener un activo nuevo)
 - **2026-12-10** — docs(x5): informe de X5 rehecho con lo aprendido en la v4 y to do X5-1 con la lectura pendiente
 - **2026-12-09** — docs(x5-v4): registro de sesión de Q3 con la regla descartada y corridas largas en otro terminal
 - **2026-12-09** — docs(x5-v4): Q3 cerrado (la regla según la cuenta se descarta), informes actualizados y to dos P6 y P7

@@ -1151,3 +1151,23 @@ Pre-registro: (1) cada configuración se compara contra la actual (`A`=3, `facto
 **Elección de tamaño (Claude):** 10.000 de 50.000 iteraciones, porque el intervalo remuestrea ~46 meses de `t2` y eso, no el número de iteraciones, limita la precisión; la corrida completa eran ~16 h. Regla de parada anotada antes de correr: extender solo si el resultado quedaba en el límite; no quedó.
 
 **Abierto (no probado):** si B (la que menos cede, ~12 USD por punto de casi quema) le gana a simplemente bajar el tope fijo no se midió; en `P4_resultados.md` la fija cede ~16 USD por punto con parámetros sorteados. Se medirían fijas con tope menor sobre las mismas iteraciones (~2 h por tope) si Mauricio lo pide.
+
+## 2026-12-10 — X5V4-C4, ronda 3: criterio anotado antes de calcular
+
+**Decisión (Mauricio, a propuesta de Claude):** hacer una ronda 3 de la red evaluadora en vez de detener la sección. Cambia solo la regularización y la forma de elegir; entradas, pliegues, rival (árboles de `[X5V4-C2]`) y criterio de victoria no cambian.
+
+**Qué cambia:** `alpha` pasa a 10, 30 y 100 (10 era el borde de la grilla de la ronda 2 y el mejor afuera), con los mismos 3 tamaños de capas y 3 semillas. El ajuste ya no se elige con el tramo final de `t` (eligió `alpha` 1, que afuera rindió peor) sino con validación cruzada por bloques de tiempo anidada: dentro del entrenamiento de cada pliegue externo (2 bloques) se entrena con un bloque y se valida con el otro, en los dos sentidos; error = error cuadrático medio de las tres salidas estandarizadas, promediado entre pliegues internos y semillas; gana el de menor error. El bloque de validación externo no entra en la elección. Cada pliegue externo puede elegir un ajuste distinto, y las medidas se calculan con esas predicciones.
+
+**Criterio de victoria (el de la ronda 2):** la red gana si supera a los árboles en R² del ΔP&L, R² de la mayor caída y AUC de casi quemar con todas las filas juntas y, en cada medida, en al menos 2 de los 3 bloques.
+
+**Límite anotado antes de calcular:** los 3 bloques ya mostraron en la ronda 2 que `alpha` 10 rinde mejor afuera; esta ronda no es un examen virgen aunque la elección sea anidada. Ajustes de red probados en total: 9 (ronda 1) + 27 (ronda 2) + 27 (ronda 3, 9 de ellos repiten `alpha` 10).
+
+**Si pierde:** se detiene la sección de redes y no hay ronda 4 en BTCUSD; se vuelve a probar `[X5V4-C4]` cuando haya datos recolectados de un activo nuevo, una acción (por ejemplo TSLA). **Si gana:** no pasa sola a `[X5V4-C5]`; Mauricio decide, con el diagnóstico dentro de la iteración (ronda 2: la red ordena las 5 configuraciones igual que los árboles).
+
+## 2026-12-10 — X5V4-C4, ronda 3: la red tampoco gana; la sección de redes se detiene
+
+**Resultado (Claude):** con `alpha` de 10, 30 y 100 y ajuste elegido por validación cruzada anidada por bloques de tiempo, la red empata en ΔP&L (R² 0,3739 contra 0,3741, gana 1 de 3 bloques) y pierde en mayor caída (0,1555 contra 0,2662, 0 bloques) y en casi quemar (AUC 0,7887 contra 0,8323, 1 bloque). Por el criterio anotado antes: **no gana**. Detalle en `X5/verificaciones_v4/C4_resultados.md`.
+
+**Por qué no es un problema de la elección:** ningún ajuste de la grilla cumple el criterio ni mirando afuera; el mejor fijo (128×64×32, `alpha` 10) da 0,407 / 0,254 / AUC 0,797, bajo los árboles en mayor caída y en AUC. La elección anidada es ruidosa (eligió `alpha` 10, 100 y 30 según el pliegue) y la red ordena peor que los árboles las 5 configuraciones de una iteración (R² 0,034 contra 0,108 en ΔP&L).
+
+**Decisión (según lo anotado antes, Mauricio):** la sección de redes (`[X5V4-C5]`, `[X5V4-C6]`, `[X5V4-D1]` a `[X5V4-D4]`) se detiene; no hay ronda 4 en BTCUSD. Se retoma repitiendo `[X5V4-C4]` con un activo nuevo, una acción (por ejemplo TSLA), cuando `[X5V4-F4]` tenga sus datos recolectados. Ajustes de red probados en total en `[X5V4-C4]`: 63.

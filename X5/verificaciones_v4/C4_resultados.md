@@ -25,8 +25,27 @@ El ajuste (tamaño de capas y regularización) se eligió por el error en el tra
 - **Ronda 1**: el tramo interno que corta el entrenamiento se separó al azar por `id`. La red perdió en las tres medidas y los tres bloques (mejor `128x64x32`: R² 0,221, 0,153 y AUC 0,798). El error interno (0,35) era mucho mejor que el de afuera:
   las iteraciones vecinas en `t` comparten estado y soportes, así que ese tramo no detectaba el sobreajuste.
 - **Ronda 2** (la de arriba): tramo interno por tiempo (15 % más reciente del entrenamiento, con un hueco del 1 % antes) y regularización `alpha` de 1e-4, 1 y 10 (la penalización de scikit-learn se reparte por lote: 1e-4 casi no regulariza). El criterio no cambió.
-- **No se eligió con el bloque de validación**, pero se ve que `alpha` = 10 queda mejor allá afuera (ΔP&L 0,40 a 0,41; mayor caída hasta 0,254 con `128x64x32`; AUC 0,80): sigue perdiendo en AUC y en mayor caída, y ganar en ΔP&L exigiría un criterio de elección que no estaba escrito. Una ronda 3 con ese criterio es opción de Mauricio, no se hizo.
+- **No se eligió con el bloque de validación**, pero se ve que `alpha` = 10 queda mejor allá afuera (ΔP&L 0,40 a 0,41; mayor caída hasta 0,254 con `128x64x32`; AUC 0,80): sigue perdiendo en AUC y en mayor caída, y ganar en ΔP&L exigiría un criterio de elección que no estaba escrito. Eso motivó la ronda 3 (abajo).
 - Entre semillas la dispersión es chica (ΔP&L ±0,02, AUC ±0,01), así que el resultado no es suerte de inicialización.
+
+## Ronda 3 (2026-12-10): tampoco gana
+
+Script: `caffeinate -i python X5/verificaciones_v4/21_c4_ronda3.py` (CSV `c4_r3_*.csv` en `resources/x5/v4_c2/`). Criterio y límites anotados antes en `decisiones.md` (2026-12-10); mismo criterio de victoria que la ronda 2. Cambios: `alpha` de 10, 30 y 100 (3 tamaños × 3 semillas) y ajuste elegido por validación cruzada anidada por bloques de tiempo dentro del entrenamiento de cada pliegue, sin mirar el bloque de validación.
+
+| Medida | Árboles | Red elegida (anidada) | Δ | Bloques que gana (de 3) |
+|---|---|---|---|---|
+| ΔP&L (R²) | 0,3741 | 0,3739 | −0,0001 | 1 |
+| mayor caída (R²) | 0,2662 | 0,1555 | −0,1108 | 0 |
+| casi quemar (AUC) | 0,8323 | 0,7887 | −0,0436 | 1 |
+
+Veredicto por el criterio escrito: **no gana** (empata en ΔP&L, pierde en las otras dos). Por bloque (red / árboles): ΔP&L 0,341 / 0,346, 0,371 / 0,425, 0,380 / 0,342; mayor caída −0,336 / −0,277, 0,357 / 0,531, 0,213 / 0,315; AUC 0,900 / 0,891, 0,905 / 0,922, 0,853 / 0,862.
+
+- **La elección anidada es ruidosa**: eligió 64×64 con `alpha` 10, 100 y 30 según el pliegue; el error anidado casi no distingue entre ajustes (por ejemplo 0,604 a 0,665 en el primer pliegue).
+- **No es culpa de la regla de elección**: ningún ajuste de la grilla, ni mirando afuera, cumple el criterio. El mejor fijo (128×64×32, `alpha` 10) da R² 0,407 en ΔP&L (+0,033, solo informativo) pero 0,254 en mayor caída (contra 0,266) y AUC 0,797 (contra 0,832). Los demás están en 0,17 a 0,24 y AUC 0,78 a 0,80.
+- **Ordena peor las 5 configuraciones de una iteración** que los árboles: R² dentro de iteración 0,034 en ΔP&L y 0,230 en mayor caída (árboles 0,108 y 0,406); elegir con la red gana +184 USD contra +406 de los árboles (techo +777). Con `alpha` fuerte la red aplana el efecto de `y`.
+- Ajustes de red probados en total: 63 (9 + 27 + 27, con 9 repetidos de `alpha` 10).
+
+**Consecuencia (decidida antes de calcular):** la sección de redes se detiene; no hay ronda 4 en BTCUSD. Se vuelve a probar `[X5V4-C4]` cuando haya datos recolectados de un activo nuevo, una acción (por ejemplo TSLA).
 
 ## Diagnóstico para `[X5V4-C5]` (no entra en el criterio): ¿ordena bien las 5 configuraciones de una iteración?
 
