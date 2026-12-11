@@ -1189,3 +1189,13 @@ Pre-registro: (1) cada configuración se compara contra la actual (`A`=3, `facto
 **Resultado (Claude):** con N de 160 a 180 (`s1` + `s2`, 60.385 simulaciones) las zonas quedan verde nivel 0 a 14 (quema 0 %), amarilla 15 a 21 (1 a 7 %) y roja 22 a 100 (12 a 30 %); antes la amarilla llegaba al nivel 28. El nivel 10 sigue en verde; la casi quema del verde sube a 13 a 31 % (antes 13 a 24 %). Todas las quemadas salen de los futuros de 2022 y 2025. Detalle en `X5/verificaciones_v4/P7_resultados.md`.
 
 **Decisión (Mauricio):** el techo de demo baja de 26 a 21 (tope 1,235, cupo 14 con equity 3.000 y pérdida máxima 250); el techo para cuenta real sigue en 14. Aplicado en `PASOS_NIVEL` (`X1_demo.py`), el comentario de zonas de `config.py`, `docs/plans/x5v4_p5_demo.md` y README. `NIVEL_RIESGO` sigue en 10; en Windows los cambios entran cuando se haga `git pull` y se reinicie X1 con `correr`.
+
+## 2026-12-11 — X5-1: X5 cambia de meta y se cierra su sección del TO DO
+
+**Contexto:** `x5_informe.pdf` (2026-12-09, sección 6). En BTCUSD no apareció dinamismo: ni el estado del mercado, ni los futuros parecidos a hoy, ni la regla según la cuenta, ni las redes le ganaron a la configuración fija con tope.
+
+**Decisión:** (Mauricio, aceptando las recomendaciones de Claude) (1) se reemplaza "X5 solo vale si hay dinamismo" (2026-11-22): primero el control de riesgo, ya en demo; dinamismo solo si aparece señal en otro activo o en la demo; (2) techo para plata real: nivel 14 (tope 1,0), confirma lo del 2026-12-10; (3) siguiente activo ETHUSD y después las acciones; (4) respaldar `X5_otros/` fuera del Mac. (Claude, técnico) no se archiva nada en `X5/archivo/` por ahora; pérdida máxima 250; no se prueban más peldaños en BTCUSD; el bloque intocable sigue desde 2026-04-01, pero BTCUSD ya lo vio y el examen limpio es la demo hacia adelante; el spread se mide en la demo antes de plata real; el modo `--x5` de X4 y los residuos se borran sin apuro (`[X5-6]`).
+
+**Razón:** el tope es lo único firme; la casi quema (23 % en promedio en la zona verde, 31 % cerca del nivel 14, `P7_resultados.md`) depende del año de mercado y nada del estado de hoy lo anticipa.
+
+**Descartado:** cerrar X5 por completo; mantener la meta "dinamismo o nada".

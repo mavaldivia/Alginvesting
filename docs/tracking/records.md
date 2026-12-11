@@ -3030,3 +3030,10 @@ Claude: explicó en simple (el nivel es la perilla `NIVEL_RIESGO`; nivel 10 = to
 Mauricio: dijo "hagámoslo".
 Claude: aplicó `PASOS_NIVEL = (10, 14, 18, 21)` en `X1_demo.py` (test del techo ajustado, 16 pasan), el comentario de zonas en `config.py`, `docs/plans/x5v4_p5_demo.md`, README y el ítem `[P5]`; anotó el resultado en `decisiones.md`, movió `[X5V4-P7]` a `done.md` y actualizó el grafo. En Windows los cambios entran con `git pull` y reinicio de X1; la demo sigue en nivel 10.
 (Cierre: 2026-12-10 22:50)
+
+## SECCIÓN 375
+Mauricio: invocó `/todos NW`, eligió primero la red decisora (`[X5V4-C5]`), preguntó si la evaluadora (`[C4]`) no estaba lista, y luego pasó a `[X5-1]`.
+Claude: explicó que `[C5]` depende de `[C4]`, hecho en BTCUSD pero abierto porque la red no le ganó al modelo simple. Para `[X5-1]` redujo las decisiones del informe a 4 de Mauricio, con una recomendación en cada una, y resolvió las técnicas.
+Mauricio: aceptó todas las recomendaciones.
+Claude: registró la decisión (X5 pasa a ser primero control de riesgo; dinamismo solo con señal en otro activo o en la demo; techo real nivel 14; sigue ETHUSD y después acciones; respaldar `X5_otros/`), cerró `[X5-1]` y la sección X5 del TO DO, pasó `[X5-2]` y `[X5-6]` a X5_V4 y actualizó `CLAUDE.md` y la memoria. Queda pendiente el respaldo, de Mauricio.
+(Cierre: 2026-12-11 12:53)
