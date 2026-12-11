@@ -48,7 +48,7 @@ HORAS_SIN_ERRORES = 6  # los errores de arranque salen en las primeras horas
 # [X5V4-P5] Umbrales de docs/plans/x5v4_p5_demo.md (propuesta de Claude, pendiente de aprobación).
 INTERVALO_MUESTRA_S = 60
 DIAS_ENTREGA_AUTO = 7
-PASOS_NIVEL = (10, 14, 18, 22, 26)  # techo de demo: 26
+PASOS_NIVEL = (10, 14, 18, 21)  # techo de demo: 21, fin de la zona amarilla con N de 160 a 180 (`[X5V4-P7]`)
 FRACCION_SUBIR = 0.60  # para subir, el equity no puede bajar de este % del capital de referencia
 FRACCION_BAJAR = 0.50  # el colchón: la mitad del capital
 DIAS_PASO = 28

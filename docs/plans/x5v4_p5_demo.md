@@ -30,11 +30,12 @@ Se cambia en `scripts/config.py` de Windows (sin commitear), se reinicia X1 con 
 |---|---|---|---|---|---|
 | 1 (parte aquí) | 10 | 0,85 | 10 | verde | 0 % |
 | 2 | 14 | 0,99 | 11 | verde (techo) | 0 % |
-| 3 | 18 | 1,13 | 13 | amarilla | ~2 % |
-| 4 | 22 | 1,27 | 15 | amarilla | ~5 a 8 % |
-| 5 | 26 | 1,41 | 16 | amarilla (techo demo) | ~8 % |
+| 3 | 18 | 1,13 | 13 | amarilla | ~1 a 7 % |
+| 4 | 21 | 1,235 | 14 | amarilla (techo demo) | ~7 % |
 
-Techo propuesto: **26 en demo**, **14 en cuenta real** (lo último sin quema en la simulación). La decisión de pasar a real es tuya.
+Techo: **21 en demo** (fin de la zona amarilla; el 22 en adelante es roja, el 26 quema 16 % en su tramo), **14 en cuenta real** (lo último sin quema en la simulación). La decisión de pasar a real es tuya.
+
+Zonas rehechas el 2026-12-10 con N de 160 a 180 soportes (el robot usa 180; `P7_resultados.md`): antes el techo de demo era 26 y la amarilla llegaba al nivel 28 (con N de 40 a 180). Con 160 a 180 la casi quema del verde es 13 a 31 % (antes 13 a 24 %): en el nivel 10, la cuenta baja de la mitad del capital en 1 de cada 4 años simulados. Eso es lo que dispara el veredicto BAJAR, así que puede aparecer sin que algo esté roto.
 
 ## Cuándo subir un paso
 
@@ -52,4 +53,4 @@ Se sube solo si las **4 semanas seguidas** en el paso actual cumplen todo:
 
 ## Qué no prueba este proceso
 
-Cuatro semanas por paso no detectan una quema de 2 a 9 % anual (`P3_resultados.md`), y la demo no tiene costo real. Subir pasos sin problemas en demo **no** prueba que el nivel sea seguro en real; por eso el techo de real queda en 14. Con una sola cuenta y un solo año de mercado, la zona amarilla se usa para ver el comportamiento, no para validar la quema.
+Cuatro semanas por paso no detectan una quema de 1 a 7 % anual (`P7_resultados.md`), y la demo no tiene costo real. Subir pasos sin problemas en demo **no** prueba que el nivel sea seguro en real; por eso el techo de real queda en 14. Con una sola cuenta y un solo año de mercado, la zona amarilla se usa para ver el comportamiento, no para validar la quema.

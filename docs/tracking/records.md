@@ -3018,3 +3018,15 @@ Claude: mostró los 3 próximos pendientes `[NW]` (bloqueados por dependencias) 
 Mauricio: corrió el script completo y avisó que terminó.
 Claude: la red no gana: empata en ΔP&L (R² 0,3739 contra 0,3741) y pierde en mayor caída (0,156 contra 0,266) y en casi quemar (AUC 0,789 contra 0,832). Ningún ajuste de la grilla cumple el criterio ni mirando afuera, la elección anidada es ruidosa y la red ordena peor que los árboles las 5 configuraciones. Dejó el resultado en `C4_resultados.md` y `decisiones.md`, y actualizó el ítem `[X5V4-C4]` y la nota de la sección en `todos.md`; el ítem sigue pendiente hasta repetirlo con un activo nuevo (`[X5V4-F4]`).
 (Cierre: 2026-12-10 22:17)
+
+## SECCIÓN 374
+Mauricio: pidió los TO DO [NW], eligió la sección X5_V4_pausa y preguntó si `[X5V4-C4]` quedó descartado hasta tener una acción como TSLA. Luego pidió seguir con el siguiente y eligió `[X5V4-P7]`.
+Claude: confirmó que `[C4]` está en pausa (perdió dos rondas; se repite con TSLA cuando `[F4]` tenga datos) y que `[C5]` y `[C6]` quedan bloqueados por dependencia; ofreció `[P7]` o `[X5-1]` y recomendó `[P7]`.
+Claude: revisó cómo se calcularon las zonas de `NIVEL_RIESGO` (`15_p3_quema.py`, `P3_resultados.md`), corrió el control de calidad de `BTCUSD_s2` (48 OK, 0 fallas) y propuso un criterio antes de calcular: `s1` + `s2` con N de 160 a 180, verde quema ≤ 0,5 %, amarilla ≤ 10 %, roja sobre 10 %, con chequeos por año, mitades de N y contra `s0`.
+Mauricio: aprobó el criterio.
+Claude: anotó el criterio en `decisiones.md`, escribió `X5/verificaciones_v4/22_p7_zonas.py` (22 s) y `P7_resultados.md`. Resultado: nivel 10 sigue verde; la amarilla pasa de nivel 15 a 28 a 15 a 21; el nivel 26 queda en roja (16 % de quema en su tramo); techo de real sigue en 14; todas las quemas salen de 2022 y 2025. Propuso bajar el techo de demo de 26 a 21.
+Mauricio: pidió que le explicara mejor lo hecho, lo detectado y la recomendación, y qué es el nivel 10.
+Claude: explicó en simple (el nivel es la perilla `NIVEL_RIESGO`; nivel 10 = tope 0,85 = cupo de 10 Órdenes Abiertas con equity 3.000 y pérdida máxima 250) y recomendó bajar el techo de demo a 21 y dejar el de real en 14.
+Mauricio: dijo "hagámoslo".
+Claude: aplicó `PASOS_NIVEL = (10, 14, 18, 21)` en `X1_demo.py` (test del techo ajustado, 16 pasan), el comentario de zonas en `config.py`, `docs/plans/x5v4_p5_demo.md`, README y el ítem `[P5]`; anotó el resultado en `decisiones.md`, movió `[X5V4-P7]` a `done.md` y actualizó el grafo. En Windows los cambios entran con `git pull` y reinicio de X1; la demo sigue en nivel 10.
+(Cierre: 2026-12-10 22:50)

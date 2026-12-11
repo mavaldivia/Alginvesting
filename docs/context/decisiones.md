@@ -1171,3 +1171,21 @@ Pre-registro: (1) cada configuración se compara contra la actual (`A`=3, `facto
 **Por qué no es un problema de la elección:** ningún ajuste de la grilla cumple el criterio ni mirando afuera; el mejor fijo (128×64×32, `alpha` 10) da 0,407 / 0,254 / AUC 0,797, bajo los árboles en mayor caída y en AUC. La elección anidada es ruidosa (eligió `alpha` 10, 100 y 30 según el pliegue) y la red ordena peor que los árboles las 5 configuraciones de una iteración (R² 0,034 contra 0,108 en ΔP&L).
 
 **Decisión (según lo anotado antes, Mauricio):** la sección de redes (`[X5V4-C5]`, `[X5V4-C6]`, `[X5V4-D1]` a `[X5V4-D4]`) se detiene; no hay ronda 4 en BTCUSD. Se retoma repitiendo `[X5V4-C4]` con un activo nuevo, una acción (por ejemplo TSLA), cuando `[X5V4-F4]` tenga sus datos recolectados. Ajustes de red probados en total en `[X5V4-C4]`: 63.
+
+## 2026-12-10 — X5V4-P7: criterio de las zonas de riesgo con 160 a 180 soportes (anotado antes de calcular)
+
+**Decisión (Mauricio aprobó la propuesta de Claude):** rehacer las zonas de `NIVEL_RIESGO` solo con N de 160 a 180 (el robot usa 180; las zonas de `[X5V4-P3]` promedian N de 40 a 180).
+
+**Datos:** `BTCUSD_s1` y `BTCUSD_s2` juntas (misma pérdida máxima 150 a 400; topes hasta 3,0 y 4,0), solo iteraciones con N de 160 a 180. `s2` pasó el control de calidad (48 OK, 3 avisos, 0 fallas). `BTCUSD_s0` (pérdida máxima 100 a 300) no se mezcla: segunda mirada hasta tope 1,0 con pérdida máxima 150 a 300.
+
+**Zonas** (quema por tramo de tope, todas las pérdidas máximas juntas; tramos de 0,25 y de 0,125 para ubicar bordes; mínimo 300 simulaciones por tramo): verde = quema ≤ 0,5 % (`QUEMA_OK` de `[X5V4-P3]`); amarilla = de 0,5 % a 10 %; roja = más de 10 %. Casi quema y ganancia media se informan, no definen zonas.
+
+**Robustez:** (1) quema por año de `t2`; un tramo es frágil si más del 70 % de sus cuentas quemadas sale de un solo año. (2) Repetir con N 160 a 170 y N 171 a 180; si la zona cambia entre mitades, es inestable. (3) Contra `s0`: el borde verde debe coincidir dentro de un tramo.
+
+**Qué decide cada resultado:** (a) el nivel 10 (tope 0,85) sigue en verde si su tramo cumple quema ≤ 0,5 %; si no, se propone como partida el nivel más alto que cumpla y decide Mauricio. (b) El plan de subir a ~26 (tope 1,41) cambia si algún tramo hasta ese tope pasa de 10 % de quema; se propone un techo más bajo. (c) Techo para cuenta real = tope más alto que sigue verde (hoy 1,0, nivel 14). (d) Se entrega la tabla nueva junto a la actual y los cambios propuestos al comentario de `config.py` y a los umbrales de `docs/plans/x5v4_p5_demo.md`; `NIVEL_RIESGO` no se toca.
+
+## 2026-12-10 — X5V4-P7: zonas con 160 a 180 soportes y techo de demo en 21
+
+**Resultado (Claude):** con N de 160 a 180 (`s1` + `s2`, 60.385 simulaciones) las zonas quedan verde nivel 0 a 14 (quema 0 %), amarilla 15 a 21 (1 a 7 %) y roja 22 a 100 (12 a 30 %); antes la amarilla llegaba al nivel 28. El nivel 10 sigue en verde; la casi quema del verde sube a 13 a 31 % (antes 13 a 24 %). Todas las quemadas salen de los futuros de 2022 y 2025. Detalle en `X5/verificaciones_v4/P7_resultados.md`.
+
+**Decisión (Mauricio):** el techo de demo baja de 26 a 21 (tope 1,235, cupo 14 con equity 3.000 y pérdida máxima 250); el techo para cuenta real sigue en 14. Aplicado en `PASOS_NIVEL` (`X1_demo.py`), el comentario de zonas de `config.py`, `docs/plans/x5v4_p5_demo.md` y README. `NIVEL_RIESGO` sigue en 10; en Windows los cambios entran cuando se haga `git pull` y se reinicie X1 con `correr`.

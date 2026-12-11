@@ -177,7 +177,7 @@ Otros/                   # Fuera de foco hoy: docs supersedidos, Alginvesting_ba
 | `T_UPDATE_O0` | 15 (min) | Cadencia de flush del `conjunto_N` a `resources/conjuntos_N/` en producción |
 | `T_UPDATE_CICLO_X0` | 60 (min) | Cadencia de refresco de data/X2/X3/distancias en producción |
 | `N_MAX_MODELS` | `len(VALORES)` (7) | Tope de combos corriendo a la vez en el pool de procesos compartido (None/0 = sin tope) |
-| `NIVEL_RIESGO` | 10 (de 0 a 100) | Tope de Órdenes Abiertas de X1 con un solo número: `TOPE_OA_FRACCION` = 0,5 + 3,5 × nivel / 100. Zonas: verde 0–14 (sin quema simulada), amarilla 15–28, roja 29+. X1 lo aplica por activo desde `[X5V4-P2]` (probado en demo, en `master`); `TOPE_OA_FRACCION = None` lo apaga |
+| `NIVEL_RIESGO` | 10 (de 0 a 100) | Tope de Órdenes Abiertas de X1 con un solo número: `TOPE_OA_FRACCION` = 0,5 + 3,5 × nivel / 100. Zonas: verde 0–14 (sin quema simulada), amarilla 15–21, roja 22+ (con N de 160 a 180 soportes, `[X5V4-P7]`). X1 lo aplica por activo desde `[X5V4-P2]` (probado en demo, en `master`); `TOPE_OA_FRACCION = None` lo apaga |
 | `X5V4_FECHA_INTOCABLE` | 2026-04-01 | X5 v4: las iteraciones con `t` desde esta fecha son el examen final (se usa una sola vez); el resto se parte en `X5V4_BLOQUES_VALIDACION` = 3 bloques de tiempo |
 | `FECHA_INICIAL` | 2022-01-01 | Inicio de la ventana de precios usada para buscar soportes |
 | `VALORES_TICKS` | `['BTCUSD']` | Activos de los que X0 descarga ticks a `Data_ticks/` (lista vacía = ninguno) |
@@ -254,6 +254,7 @@ python scripts/X2_fundamentals.py --forzar
 ---
 
 ## Changelog
+- **2026-12-10** — feat(x5-v4): zonas de riesgo con 160 a 180 soportes y techo de demo en 21 (P7)
 - **2026-12-10** — docs(x5-v4): ronda 3 de la red evaluadora C4 (no gana, la sección de redes se detiene hasta tener un activo nuevo)
 - **2026-12-10** — docs(x5): informe de X5 rehecho con lo aprendido en la v4 y to do X5-1 con la lectura pendiente
 - **2026-12-09** — docs(x5-v4): registro de sesión de Q3 con la regla descartada y corridas largas en otro terminal

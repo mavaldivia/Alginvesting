@@ -170,7 +170,7 @@ def test_evaluar_paso_con_errores_nuevos_no_sube():
 
 
 def test_evaluar_paso_en_el_techo_de_demo_no_sube_mas():
-    _, veredicto = X1_demo.evaluar_paso(_filas_sanas(), _estado(DESDE, nivel=26), '', AHORA)
+    _, veredicto = X1_demo.evaluar_paso(_filas_sanas(), _estado(DESDE, nivel=21), '', AHORA)
     assert veredicto == 'TECHO'
 
 
