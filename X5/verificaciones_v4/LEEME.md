@@ -70,3 +70,7 @@ El 20 compara el tope según cómo viene la cuenta (reglas A, B y C de `[X5V4-Q1
 
     caffeinate -i python X5/verificaciones_v4/20_q3_regla_cuenta.py correr --semilla 0 --n 10000 --procesos 7
     caffeinate -i python X5/verificaciones_v4/20_q3_regla_cuenta.py analizar --semilla 0
+
+El 21 compara la demo con el simulador en los mismos días (`[X5V4-P6]`): lee un zip de `resources/x1/entrega/` (compras y ventas del bróker, soportes de `cambios_{ACTIVO}.jsonl`, parámetros de `config.json`, tope de cada consola), corre `X4_v4_recolector` con los mismos soportes (cambiándolos cada hora) y el mismo tope, y compara compras y ventas por día, USD cerrados, Órdenes Abiertas máximas, cada compra emparejada (precio de compra contra soporte, ganancia) y el equity. Necesita `Data/` y `Data_minuto/` al día hasta la última hora del zip; escribe el detalle en `resources/x5/p6/`. Sin argumentos usa el zip más reciente y BTCUSD.
+
+    caffeinate -i python X5/verificaciones_v4/21_p6_demo_vs_simulador.py [zip] [activo]
