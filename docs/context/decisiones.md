@@ -1222,3 +1222,11 @@ Pre-registro: (1) cada configuración se compara contra la actual (`A`=3, `facto
 **Hallazgo:** `scripts/X5_sampleo_config.py` está calibrado para BTCUSD. La pérdida máxima (150 a 400 USD por lote mínimo) es 30 a 85 % de 0,01 BTC, pero más del 100 % de 0,1 ETH y 43 a 114 % de 1 TSLA (precios del 2026-12-11), así que casi nunca cortaría. Por eso `[X5V4-F4a]` va antes de recolectar. Además `14_biobjetivo.py`, `16_c2_rivales.py` y `17_c3_techo.py` tienen `BTCUSD_s0` fijo (`[X5V4-F4d]`).
 
 **Descartado:** meter X3 desde el inicio. Cambiaría el activo y las variables a la vez, y no se sabría cuál movió el resultado.
+
+## 2026-12-12 — `[X5V4-P6]` se pospone y ETHUSD/TSLA pasan primero
+
+**Decisión (Mauricio):** `[X5V4-P6]` (demo contra simulador) queda abierto y baja al final de la sección X5_V4, a la espera de más semanas de demo y de los ticks de esos días. `[X5V4-F4a]` pierde su `[dep: X5V4-P6]` y la secuencia de ETHUSD y TSLA parte de ahí.
+
+**Razón:** la primera corrida (3,7 días, `X5/verificaciones_v4/P6_resultados.md`) mostró que el simulador opera como la demo (ventas por día dentro de 1; OA 7 contra 6), así que no frena las pruebas en otros activos. La diferencia de ganancia (12 a 14 %, por el spread de compra y, sin probar, el atraso del trailing stop de X1) se entiende mejor con ticks, que Mauricio entregará más adelante.
+
+**Descartado:** cerrar P6 con 3,7 días de demo.

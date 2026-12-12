@@ -254,6 +254,7 @@ python scripts/X2_fundamentals.py --forzar
 ---
 
 ## Changelog
+- **2026-12-12** — docs(x5-v4): P6 corrido (el simulador opera como la demo) y pospuesto; ETHUSD y TSLA pasan primero
 - **2026-12-12** — docs(x5-v4): secuencia F4a a F4g para repetir C4 con ETHUSD y TSLA, y qué pasa con X2 y X3
 - **2026-12-11** — docs(x5-v4): datos de BTCUSD, ETHUSD y TSLA al día en el Mac, desbloquean P6 y F4
 - **2026-12-11** — docs(x5-v4): P6 con script que compara la demo con el simulador y F4 con ETHUSD y TSLA en paralelo
