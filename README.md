@@ -254,6 +254,7 @@ python scripts/X2_fundamentals.py --forzar
 ---
 
 ## Changelog
+- **2026-12-11** — refactor(x4): X5-6, X4 y config sin modo --x5 ni bloques del X5 anterior, docs recortadas a X4
 - **2026-12-11** — docs(x5): X5-1 cerrado, la meta pasa a control de riesgo y se cierra la sección X5
 - **2026-12-10** — feat(x5-v4): zonas de riesgo con 160 a 180 soportes y techo de demo en 21 (P7)
 - **2026-12-10** — docs(x5-v4): ronda 3 de la red evaluadora C4 (no gana, la sección de redes se detiene hasta tener un activo nuevo)

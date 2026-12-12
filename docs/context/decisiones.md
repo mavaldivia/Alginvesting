@@ -1199,3 +1199,14 @@ Pre-registro: (1) cada configuración se compara contra la actual (`A`=3, `facto
 **Razón:** el tope es lo único firme; la casi quema (23 % en promedio en la zona verde, 31 % cerca del nivel 14, `P7_resultados.md`) depende del año de mercado y nada del estado de hoy lo anticipa.
 
 **Descartado:** cerrar X5 por completo; mantener la meta "dinamismo o nada".
+
+## 2026-12-11 — X5-6: se borra del código compartido todo lo del X5 anterior
+
+**Decisión (Claude, por lo ya acordado en `[X5-1]`):** (1) `X4_backtester.py` pierde el modo `--x5` (store, explore/exploit, `x5_ctx` en los pasos B a F, marcadores `[MES_BT]`, `_cargar_config_x5`, `ejecutar_x5_ciclo`) y queda con una sola forma de correr: `--version`. Se conservan `R_TOPE_OA`, `SEMILLA_INTRAVELA`, `SEMILLA_BUSQUEDA`, `TIEMPO_MAX_BUSQUEDA_MIN` y el modo piloto (`SOPORTES_PRECALCULADOS`). (2) `config.py` pierde el bloque del macrobrain (`X5_*`, `CARPETA_X5`) y el de X5_alt (`CARPETA_X5_ALT`, `CARPETA_Q5`, `RUTA_ESTRUCTURA_C1`). (3) `documentacion.html` y `algoritmos.tex` se recortan a X4 (el PDF se recompiló con `tectonic`: de 39 a 19 páginas). (4) `X0_data_supports.py` solo cambia comentarios; `params_soporte` y `ruta_plot` quedan como parámetros opcionales que hoy nadie pasa.
+
+**Razón:** el X5 anterior vive en `X5_otros/` y su resumen en `X5/contexto_x5.md`; dejar el modo `--x5` en X4 confundía a quien leyera el código (los pasos B a F tenían ramas que ya no se podían ejecutar).
+
+**Descartado:** archivar los dos documentos largos en vez de recortarlos (se perdía la parte vigente de X4); borrar `params_soporte`/`ruta_plot` de X0 (cambio de interfaz sin ganancia hoy); reescribir de cero los planes de X2, X3 y X4 (solo llevan una nota arriba que dice que X5/X6 se refieren al X5 anterior).
+
+**Para relanzar algo de `X5_otros/`:** restaurar el bloque de `config.py` desde el commit anterior a este.
+

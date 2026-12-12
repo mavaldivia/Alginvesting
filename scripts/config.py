@@ -111,13 +111,13 @@ M_AFINADO = (100, 300)  # solo en vivo: barridos más finos tras converger con M
 M_SALTO = 60        # candidatos de salto por soporte libre, repartidos en todo [p_min, p_max] (sin respetar vecinos); 0 = solo búsqueda local entre vecinos
 
 # ─── X0 producción en vivo: cadencia de ciclos (reloj real) ───────────────────
-# Solo aplica a X0 en producción (--opcion 1/2, _ciclo_activo). Backtesting/X5
-# tienen su propia cadencia de recálculo en tiempo simulado (delta_recalculo_soportes
-# en resources/x4/version{V}/config_{V}.py, X5_RECALC_SOPORTES_CADA en X5), independiente.
+# Solo aplica a X0 en producción (--opcion 1/2, _ciclo_activo). El backtesting (X4)
+# tiene su propia cadencia de recálculo en tiempo simulado (delta_recalculo_soportes
+# en resources/x4/version{V}/config_{V}.py), independiente.
 T_UPDATE_O0 = 15         # minutos entre flushes del conjunto_N vigente a resources/conjuntos_N/
 T_UPDATE_CICLO_X0 = 60   # minutos entre refrescos de data H1/M1 + X2 + X3 + recálculo de distancias
 
-# X4/X5: tope de tiempo de cada búsqueda de soportes (cold start y recálculos cada delta_recalculo_soportes).
+# X4: tope de tiempo de cada búsqueda de soportes (cold start y recálculos cada delta_recalculo_soportes).
 # Al agotarse corta y conserva la mejor solución hallada; no hay barridos M_AFINADO (solo en vivo).
 # La fase gruesa (M_COARSE) tiene su propio tope; la fina (M) usa lo que quede hasta el total.
 X4_TIEMPO_MAX_BUSQUEDA_SOPORTES_MIN = 6
@@ -190,7 +190,7 @@ X3_VENTANAS = {
 
 # ─── Trading: ejecución y gestión de riesgo (X1) ──────────────────────────────
 
-# Parámetros por activo (formato alineado con config_x5). X1 los indexa por activo.
+# Parámetros por activo. X1 los indexa por activo.
 # A: umbral en USD con dos usos distintos según el punto de referencia Pi:
 #    - crear_ordenes_espera (O0→OE): Pi = precio del soporte, L = MIN_LOTAJES*UNITS
 #      (lotaje mínimo del activo, no depende de LOTAJES_M/lotaje configurado)
@@ -355,100 +355,9 @@ ICONOS_VALOR = {
 
 # ─── Modo de ejecución ────────────────────────────────────────────────────────
 # "est" → X1/X0/X4 usan los parámetros definidos en este archivo (estático).
-# "din" → X1/X0/X4 leen config/active_parameters.json generado por X5.
-#          Si model_status[activo] == "untrained" para un activo concreto,
-#          ese activo cae back a los valores de este archivo.
-#          La transición es por activo: BTCUSD puede estar en "din" mientras TSLA sigue en "est".
+# "din" → reservado para parámetros dinámicos (X5); hoy X0 y X1 solo implementan "est".
 
 TIPO_EJECUCION = "est"
-
-# ─── X5 — Backtester y surrogate model ───────────────────────────────────────
-
-CARPETA_X5 = BASE_DIR / 'resources' / 'x5'
-
-# Loop explore/exploit
-X5_EXPLORATION_RATE      = 0.30   # fracción de ciclos con params aleatorios
-X5_CAPITAL_BT            = 1_000_000  # capital virtual por activo (sin restricción de margen)
-X5_FREQ_REGISTRO_PERIODICO = 4    # snapshot periódico cada N velas H1 (si hay OA)
-X5_CKPT_INTERVAL         = 100    # guardar checkpoint cada N velas del ciclo actual
-X5_RECALC_SOPORTES_CADA  = 168    # actualizar soportes del bt cache cada N velas H1 (≈1 semana)
-X5_N_CICLOS_BT           = 20     # máx de ciclos de backtesting en --recolectar
-
-# Modo demo (--recolectar --demo)
-X5_DEMO_PLOTS       = True   # guardar PNG de precios + soportes en cada recálculo
-X5_DEMO_ABRIR_PLOTS = True   # además abrirlo en el visor del sistema al generarlo
-
-# Umbrales de modelo
-X5_MIN_TRADES_TRAIN      = 500    # mínimo de OC para entrenar (menor → untrained)
-X5_MIN_TRADES_FTT        = 5000   # a partir de aquí usa FT-Transformer en vez de LightGBM
-X5_MIN_TRAMOS_TRAIN      = 30     # mínimo de tramos cerrados para entrenar el head 'acumulado'
-                                   # (ver _construir_tramos en X5_macro_brain.py) — el n de
-                                   # tramos es ~1 orden de magnitud menor al de OC (cada tramo
-                                   # agrupa varios trades), así que el umbral es mucho más bajo
-
-# Reentrenamiento (modo LightGBM)
-X5_RETRAIN_EVERY_N_VELAS = 48     # reentrenamiento completo cada N velas H1 (≈2 días)
-
-# Dataset y ponderación temporal
-X5_WINDOW_TRAIN          = None   # None = todo el store; int = últimas N filas
-X5_LAMBDA_DECAY          = 0.001  # decay exponencial: peso = e^(-λ × días_antigüedad)
-                                   # 0.001 ≈ peso 0.5 para trades de ~700 días atrás
-
-# Features de precio (px_*): retorno % en ventanas de días calendario, ancladas
-# a timestamp_oe/oa de cada fila del store. Se calculan al vuelo desde Data/
-# (no se persisten en el store) para cubrir también las filas históricas.
-X5_VENTANAS_RETORNO_DIAS = [1, 3, 5, 10, 20]
-
-# Optuna (modo LightGBM): optimizador bayesiano de hiperparámetros — concentra
-# intentos en zonas prometedoras del espacio de parámetros.
-X5_N_OPTUNA_TRIALS       = 200    # intentos por inferencia (~10-30 seg con 200)
-
-# Gradient ascent (modo FTT): ajusta los parámetros de entrada para maximizar
-# el retorno predicho, propagando el gradiente hacia la entrada (no los pesos).
-X5_ASCENT_RESTARTS       = 10     # puntos de inicio aleatorios (para evitar óptimos locales)
-X5_ASCENT_STEPS          = 300    # pasos por punto de inicio
-X5_ASCENT_LR             = 0.01   # magnitud del paso
-
-# Airbag: anula la recomendación del modelo si el precio cayó demasiado en las últimas 4 velas
-X5_AIRBAG_THRESHOLD = {
-    'BTCUSD': 0.08, 'ETHUSD': 0.08,
-    'TSLA':   0.05, 'GOOGL':  0.05, 'NVDA': 0.05, 'AMZN': 0.05,
-}
-X5_N_MINIMO = {
-    'BTCUSD': 30, 'ETHUSD': 30,
-    'TSLA':   20, 'GOOGL':  20, 'NVDA': 20, 'AMZN': 20,
-}
-
-# Rangos de búsqueda — todos por activo
-# K, N_EXP, LAMBDA, A, B comparten el mismo rango entre activos (ajustable)
-X5_PARAM_RANGES = {
-    'K': {v: (0.5, 2.0) for v in ['BTCUSD', 'ETHUSD', 'TSLA', 'GOOGL', 'NVDA', 'AMZN']},
-    'N_EXP': {v: (0.5, 3.0) for v in ['BTCUSD', 'ETHUSD', 'TSLA', 'GOOGL', 'NVDA', 'AMZN']},
-    'LAMBDA': {v: (1/1000, 1/50) for v in ['BTCUSD', 'ETHUSD', 'TSLA', 'GOOGL', 'NVDA', 'AMZN']},
-    'A': {v: (2.0, 20.0) for v in ['BTCUSD', 'ETHUSD', 'TSLA', 'GOOGL', 'NVDA', 'AMZN']},
-    'B': {v: (0.5, 5.0) for v in ['BTCUSD', 'ETHUSD', 'TSLA', 'GOOGL', 'NVDA', 'AMZN']},
-    'n_sizes_ejecucion': {
-        'BTCUSD': (50, 200), 'ETHUSD': (50, 200),
-        'TSLA': (40, 180), 'GOOGL': (40, 180), 'NVDA': (40, 180), 'AMZN': (40, 180),
-    },
-    # Fijo en 1: X5 siempre opera a lotaje mínimo, no se explora/infiere.
-    'LOTAJES_M': {v: (1, 1) for v in ['BTCUSD', 'ETHUSD', 'TSLA', 'GOOGL', 'NVDA', 'AMZN']},
-    'PERDIDA_MAX': {v: (100, 300) for v in ['BTCUSD', 'ETHUSD', 'TSLA', 'GOOGL', 'NVDA', 'AMZN']},
-}
-
-# Festivos US (NYSE) — afectan patrones de volumen incluso en crypto
-X5_US_HOLIDAYS = [
-    '2022-01-17', '2022-02-21', '2022-04-15', '2022-05-30', '2022-06-20',
-    '2022-07-04', '2022-09-05', '2022-11-24', '2022-12-26',
-    '2023-01-02', '2023-01-16', '2023-02-20', '2023-04-07', '2023-05-29',
-    '2023-06-19', '2023-07-04', '2023-09-04', '2023-11-23', '2023-12-25',
-    '2024-01-01', '2024-01-15', '2024-02-19', '2024-03-29', '2024-05-27',
-    '2024-06-19', '2024-07-04', '2024-09-02', '2024-11-28', '2024-12-25',
-    '2025-01-01', '2025-01-20', '2025-02-17', '2025-04-18', '2025-05-26',
-    '2025-06-19', '2025-07-04', '2025-09-01', '2025-11-27', '2025-12-25',
-    '2026-01-01', '2026-01-19', '2026-02-16', '2026-04-03', '2026-05-25',
-    '2026-06-19', '2026-07-03', '2026-09-07', '2026-11-26', '2026-12-25',
-]
 
 # ─── Identidad de órdenes (compartido X0/X1) ─────────────────────────────────
 
@@ -468,14 +377,6 @@ def soporte_de_orden(orden) -> float:
             pass
     return round(orden.price_open, 2)
 
-
-# ─── X5_alt — versión alternativa y simplificada (paralela, no reemplaza X5) ──
-
-CARPETA_X5_ALT = BASE_DIR / 'resources' / 'x5_alt'
-# Variables de cada parámetro dinámico (C1) del backtesting inteligente; se edita a mano, versionado en git.
-RUTA_ESTRUCTURA_C1 = BASE_DIR / 'config' / 'estructura_c1.json'
-# Salida del backtesting inteligente (X4S_backtesting_inteligente.py): una carpeta por valor y vuelta.
-CARPETA_Q5 = CARPETA_X5_ALT / 'q5'
 
 # ─── X4 — Backtester ─────────────────────────────────────────────────────────
 X4_VERSION_ACTIVA = 'V1'

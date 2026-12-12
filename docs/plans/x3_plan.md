@@ -1,5 +1,7 @@
 # X3 Technical Features — Plan de implementación
 
+> **Nota 2026-12-11 (`[X5-6]`)**: las menciones a X5 y X6 de este plan se refieren al X5 anterior (cerebro macro), que quedó archivado en `X5_otros/` (resumen en `X5/contexto_x5.md`). X6 nunca se construyó; el X5 nuevo parte por control de riesgo. El resto del plan sigue vigente.
+
 ## 1. Objetivo
 
 `X3_technical_features.py` genera un snapshot de indicadores técnicos para cada activo en un instante de tiempo dado. Su output alimenta a X6 (cerebro macro).

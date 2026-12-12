@@ -1,5 +1,7 @@
 # X4 Backtester — Plan de implementación
 
+> **Nota 2026-12-11 (`[X5-6]`)**: las menciones a X5 y X6 de este plan se refieren al X5 anterior (cerebro macro), que quedó archivado en `X5_otros/` (resumen en `X5/contexto_x5.md`). X6 nunca se construyó; el X5 nuevo parte por control de riesgo. El resto del plan sigue vigente.
+
 > **Siglas de órdenes** (usadas en todo este documento):
 > - **OE** — Orden en Espera: buy limit colocada en un nivel de soporte, esperando que el precio baje hasta ella.
 > - **OA** — Orden Abierta: posición activa (la OE fue ejecutada, el precio tocó el soporte y entró la compra).

@@ -55,8 +55,6 @@
 
 - [ ] [NW] **[X5-2] Respaldo de `X5_otros/` fuera del Mac**: 635 MB; lo irrecuperable son `resources/x5_alt/q5/` (104 MB) y los PDF. Antes de mover o borrar nada. No se archiva ninguna pieza en `X5/archivo/` mientras no se retomen las redes. (I:7 C:2 H:8 → 3.74)
   - Mauricio: copiar `X5_otros/` a un disco externo o a la nube.
-- [ ] [NW] **[X5-6] Residuos del X5 anterior en archivos compartidos**: borrar el modo `--x5` de `X4_backtester.py` y el bloque del macrobrain de `config.py`, reescribir comentarios de `X0_data_supports.py`, recortar `docs/plans/documentacion.html` y `algoritmos.tex` a X4, y actualizar `vision.md`, `CLAUDE.md` y los planes de X2/X3/X4 (detalle en `X5/contexto_x5.md` §9). Sin apuro. (I:4 C:3 H:4 → 1.33)
-  - Claude: limpiar sin tocar las bitácoras (`records.md`, `decisiones.md`, `prompts.md`, `done.md`).
 
 ### X5_V4_pausa — redes, estado y soportes (en pausa)
 

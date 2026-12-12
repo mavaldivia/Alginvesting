@@ -3037,3 +3037,10 @@ Claude: explicó que `[C5]` depende de `[C4]`, hecho en BTCUSD pero abierto porq
 Mauricio: aceptó todas las recomendaciones.
 Claude: registró la decisión (X5 pasa a ser primero control de riesgo; dinamismo solo con señal en otro activo o en la demo; techo real nivel 14; sigue ETHUSD y después acciones; respaldar `X5_otros/`), cerró `[X5-1]` y la sección X5 del TO DO, pasó `[X5-2]` y `[X5-6]` a X5_V4 y actualizó `CLAUDE.md` y la memoria. Queda pendiente el respaldo, de Mauricio.
 (Cierre: 2026-12-11 12:53)
+
+## SECCIÓN 376
+Mauricio: Pidió `/todos NW`, eligió la sección X5_V4_pausa y el ítem `[X5V4-C4]`; al ver que estaba bloqueado preguntó cuál ítem no tenía dependencias. Decidió ir con `[X5-2]` y, apenas terminara, seguir con `[X5-6]`.
+Claude: Mostró los 3 próximos `[NW]` y las labores de C4 (ya corrido dos veces, no gana; se repite solo con un activo nuevo vía `[X5V4-F4]`). Indicó que `[X5-2]` (respaldo de `X5_otros/`, 635 MB) y `[X5-6]` eran los únicos `[NW]` sin `[dep]`, y que `[X5-2]` es labor solo de Mauricio, así que siguió con `[X5-6]` porque no toca `X5_otros/`.
+Claude: Ejecutó `[X5-6]`: `X4_backtester.py` sin modo `--x5` (1510 a 1012 líneas), `config.py` sin los bloques X5 y X5_alt, comentarios de `X0_data_supports.py` reescritos. Recortó `documentacion.html` y `algoritmos.tex` a X4 (PDF recompilado con tectonic, 39 a 19 páginas); actualizó `CLAUDE.md`, `vision.md` y puso una nota en los planes de X2, X3 y X4. 105 tests pasan antes y después; decisión anotada en `decisiones.md` y el ítem movido a `done.md`.
+Mauricio: Invocó `/guardar`.
+(Cierre: 2026-12-11 22:00)

@@ -444,7 +444,7 @@ def nuevo_optimizador_2(N: int, df_extremos: pd.DataFrame, conjunto_N: set,
     tiempo_limite_s: si se pasa, corta al agotarse (sin haber convergido necesariamente) y
       retorna el mejor dic_N hallado hasta ese punto — usado por el flujo en vivo de X0 para
       acotar cada bloque a T_UPDATE_O0 minutos. None (default) = sin límite, corre hasta
-      convergencia natural o los topes de max_iters/max_cambios (bt/X5).
+      convergencia natural o los topes de max_iters/max_cambios (bt).
     """
     if verbose:
         print(f'Iniciando optimizador | max_iters={max_iters} | N={N} | M={M}')
@@ -1225,7 +1225,7 @@ def _preparar_valor_N(valor: str, N: int, carpeta_data: Path,
     fecha_hora_max: datetime opcional. Si se pasa, modo backtesting — filtra datos hasta
                    esa fecha/hora y usa el cache _bt.json en lugar de producción.
     params_soporte: dict opcional {K, N_EXP, LAMBDA} que sobrescribe las globales de config.py.
-                    Lo usa X4 --x5 para calcular soportes con los params explorados del ciclo.
+                    Hoy ningún llamador lo pasa: X4 usa las globales de config.py.
     warm_start: si True (default), usa como solución inicial la solución previa del mismo
                 combo (valor, N) — cache bt con t* <= fecha_hora_max en backtesting, JSON de
                 producción si no. Con False parte de puntos aleatorios.
@@ -1344,7 +1344,7 @@ def _optimizar_y_guardar_valor_N(valor: str, N: int, prep: dict, ordenes_activas
     candidatos de exploración barata, 'fine' usa M) sobre prep['df_extremos']/
     prep['conjunto_N'], compartiendo tiempo_limite_s entre las fases pedidas (None =
     sin límite, corre a convergencia natural o hasta los topes MAX_ITERS/MAX_CAMBIOS —
-    el modo usado por bt/X5 vía _procesar_valor_N). Guarda el conjunto_N resultante en
+    el modo usado por bt vía _procesar_valor_N). Guarda el conjunto_N resultante en
     resources/conjuntos_N/ (producción) o en el cache bt (prep['es_bt']=True).
     """
     llave = f'{valor}_{N}'
@@ -1363,7 +1363,7 @@ def _optimizar_y_guardar_valor_N(valor: str, N: int, prep: dict, ordenes_activas
     deadline_abs = time.monotonic() + tiempo_limite_s if tiempo_limite_s is not None else None
     # Con presupuesto de tiempo (vivo), converger antes de agotarlo deja el resto ocioso y
     # el conjunto_N no cambia para X1: se barre con M cada vez mayor hasta agotar el bloque.
-    # bt/X5 (sin presupuesto) siguen cortando en la convergencia de las fases pedidas.
+    # bt (sin presupuesto) sigue cortando en la convergencia de las fases pedidas.
     Ms = [M_por_fase[fase] for fase in fases]
     n_base = len(Ms)
     if deadline_abs is not None and afinar:
@@ -1442,7 +1442,7 @@ def _procesar_valor_N(valor: str, N: int, carpeta_data: Path,
                       warm_start: bool = True, ruta_plot=None,
                       tiempo_limite_s: float = None, tope_fase_gruesa_s: float = None):
     """Worker para ProcessPoolExecutor: procesa un único par (valor, N) a convergencia
-    (o hasta los topes de seguridad MAX_ITERS/MAX_CAMBIOS). Usado por backtesting (X4/X5)
+    (o hasta los topes de seguridad MAX_ITERS/MAX_CAMBIOS). Usado por backtesting (X4)
     y, en producción, por la preparación horaria de _ciclo_activo. El flujo en vivo de
     bloques de 15 min NO pasa por acá — llama _preparar_valor_N/_optimizar_y_guardar_valor_N
     directo (ver _bloque_valor_N) para reusar la misma preparación entre varios bloques de
@@ -1453,12 +1453,12 @@ def _procesar_valor_N(valor: str, N: int, carpeta_data: Path,
     ordenes_abiertas_bt: en modo bt, precios de posiciones abiertas (OA) que no deben moverse.
                          Son buy limits que ya se ejecutaron y siguen activas en la simulación.
     params_soporte: dict opcional {K, N_EXP, LAMBDA} que sobrescribe las globales de config.py.
-                    Lo usa X4 --x5 para calcular soportes con los params explorados del ciclo.
+                    Hoy ningún llamador lo pasa: X4 usa las globales de config.py.
     warm_start: si True (default), usa como solución inicial la solución previa del mismo
                 combo (valor, N) — cache bt con t* <= fecha_hora_max en backtesting, JSON de
                 producción si no. Con False parte de puntos aleatorios.
     ruta_plot:  si se pasa, guarda ahí el gráfico de precios (t0 → tf) con los soportes
-                encontrados. Usado por el modo demo de X5, donde también aplica en bt.
+                encontrados. Hoy ningún llamador lo pasa (lo usaba el modo demo del X5 anterior).
     tiempo_limite_s: tope de la búsqueda completa (preparación + optimización). Al agotarse
                 conserva la mejor solución hallada y no corre los barridos M_AFINADO (solo en vivo).
                 None = sin tope, corre a convergencia o a los topes MAX_ITERS/MAX_CAMBIOS.

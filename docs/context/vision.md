@@ -268,16 +268,12 @@ X3_technical_features.py
 → indicadores técnicos y features de contexto operativo
 
 X4_backtester.py
-→ simulación histórica; fuente primaria de training data
+→ simulación histórica
 
-X5_model_training.py
-→ entrenamiento supervisado (retorno esperado, prob. pérdida, drawdown, duración)
+X5 (nuevo, en `X5/`)
+→ primero control de riesgo (tope de Órdenes Abiertas); parámetros dinámicos solo si aparece señal (ver `X5/contexto_x5.md` y la sección X5_V4 del TO DO)
 
-X6_macro_brain.py
-→ recomendación dinámica de parámetros
-
-config/active_parameters.json
-→ parámetros consumidos por X0 y X1
+(Los antiguos `X5_model_training.py`, `X6_macro_brain.py` y `config/active_parameters.json` ya no existen: el X5 anterior quedó archivado en `X5_otros/`.)
 
 ---
 
@@ -310,18 +306,18 @@ Respuestas a preguntas de arquitectura que condicionan el plan de visión.
 La lógica intra-vela (caso borde de abrir y cerrar orden dentro de la misma vela horaria) se nombra X1.5 para no desplazar la numeración del resto de la visión. Su scope está pendiente de evaluación — ver TO DO Visión en CLAUDE.md.
 
 ## Dónde corre X6 (Cerebro Macro)
-X6 corre en Windows por ahora, donde vive MT5. Idealmente compatible con Mac en el futuro (MT5 tiene librería Python que actualmente no funciona en macOS). La frecuencia de ejecución está por definir — ver TO DO Visión.
+Nota 2026-12-11: el X6 original no se construyó; el cerebro macro quedó en el X5 anterior (archivado) y hoy el X5 nuevo parte por control de riesgo. Cuando se pensó, X6 correría en Windows por ahora, donde vive MT5. Idealmente compatible con Mac en el futuro (MT5 tiene librería Python que actualmente no funciona en macOS). La frecuencia de ejecución está por definir — ver TO DO Visión.
 
 ## Datos de entrenamiento
 El training data proviene de todo lo disponible:
 - `Data/` (CSVs OHLCV desde 2024-01-01, trackeados en git)
 - Fuentes externas: yfinance, MT5, investing.com y cualquier otra librería o API razonable
-- El backtester (X4) será la fuente principal de ejemplos de trades históricos
+- El backtester (X4) y el simulador de X5 v4 son la fuente de ejemplos de trades históricos
 
 No hay registros recuperables de la cuenta real de enero (pérdida total, sin logs). El histórico empieza desde cero con simulaciones.
 
 ## Orden de construcción
-X2_fundamentals → X3_technical_features → X4_backtester → X5_model_training → X6_macro_brain
+X2_fundamentals → X3_technical_features → X4_backtester → X5 (nuevo)
 
 ---
 
