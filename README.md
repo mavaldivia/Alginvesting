@@ -254,6 +254,7 @@ python scripts/X2_fundamentals.py --forzar
 ---
 
 ## Changelog
+- **2026-12-11** — docs(x5-v4): datos de BTCUSD, ETHUSD y TSLA al día en el Mac, desbloquean P6 y F4
 - **2026-12-11** — docs(x5-v4): P6 con script que compara la demo con el simulador y F4 con ETHUSD y TSLA en paralelo
 - **2026-12-11** — refactor(x4): X5-6, X4 y config sin modo --x5 ni bloques del X5 anterior, docs recortadas a X4
 - **2026-12-11** — docs(x5): X5-1 cerrado, la meta pasa a control de riesgo y se cierra la sección X5
