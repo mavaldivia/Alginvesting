@@ -3061,3 +3061,10 @@ Claude: revisó los 6 parquets (sin nulos ni duplicados, OHLC coherente, hora y 
 Mauricio: pidió anotar en los to dos que hará `/clear` y volverá a los ítems.
 Claude: editó `docs/tracking/todos.md`: la labor de Mauricio en F4 quedó hecha y el bloqueo de P6 desbloqueado; siguiente paso de Claude: revisar el margen de TSLA en el simulador, correr `21_p6_demo_vs_simulador.py` y, si P6 dice que el simulador sirve, recolectar ETHUSD y TSLA.
 (Cierre: 2026-12-11 23:21)
+
+## SECCIÓN 379
+Mauricio: pidió `/todos main` y `/todos NW`; eligió la sección X5_V4_pausa y quiso ir con el ítem 1 (`[X5V4-C4]`, red evaluadora) con TSLA y ETHUSD. Preguntó qué pasa con la data de X2 y X3, que siente relevante en TSLA.
+Claude: `[X5V4-C3]` ya estaba en `done.md`, así que C4 no tenía bloqueo. Encontró que `s_t` son 5 variables sacadas solo de las velas H1 y que el X5 v4 no lee X2 ni X3. X2 parte el 2026-06-25, después del examen final (2026-04-01), y reconstruirlo hacia atrás sería mirar el futuro. De X3 solo está `ETHUSD.csv` en el Mac, y tres columnas dependen de soportes que en v4 se sortean. Recomendó partir con las 5 variables de siempre y probar X3 después.
+Mauricio: pidió detallar ese plan en los TO DOs, porque es lo próximo que hará en orden.
+Claude: reordenó P6 antes de F4 e insertó `[X5V4-F4a]` a `[X5V4-F4g]` con `[dep]` encadenados y etiqueta `[NW]`: rangos y margen, piloto de 500, recolección de 25.000, scripts por activo, tablas y separación, repetir C4, y X3 opcional. Dejó `[X5V4-F4]` como el ítem de demo y resto de acciones, y `[X5V4-C4]` apunta a F4f. Hallazgos: los rangos del sampleo están calibrados para BTCUSD (la pérdida máxima casi nunca cortaría en ETHUSD y TSLA) y `14_biobjetivo.py`, `16_c2_rivales.py` y `17_c3_techo.py` tienen `BTCUSD_s0` fijo. Decisión anotada en `decisiones.md`. Ningún ítem quedó completado.
+(Cierre: 2026-12-12 00:10)

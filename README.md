@@ -32,10 +32,10 @@ Detalle de cada ítem en [`docs/tracking/todos.md`](docs/tracking/todos.md), sec
 |---|---|---|
 | **A. Recolector** | A1 a A7 (hechos: 50.000 iteraciones de BTCUSD recolectadas y revisadas) | `X4_v4_recolector` simula como X1, sortea iteraciones, guarda todo y junta los datos |
 | **B. Datos** | B1 a B5 (hechos; B5, pesar los futuros por parecido al estado de hoy, no le ganó a la fija y se descartó) | Define `s_t` y `h_t`, arma las tablas y separa entrenamiento de prueba |
-| **C. Parámetros rápidos** | C1a a C1e, C2 y C3 (hechos: el estado de hoy no mejora a la mejor fija y el techo con futuro conocido no es alcanzable), C4 (la red que evalúa empata en ΔP&L y pierde en mayor caída y casi quemar contra los árboles, también en la ronda 3; la sección se detiene y C4 se repite con un activo nuevo, una acción), C5 y C6 (en pausa) | Mide el techo, entrena la red que evalúa y la que decide, y verifica en el simulador |
+| **C. Parámetros rápidos** | C1a a C1e, C2 y C3 (hechos: el estado de hoy no mejora a la mejor fija y el techo con futuro conocido no es alcanzable), C4 (la red que evalúa empata en ΔP&L y pierde en mayor caída y casi quemar contra los árboles, también en la ronda 3; la sección se detiene y C4 se repite con ETHUSD y TSLA en F4f), C5 y C6 (en pausa) | Mide el techo, entrena la red que evalúa y la que decide, y verifica en el simulador |
 | **D. Soportes** | D1 a D4 | Aprende el `η_t` óptimo y decide si X0 y los parámetros lentos siguen |
 | **E. Ritmos y examen** | E1 y E2 | Fija C0, C1 y C2 y prueba todo con cuenta continua |
-| **F. Producción** | F1 a F6 | X1 usa la receta, demo, real, otros activos, límite de órdenes en X1 y, en acciones, si los fundamentales explican cuánto invertir (F6, por hacer) |
+| **F. Producción** | F1 a F6 (F4 se parte en F4a a F4g para ETHUSD y TSLA: rangos, piloto, recolección, tablas, C4 y X3 opcional) | X1 usa la receta, demo, real, otros activos, límite de órdenes en X1 y, en acciones, si los fundamentales explican cuánto invertir (F6, por hacer) |
 | **Q. Dinamismo según la cuenta** | Q1 y Q2 (hechos: regla de 3 variantes con su criterio, y la regla en el simulador, en la rama `x5v4-q2-tope-cuenta`, sin mezclar a master), Q3 (hecho: ninguna variante le ganó a la fija, se descartó), Q4 (descartado) | Probó en el simulador un tope de Órdenes Abiertas que baja si la cuenta cae desde su mejor punto y sube con techo si viene ganando: protege más pero cede ganancia, así que no pasa a X1 |
 
 ---
@@ -254,6 +254,7 @@ python scripts/X2_fundamentals.py --forzar
 ---
 
 ## Changelog
+- **2026-12-12** — docs(x5-v4): secuencia F4a a F4g para repetir C4 con ETHUSD y TSLA, y qué pasa con X2 y X3
 - **2026-12-11** — docs(x5-v4): datos de BTCUSD, ETHUSD y TSLA al día en el Mac, desbloquean P6 y F4
 - **2026-12-11** — docs(x5-v4): P6 con script que compara la demo con el simulador y F4 con ETHUSD y TSLA en paralelo
 - **2026-12-11** — refactor(x4): X5-6, X4 y config sin modo --x5 ni bloques del X5 anterior, docs recortadas a X4

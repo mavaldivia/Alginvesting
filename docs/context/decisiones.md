@@ -1210,3 +1210,15 @@ Pre-registro: (1) cada configuración se compara contra la actual (`A`=3, `facto
 
 **Para relanzar algo de `X5_otros/`:** restaurar el bloque de `config.py` desde el commit anterior a este.
 
+
+## 2026-12-12 — ETHUSD y TSLA: orden para repetir X5V4-C4, y qué pasa con X2 y X3
+
+**Decisión (Mauricio, a propuesta de Claude):** repetir `[X5V4-C4]` con ETHUSD y TSLA en paralelo, en la secuencia `[X5V4-P6]` → `[X5V4-F4a]` a `[X5V4-F4g]` de `docs/tracking/todos.md`. `s_t` parte con las 5 variables de siempre (`ESTADO_BASE`) para comparar con BTCUSD; las variables de X3 se prueban recién en `[X5V4-F4g]`, solo si C4 no gana en TSLA.
+
+**Por qué X2 no entra a C4:** `x2_history.json` parte el 2026-06-25 y el examen final parte el 2026-04-01; la recolección cubre desde 2022. X2 usa yfinance con el dato de hoy, así que reconstruirlo hacia atrás sería mirar el futuro. La idea para TSLA sigue en `[X5V4-F6]`, con análisis estadístico antes de entrenar.
+
+**Por qué X3 no se lee del CSV:** en el Mac solo está `resources/x3/ETHUSD.csv`, y tres columnas (`dist_nearest_support`, `dist_floor_support`, `density_2pct`) dependen de soportes que en v4 se sortean. Si se prueba alguna, se agrega al catálogo de `calcular_estado` calculada desde las velas H1.
+
+**Hallazgo:** `scripts/X5_sampleo_config.py` está calibrado para BTCUSD. La pérdida máxima (150 a 400 USD por lote mínimo) es 30 a 85 % de 0,01 BTC, pero más del 100 % de 0,1 ETH y 43 a 114 % de 1 TSLA (precios del 2026-12-11), así que casi nunca cortaría. Por eso `[X5V4-F4a]` va antes de recolectar. Además `14_biobjetivo.py`, `16_c2_rivales.py` y `17_c3_techo.py` tienen `BTCUSD_s0` fijo (`[X5V4-F4d]`).
+
+**Descartado:** meter X3 desde el inicio. Cambiaría el activo y las variables a la vez, y no se sabría cuál movió el resultado.
