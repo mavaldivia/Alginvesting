@@ -19,7 +19,7 @@ iteraciones vecinas en `t` comparten estado y soportes, y ese tramo no detectaba
 tiempo con hueco y `alpha` de 1e-4, 1 y 10. El criterio de arriba no cambia. Variantes probadas en total: 9 ajustes en la ronda 1 (3 tamaños × 3
 semillas, 1 `alpha`) y 27 aquí (3 tamaños × 3 `alpha` × 3 semillas).
 
-    caffeinate -i python X5/verificaciones_v4/19_c4_evaluadora.py
+    caffeinate -i python X5/verificaciones_v4/19_c4_evaluadora.py [--activo ETHUSD] [--semilla 0]
 """
 import copy
 import importlib.util

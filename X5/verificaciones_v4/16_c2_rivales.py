@@ -1,6 +1,6 @@
-"""[X5V4-C2] Rivales a vencer (BTCUSD, `resources/x5/v4/BTCUSD_s0/`): la mejor configuración fija y un modelo simple.
+"""[X5V4-C2] Rivales a vencer (`resources/x5/v4/{ACTIVO}_s{SEMILLA}/`; por defecto BTCUSD_s0): la mejor configuración fija y un modelo simple.
 
-Datos: las 250.000 configuraciones de `entrenamiento/contexto.parquet`, solo la parte de entrenamiento de `[X5V4-B4]` (el examen
+Datos: las configuraciones (250.000 en BTCUSD_s0) de `entrenamiento/contexto.parquet`, solo la parte de entrenamiento de `[X5V4-B4]` (el examen
 final no se abre) y validación cruzada por bloques de `t`: se entrena con dos bloques y se predice el tercero.
 
 Tabla A, el modelo simple como evaluador (rival de la red evaluadora `[X5V4-C4]`): predice el ΔP&L (`res`: cuenta quemada cerrada
@@ -22,7 +22,7 @@ es la que ella eligió para esa iteración. Δ y su intervalo del 90 % salen de 
 Ojo: `s2_*` (estado al inicio del futuro) no entra como entrada: los futuros `t2` de validación también aparecen en el
 entrenamiento con otro `t`, y `s2_*` los identificaría. Ese caso lo cubre `13_politica_tabulada.py` (con purga por `t2`).
 
-    caffeinate -i python X5/verificaciones_v4/16_c2_rivales.py
+    caffeinate -i python X5/verificaciones_v4/16_c2_rivales.py [--activo ETHUSD] [--semilla 0]
 """
 import sys
 import time
@@ -38,18 +38,19 @@ from sklearn.preprocessing import PolynomialFeatures, StandardScaler
 
 RAIZ = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(RAIZ / 'scripts'))
-import config as gc  # noqa: E402
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import X5V4_corrida as co  # noqa: E402
 import X5V4_objetivo as ob  # noqa: E402
 import X5V4_separacion as sep  # noqa: E402
 
-CARPETA = Path(gc.CARPETA_X5_V4) / 'BTCUSD_s0'
-SALIDA = RAIZ / 'resources' / 'x5' / 'v4_c2'
-CACHE_RES = RAIZ / 'resources' / 'x5' / 'v4_c1' / 'c_res.parquet'
+CR = co.corrida()
+CARPETA, SALIDA, TR = CR.carpeta, CR.salida_c2, CR.tramos
 COLCHONES = (0.15, 0.25)
 REMUESTREOS = 500
-TOPE_CORTES, TOPE_MEDIOS = [0.499, 0.6, 0.7, 0.8, 0.9, 1.0], [0.55, 0.65, 0.75, 0.85, 0.95, 1.0]
-PM_CORTES, PM_MEDIOS = [99, 167, 233, 300], [133.5, 200.0, 266.5]
-N_CELDAS = 18
+N_TOPE = len(TR.tope_medios)  # la celda de tope `N_TOPE` es "sin tope"
+TOPE_CORTES, TOPE_MEDIOS = TR.tope_cortes, TR.tope_medios + [TR.tope_max]
+PM_CORTES, PM_MEDIOS = TR.pm_cortes, TR.pm_medios
+N_CELDAS = (N_TOPE + 1) * 3
 ESTADO = ['s_vol_7d', 's_vol_56d', 's_rango_30d', 's_vol_rel', 's_dd_30d']
 ESCENARIO = ['h_ret_T', 'h_vol_T', 'h_dd_max_T', 'h_eficiencia_T']
 CONFIG = ['a', 'factor_b', 'perdida_max', 'tope_f', 'sin_tope_f']
@@ -74,7 +75,7 @@ MODELOS = {'regresión': regresion, 'árboles': arboles}
 
 def celda_de(tope, perdida_max) -> np.ndarray:
     t = np.asarray(pd.cut(tope, TOPE_CORTES, labels=False), float)
-    t = np.where(np.isnan(t), 5, t)
+    t = np.where(np.isnan(t), N_TOPE, t)
     return (t * 3 + np.asarray(pd.cut(perdida_max, PM_CORTES, labels=False), float)).astype(int)
 
 
@@ -83,11 +84,11 @@ def cargar() -> pd.DataFrame:
     ctx = pd.read_parquet(CARPETA / 'entrenamiento' / 'contexto.parquet')
     asign = pd.read_parquet(CARPETA / 'entrenamiento' / 'separacion.parquet')
     df = sep.filas(ctx, asign, sep.ENTRENA).merge(asign[['id', 'bloque']], on='id')
-    r = pd.read_parquet(CACHE_RES, columns=['id', 'config', 'res'])
+    r = co.resultado(CR)
     v = pd.read_parquet(CARPETA / 'configs', columns=['id', 'config', 'valor_min_usd'])
     df = df.merge(r, on=['id', 'config'], validate='one_to_one').merge(v, on=['id', 'config'], validate='one_to_one')
     df['casi'] = (df['valor_min_usd'] < ob.HOLGURA * ob.CAPITAL).astype(float)
-    df['tope_f'] = df['tope'].fillna(1.0)  # sin tope = tope máximo del rango; `sin_tope_f` lo distingue
+    df['tope_f'] = df['tope'].fillna(TR.tope_max)  # sin tope = tope máximo del rango; `sin_tope_f` lo distingue
     df['sin_tope_f'] = df['sin_tope'].astype(float)
     df['celda'] = celda_de(df['tope'].to_numpy(), df['perdida_max'].to_numpy())
     return df.reset_index(drop=True)
@@ -98,13 +99,14 @@ def cuadricula(df: pd.DataFrame) -> pd.DataFrame:
     g = pd.DataFrame({'a': df['a'].median(), 'factor_b': df['factor_b'].median()}, index=range(N_CELDAS))
     g['perdida_max'] = [PM_MEDIOS[c % 3] for c in range(N_CELDAS)]
     g['tope_f'] = [TOPE_MEDIOS[c // 3] for c in range(N_CELDAS)]
-    g['sin_tope_f'] = [float(c // 3 == 5) for c in range(N_CELDAS)]
+    g['sin_tope_f'] = [float(c // 3 == N_TOPE) for c in range(N_CELDAS)]
     return g
 
 
 def nombre_celda(c: int) -> str:
-    tope = 'sin tope' if c // 3 == 5 else f'tope {TOPE_CORTES[c // 3]:.1f}-{TOPE_CORTES[c // 3 + 1]:.1f}'
-    return f'{tope} | PM {[100, 167, 233][c % 3]}-{PM_CORTES[c % 3 + 1]}'
+    t, p = c // 3, c % 3
+    tope = 'sin tope' if t == N_TOPE else f'tope {co.num(TR.tope_bordes[t])}-{co.num(TR.tope_bordes[t + 1])}'
+    return f'{tope} | PM {TR.pm_bordes[p]:.0f}-{TR.pm_bordes[p + 1]:.0f}'
 
 
 def evaluar_filas(d: pd.DataFrame) -> dict:
@@ -113,7 +115,12 @@ def evaluar_filas(d: pd.DataFrame) -> dict:
 
 def mejor_fija(entrena: pd.DataFrame, colchon: float) -> int:
     cel = pd.DataFrame({c: evaluar_filas(g) for c, g in entrena.groupby('celda')}).T
-    return int(ob.elegir(cel, colchon).name)
+    e = ob.elegir(cel, colchon)
+    if e is None:  # como `elegir_celdas`: si ninguna cumple, la más segura
+        c = int(cel['p_casi'].idxmin())
+        print(f'  AVISO: ninguna celda fija cumple el colchón {colchon}; se usa la más segura, {nombre_celda(c)}')
+        return c
+    return int(e.name)
 
 
 def elegir_celdas(pred_res: np.ndarray, pred_casi: np.ndarray, colchon: float) -> np.ndarray:
@@ -223,7 +230,7 @@ def tabla_b(df: pd.DataFrame, elegidas: dict, fija: dict, etiqueta: str = 's', m
 def main():
     SALIDA.mkdir(parents=True, exist_ok=True)
     df = cargar()
-    print(f'{len(df):,} filas de entrenamiento, {df["id"].nunique():,} iteraciones, bloques {sorted(df["bloque"].unique())}')
+    print(f'{CR.nombre}: {len(df):,} filas de entrenamiento, {df["id"].nunique():,} iteraciones, bloques {sorted(df["bloque"].unique())}')
     pred, elegidas, fija = correr_pliegues(df)
     a = tabla_a(df, pred)
     print('\n== Tabla A: el modelo simple como evaluador (fuera de muestra, validación cruzada por bloques de t) ==')

@@ -9,7 +9,7 @@ de cada pliegue externo: se entrena con uno de sus dos bloques y se valida con e
 tres salidas estandarizadas, promediado entre pliegues internos y semillas. El bloque de validación externo no entra en la elección, y cada pliegue
 externo puede elegir un ajuste distinto. Si pierde, la sección se detiene hasta tener un activo nuevo (decisiones.md).
 
-    caffeinate -i python X5/verificaciones_v4/21_c4_ronda3.py
+    caffeinate -i python X5/verificaciones_v4/21_c4_ronda3.py [--activo ETHUSD] [--semilla 0]
 """
 import importlib.util
 import time

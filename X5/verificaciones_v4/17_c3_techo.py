@@ -1,4 +1,4 @@
-"""[X5V4-C3] Techo de lo óptimo (BTCUSD, `resources/x5/v4/BTCUSD_s0/`): ¿cuánto más se ganaría eligiendo la configuración sabiendo el futuro?
+"""[X5V4-C3] Techo de lo óptimo (`resources/x5/v4/{ACTIVO}_s{SEMILLA}/`; por defecto BTCUSD_s0): ¿cuánto más se ganaría eligiendo la configuración sabiendo el futuro?
 
 Mismos datos, bloques y medidas que `16_c2_rivales.py` (`[X5V4-C2]`; se importa de ahí). Solo entrenamiento de `[X5V4-B4]`: el examen
 final no se abre. El criterio de corte está anotado en `decisiones.md` antes de correr esto.
@@ -13,7 +13,7 @@ Cada iteración trae un solo futuro por `t` y 5 configuraciones, no `m` >= 50 es
 Criterio (en `decisiones.md`): se sigue solo si, para los colchones 0,15 y 0,25, la política de B supera a la fija en +150 USD o más, con
 el percentil 5 del intervalo sobre 0 y sin más cuentas quemadas ni más P(casi quemar) que la fija.
 
-    caffeinate -i python X5/verificaciones_v4/17_c3_techo.py
+    caffeinate -i python X5/verificaciones_v4/17_c3_techo.py [--activo ETHUSD] [--semilla 0]
 """
 import importlib.util
 from pathlib import Path

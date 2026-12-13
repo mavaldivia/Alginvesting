@@ -42,16 +42,11 @@
   - Claude: dejar la lista de qué mirar y el criterio de cada paso; revisar los resultados que traiga Mauricio. Lista y criterios hechos el 2026-12-05 en [`docs/plans/x5v4_p5_demo.md`](../plans/x5v4_p5_demo.md) (umbrales propuestos, falta tu aprobación); falta revisar resultados. En cada zip, mirar también los errores sueltos de MT5 que el chequeo no cuenta (en P2w: 4 con retcode 10013 al eliminar OE y 2 con 10011 al mover el SL en 63 h; X1 siguió sin problema).
   - Mauricio: antes de partir, en Windows, con `master` ya con `[X5V4-P2]` y `[X5V4-F5]`: en `scripts/config.py` volver `TOPE_OA_FRACCION` a `0.5 + 3.5 * NIVEL_RIESGO / 100` (en P2w estaba en `0.2` para forzar cupo 2; deja `VALORES = ['BTCUSD']`, sin commitear, y no uses `git restore`), reiniciar `python scripts/X1_demo.py correr` y anotar la fecha de partida (F5 ya está probado y en `master`): desde ahí cuentan las 4 semanas. Luego dejar correr la demo y decidir el paso a real.
 
-> **Secuencia ETHUSD y TSLA (2026-12-12)**: lo que sigue, en el orden de Mauricio: `[X5V4-F4a]` (**hecho el 2026-12-12**) → `[X5V4-F4b]` → `[X5V4-F4c]` (larga; mientras corre, Claude hace `[X5V4-F4d]`) → `[X5V4-F4e]` → `[X5V4-F4f]` → `[X5V4-F4g]` solo si hace falta. `[X5V4-P6]` se pospuso el 2026-12-12 (Mauricio) hasta tener más semanas de demo y los ticks; `[X5V4-F4a]` ya no depende de él. Las `[dep: ...]` fijan ese orden y ETHUSD y TSLA van juntos en cada paso. Para poder comparar con BTCUSD, `s_t` parte con las 5 variables de siempre; las variables de X3 se prueban recién en `[X5V4-F4g]`. Los fundamentales de X2 no entran: su historia parte el 2026-06-25, después del examen final (2026-04-01); siguen en `[X5V4-F6]`.
+> **Secuencia ETHUSD y TSLA (2026-12-12)**: lo que sigue, en el orden de Mauricio: `[X5V4-F4a]` (**hecho el 2026-12-12**) → `[X5V4-F4b]` (**hecho el 2026-12-13**) → `[X5V4-F4c]` (larga; `[X5V4-F4d]` **hecho el 2026-12-13**) → `[X5V4-F4e]` → `[X5V4-F4f]` → `[X5V4-F4g]` solo si hace falta. `[X5V4-P6]` se pospuso el 2026-12-12 (Mauricio) hasta tener más semanas de demo y los ticks; `[X5V4-F4a]` ya no depende de él. Las `[dep: ...]` fijan ese orden y ETHUSD y TSLA van juntos en cada paso. Para poder comparar con BTCUSD, `s_t` parte con las 5 variables de siempre; las variables de X3 se prueban recién en `[X5V4-F4g]`. Los fundamentales de X2 no entran: su historia parte el 2026-06-25, después del examen final (2026-04-01); siguen en `[X5V4-F6]`.
 
-- [ ] [NW] **[X5V4-F4b] Piloto de 500 iteraciones de ETHUSD y TSLA**: `X5V4_recolectar.py --n 500`, y después `X5V4_resumen.py` y `X5V4_control.py`, como en `[X5V4-A6]`: velocidad, tamaño, cuentas quemadas, peso del tope y cuántas veces corta la pérdida máxima con los rangos nuevos. Si en un activo no se quema nunca o se quema casi todo, se vuelve a `[X5V4-F4a]`. (I:7 C:2 H:8 → 3.74) [dep: X5V4-F4a]
-  - Claude: dejar los comandos listos (con `caffeinate -i`) y leer el resumen y el control.
-  - Mauricio: correr los dos pilotos en otro terminal y avisar cuando terminen.
 - [ ] [NW] **[X5V4-F4c] Recolección completa de ETHUSD y TSLA**: 25.000 iteraciones cada uno, semilla 0 (BTCUSD partió igual en `[X5V4-A7]`; se amplía solo si `[X5V4-F4f]` lo pide), revisadas con `X5V4_control.py`. Por la estimación de `[X5V4-A6]` son unas 12 a 16 h en ETHUSD; TSLA tiene unas 10 velas por día de mercado contra 24 de BTCUSD y debería ir más rápido (lo mide el piloto). (I:8 C:2 H:8 → 4.00) [dep: X5V4-F4b]
   - Claude: dejar los comandos listos y, mientras corre, avanzar con `[X5V4-F4d]`.
   - Mauricio: lanzar las dos recolecciones en otro terminal y avisar cuando terminen.
-- [ ] [NW] **[X5V4-F4d] Scripts de análisis por activo**: `14_biobjetivo.py`, `16_c2_rivales.py` y `17_c3_techo.py` tienen `BTCUSD_s0` fijo; `19_c4_evaluadora.py` y `21_c4_ronda3.py` importan de `16`. Agregar `--activo` y `--semilla` (por defecto BTCUSD y 0) y que los resultados salgan con el nombre del activo, sin pisar `C2_resultados.md` ni `resources/x5/v4_c2/`. (I:7 C:2 H:9 → 3.97) [dep: X5V4-F4b]
-  - Claude: hacerlo mientras corre `[X5V4-F4c]` y probar que con BTCUSD reproduce los números ya publicados (R² 0,374 de los árboles de `[X5V4-C2]`).
 - [ ] [NW] **[X5V4-F4e] Tablas, separación y control de calidad de ETHUSD y TSLA**: `X5V4_tablas.py`, `X5V4_separacion.py` y `X5V4_control.py` para cada activo. Mismo examen final (`X5V4_FECHA_INTOCABLE`, 2026-04-01), que se abre una sola vez por activo; revisar que TSLA no quede con pocas iteraciones en el tramo de examen (menos días de mercado). (I:7 C:2 H:9 → 3.97) [dep: X5V4-F4c, X5V4-F4d]
   - Claude: correr lo corto, dejar el comando de lo largo y revisar el control.
   - Mauricio: correr lo largo en otro terminal si pasa de unos minutos.
@@ -75,7 +70,8 @@
 **Heredados de la sección X5** (cerrada el 2026-12-11)
 
 - [ ] [NW] **[X5-2] Respaldo de `X5_otros/` fuera del Mac**: 635 MB; lo irrecuperable son `resources/x5_alt/q5/` (104 MB) y los PDF. Antes de mover o borrar nada. No se archiva ninguna pieza en `X5/archivo/` mientras no se retomen las redes. (I:7 C:2 H:8 → 3.74)
-  - Mauricio: copiar `X5_otros/` a un disco externo o a la nube.
+  - Claude: zip verificado (2026-12-13, 262 MB, 4.109 archivos, `unzip -t` sin errores) en `~/Desktop/X5_otros_respaldo_2026-12-13.zip`. Si `X5_otros/` cambia, rehacerlo.
+  - Mauricio: mover ese zip a un disco externo o a tu nube (falta para cerrar; en este Mac no está fuera todavía).
 
 ### X5_V4_pausa — redes, estado y soportes (en pausa)
 

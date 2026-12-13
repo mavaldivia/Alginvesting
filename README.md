@@ -35,7 +35,7 @@ Detalle de cada ítem en [`docs/tracking/todos.md`](docs/tracking/todos.md), sec
 | **C. Parámetros rápidos** | C1a a C1e, C2 y C3 (hechos: el estado de hoy no mejora a la mejor fija y el techo con futuro conocido no es alcanzable), C4 (la red que evalúa empata en ΔP&L y pierde en mayor caída y casi quemar contra los árboles, también en la ronda 3; la sección se detiene y C4 se repite con ETHUSD y TSLA en F4f), C5 y C6 (en pausa) | Mide el techo, entrena la red que evalúa y la que decide, y verifica en el simulador |
 | **D. Soportes** | D1 a D4 | Aprende el `η_t` óptimo y decide si X0 y los parámetros lentos siguen |
 | **E. Ritmos y examen** | E1 y E2 | Fija C0, C1 y C2 y prueba todo con cuenta continua |
-| **F. Producción** | F1 a F6 (F4 se parte en F4a a F4g para ETHUSD y TSLA: rangos, piloto, recolección, tablas, C4 y X3 opcional) | X1 usa la receta, demo, real, otros activos, límite de órdenes en X1 y, en acciones, si los fundamentales explican cuánto invertir (F6, por hacer) |
+| **F. Producción** | F1 a F6 (F4 se parte en F4a a F4g para ETHUSD y TSLA: rangos, piloto, recolección, tablas, C4 y X3 opcional; F4a, F4b y F4d hechos) | X1 usa la receta, demo, real, otros activos, límite de órdenes en X1 y, en acciones, si los fundamentales explican cuánto invertir (F6, por hacer) |
 | **Q. Dinamismo según la cuenta** | Q1 y Q2 (hechos: regla de 3 variantes con su criterio, y la regla en el simulador, en la rama `x5v4-q2-tope-cuenta`, sin mezclar a master), Q3 (hecho: ninguna variante le ganó a la fija, se descartó), Q4 (descartado) | Probó en el simulador un tope de Órdenes Abiertas que baja si la cuenta cae desde su mejor punto y sube con techo si viene ganando: protege más pero cede ganancia, así que no pasa a X1 |
 
 ---
@@ -133,8 +133,8 @@ scripts/
   limpiar_estructura.py  # Limpieza segura de carpetas fuera de la arquitectura vigente (útil en Windows tras reorganizar; ver --help)
   estructura_valida.json # Estructura de referencia (validas/opacas) para limpiar_estructura.py
   agregar_valor.ipynb    # Interrogatorio para integrar un activo nuevo: escribe en config.py y X2_fundamentals.py
-tests/                   # MetaTrader5 simulado, pruebas de la receta contra el loop de X1, del simulador X5 v4, de su sampleo y su guardado, de sus tablas de entrenamiento, su separación por tiempo y su función biobjetivo, de la descarga de ticks y del cierre por pérdida máxima de X1 (`python -m pytest tests -q`)
-X5/                      # X5 nuevo: informe, contexto, propuesta v4 (transcripción y respuesta v2), la v4 contada en simple (X5V4_historia.pdf) y verificaciones_v4/ (pruebas)
+tests/                   # MetaTrader5 simulado, pruebas de la receta contra el loop de X1, del simulador X5 v4, de su sampleo y su guardado, de sus tablas de entrenamiento, su separación por tiempo y su función biobjetivo, de la descarga de ticks, del cierre por pérdida máxima de X1 y de los tramos de los análisis por activo (`python -m pytest tests -q`)
+X5/                      # X5 nuevo: informe, contexto, propuesta v4 (transcripción y respuesta v2), la v4 contada en simple (X5V4_historia.pdf) y verificaciones_v4/ (pruebas; `14`, `16`, `17`, `19` y `21` aceptan `--activo` y `--semilla`)
 Data/                    # Parquet OHLCV H1 por activo — fuera de git (se generan en Windows)
 Data_minuto/             # Parquet OHLCV M1 — para simulación intra-vela en X4 y X4_v4, fuera de git
 Data_ticks/              # Parquet de ticks (Bid/Ask) de VALORES_TICKS — fuera de git
@@ -254,6 +254,7 @@ python scripts/X2_fundamentals.py --forzar
 ---
 
 ## Changelog
+- **2026-12-13** — feat(x5-v4): F4b cerrado y F4d, análisis por activo con tramos según cada corrida
 - **2026-12-13** — feat(x5-v4): F4a, rangos propios de ETHUSD y TSLA en el sampleo
 - **2026-12-12** — docs(x5-v4): P6 corrido (el simulador opera como la demo) y pospuesto; ETHUSD y TSLA pasan primero
 - **2026-12-12** — docs(x5-v4): secuencia F4a a F4g para repetir C4 con ETHUSD y TSLA, y qué pasa con X2 y X3

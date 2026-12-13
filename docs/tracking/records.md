@@ -3080,3 +3080,11 @@ Mauricio: preguntó en qué estaba y si recién había corrido unos scripts para
 Claude: confirmó que el 2026-12-12 corrieron en paralelo los pilotos de 500 iteraciones (`[X5V4-F4b]`), y corrió control y resumen: 0 fallas en los dos; cuentas quemadas sin tope 19,5 % en ETHUSD y 35,9 % en TSLA (BTCUSD 18,4 %), con tope 0 % salvo 2,7 % en TSLA en el tramo 0,83 a 1,00. En TSLA solo el 2 % de las configuraciones queda exacto para la tabla de una fila por soporte. Los rangos de `[X5V4-F4a]` parecen servir; falta contar cuántas veces corta la pérdida máxima, así que `[F4b]` sigue sin marcar. Dio los comandos de la recolección completa (`[X5V4-F4c]`, unas 31 a 33 horas los dos en paralelo).
 Mauricio: avisó que ya está corriendo los dos casos e invocó `/guardar`.
 (Cierre: 2026-12-13 13:39)
+
+## SECCIÓN 382
+Mauricio: pidió `/todos NW` sin lo que dependiera de la recolección de ETHUSD y TSLA en curso, y después ejecutar en orden `[X5V4-F4b]`, `[X5V4-F4d]` y `[X5-2]`.
+Claude: cerró `[F4b]`: la pérdida máxima corta en el 54 % de las configuraciones de ETHUSD y el 52 % de TSLA (BTCUSD 29 %), contado desde `soportes` y validado re-simulando (30 de 30); los rangos se mantienen.
+Claude: cerró `[F4d]`: los análisis aceptan `--activo` y `--semilla` (`X5V4_corrida.py`); los tramos de tope y pérdida máxima estaban fijos en los de BTCUSD y ahora salen del manifiesto. Con BTCUSD reproduce lo publicado; ETHUSD y TSLA corren con el piloto. Para F4f: en TSLA ninguna celda baja de 0,20 de casi quemar (muestra chica).
+Claude: `[X5-2]` sigue abierto: dejó el zip verificado (262 MB) en el Escritorio y falta que Mauricio lo saque del Mac; no usó el iCloud del equipo porque no es de Mauricio. La recolección seguía corriendo (TSLA 1.940 y ETHUSD 1.000 de 25.000).
+Mauricio: invocó `/guardar`.
+(Cierre: 2026-12-13 20:37)

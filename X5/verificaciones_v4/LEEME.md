@@ -66,6 +66,8 @@ El 19 prueba la red evaluadora (`[X5V4-C4]`): una red de propagación hacia adel
 
     caffeinate -i python X5/verificaciones_v4/19_c4_evaluadora.py
 
+Desde `[X5V4-F4d]`, `14`, `16`, `17`, `19` y `21` aceptan `--activo` y `--semilla` (por defecto BTCUSD y 0); lo común está en `X5V4_corrida.py`.
+
 El 20 compara el tope según cómo viene la cuenta (reglas A, B y C de `[X5V4-Q1]`) contra la fija de la demo sobre las mismas iteraciones de `BTCUSD_s0` (`[X5V4-Q3]`): `correr` simula (reanudable, 4 configuraciones por iteración, unos 8 h con 7 procesos para 10.000) y `analizar` aplica el criterio de cuatro condiciones con bootstrap en bloques de mes. Vive en la rama `x5v4-q2-tope-cuenta` porque importa `REGLAS_CUENTA` (aún no está en `master`); resultados en `Q_resultados.md`, tablas en `resources/x5/v4_q3/`.
 
     caffeinate -i python X5/verificaciones_v4/20_q3_regla_cuenta.py correr --semilla 0 --n 10000 --procesos 7

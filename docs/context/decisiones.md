@@ -1246,3 +1246,11 @@ Pre-registro: (1) cada configuración se compara contra la actual (`A`=3, `facto
 **Diferencia con la realidad que no se corrige:** en el simulador una OE tocada en el salto de apertura se compra al precio más bajo de las cruzadas; en la demo real el bróker elimina las OE tocadas con la sesión cerrada (`[session closed]`, 2026-11-05). Tenerlo presente al leer TSLA en la demo.
 
 **Implementación (Claude):** `POR_ACTIVO` y `de_activo(activo)` en `scripts/X5_sampleo_config.py` (BTCUSD, o un activo sin entrada, devuelve las constantes del archivo: igual al manifiesto de `BTCUSD_s2`); `muestrear` y el manifiesto de `X5V4_recolectar.py` leen `de_activo`, y `X5V4_control.py` ya leía los rangos del manifiesto. Pruebas en `tests/test_x5v4_sampleo.py` y `tests/test_x5v4_recolectar.py`. **Descartado:** escalar solo por precio (ignora que ETHUSD y TSLA se mueven más que BTCUSD) y mover `T` o las ventanas de `s_t` a días de mercado (rompería la comparación con BTCUSD sin una razón que el simulador pida). El piloto de `[X5V4-F4b]` dice si los rangos sirven: si en un activo no se quema nunca o casi todo, se vuelve a esta entrada.
+
+## 2026-12-13 — X5V4-F4d: tramos de tope y pérdida máxima por corrida
+
+`14` y `16` tenían fijos los tramos de `BTCUSD_s0` (tope 0,5 a 1,0; pérdida máxima 100 a 300). ETHUSD y TSLA sortean tope hasta 4,0, así que salen del `manifiesto.json` de cada corrida.
+
+**Implementación (Claude):** pérdida máxima, 3 tramos parejos del rango sorteado. Tope hasta 1,0: 5 tramos de 0,1 (igual que antes). Tope más ancho: 0,5-0,75-1,0-1,25-1,5-2,5-4,0, fino donde empieza la quema (`P3_resultados.md`), más "sin tope". Descartado: 5 tramos parejos de 0,7 (mezclan la zona sin quema con la que quema) y tramos de 0,25 hasta 4,0 (demasiadas celdas). Si ninguna celda cumple el colchón, se usa la más segura y se avisa (antes se caía).
+
+**Ojo para F4f:** los colchones 0,15 y 0,25 se fijaron con BTCUSD. En las 500 iteraciones del piloto, en TSLA ninguna celda baja de 0,20 de P(casi quemar). Muestra chica: revisar con las 25.000 antes de anotar el criterio.
