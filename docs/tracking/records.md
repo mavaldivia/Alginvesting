@@ -3074,3 +3074,9 @@ Mauricio: pidió `/todos NW`, eligió la sección X5_V4 y preguntó por qué P6 
 Claude: corrió `21_p6_demo_vs_simulador.py` con el zip del 2026-12-08 y escribió `X5/verificaciones_v4/P6_resultados.md`: el simulador opera como la demo (compras 69 contra 71, ventas por día dentro de 1, OA máximas 7 contra 6) y gana 12 a 14 % más. Tras el pedido de entender las diferencias midió con M1 y `deals.csv`: el spread de compra (+4,48 USD en 51 de 70 compras, unos 3,5 USD de los 23,6; corrigió su dato anterior de 0,32) y un atraso del trailing stop de X1 (el cierre de la demo queda bajo el stop ideal en 94 % de las ventas, mediana 19 USD de precio), sin probar.
 Mauricio: dejó P6 abierto a la espera de más semanas de demo y de los ticks (aún no los entregará), pidió postergarlo y priorizar las pruebas con ETHUSD y TSLA. Claude: movió P6 al final de X5_V4 marcado como pospuesto, quitó `[dep: X5V4-P6]` de F4a, ajustó la nota de secuencia y el orden de trabajo del TO DO, limpió la línea de P6 y anotó la decisión en `docs/context/decisiones.md`. Quedó listo para partir con los rangos de F4a.
 (Cierre: 2026-12-12 00:21)
+
+## SECCIÓN 381
+Mauricio: preguntó en qué estaba y si recién había corrido unos scripts para ETHUSD y TSLA.
+Claude: confirmó que el 2026-12-12 corrieron en paralelo los pilotos de 500 iteraciones (`[X5V4-F4b]`), y corrió control y resumen: 0 fallas en los dos; cuentas quemadas sin tope 19,5 % en ETHUSD y 35,9 % en TSLA (BTCUSD 18,4 %), con tope 0 % salvo 2,7 % en TSLA en el tramo 0,83 a 1,00. En TSLA solo el 2 % de las configuraciones queda exacto para la tabla de una fila por soporte. Los rangos de `[X5V4-F4a]` parecen servir; falta contar cuántas veces corta la pérdida máxima, así que `[F4b]` sigue sin marcar. Dio los comandos de la recolección completa (`[X5V4-F4c]`, unas 31 a 33 horas los dos en paralelo).
+Mauricio: avisó que ya está corriendo los dos casos e invocó `/guardar`.
+(Cierre: 2026-12-13 13:39)

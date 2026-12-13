@@ -4,6 +4,7 @@ Guardado, reanudación y lotes del recolector de X5 v4 (scripts/X5V4_recolectar.
     conda run -n revenAI python -m pytest tests -q
 """
 
+import json
 import sys
 from pathlib import Path
 
@@ -129,6 +130,15 @@ def test_cambiar_el_sampleo_entre_corridas_corta(velas, tmp_path, monkeypatch):
     monkeypatch.setattr(cfg, 'A_RANGO', (2.0, 9.0))
     with pytest.raises(ValueError, match='sampleo_config'):
         correr(tmp_path, velas, 4)
+
+
+def test_el_manifiesto_guarda_los_rangos_del_activo(tmp_path):
+    for activo in ('BTCUSD', 'ETHUSD', 'TSLA'):
+        carpeta = tmp_path / activo
+        rec.abrir_corrida(carpeta, activo, SEMILLA)
+        guardado = json.loads((carpeta / 'manifiesto.json').read_text())['sampleo_config']
+        assert guardado == json.loads(json.dumps(cfg.de_activo(activo)))
+    assert guardado['A_RANGO'] == list(cfg.POR_ACTIVO['TSLA']['A_RANGO']) and 'POR_ACTIVO' not in guardado
 
 
 def test_pendientes_parte_en_lotes_y_salta_lo_hecho():

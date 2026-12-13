@@ -104,7 +104,7 @@ def version_codigo() -> str:
 def abrir_corrida(carpeta: Path, activo: str, semilla: int):
     """Crea la carpeta y su manifiesto; si ya existe y el sampleo cambió, no sigue."""
     esperado = {'activo': activo, 'semilla': semilla,
-                'sampleo_config': json.loads(json.dumps({k: v for k, v in vars(cfg).items() if k.isupper()}))}
+                'sampleo_config': json.loads(json.dumps(cfg.de_activo(activo)))}
     for tabla in TABLAS:
         (carpeta / tabla).mkdir(parents=True, exist_ok=True)
     ruta = carpeta / 'manifiesto.json'

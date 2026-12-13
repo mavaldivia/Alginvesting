@@ -30,3 +30,22 @@ N_RANGO = (40, 180)               # enteros, ambos extremos incluidos
 K_RANGO = (0.5, 2.0)              # del `X5_PARAM_RANGES` del X5 anterior (producción: 1)
 N_EXP_RANGO = (0.5, 3.0)          # del `X5_PARAM_RANGES` del X5 anterior (producción: 1,3)
 LAMBDA_RANGO = (1 / 1000, 1 / 2)  # PROVISORIO: el rango anterior (1/1000 a 1/50) no cubría la producción (1/5)
+
+# ─── Rangos propios de otros activos (`[X5V4-F4a]`) ────────────────────────────
+
+# Lo de arriba es BTCUSD. Aquí solo van las constantes que cambian en otro activo; el resto se hereda. Escala respecto de
+# BTCUSD (mediana del valor del lote mínimo en los `t` sorteables: BTCUSD 630 USD, ETHUSD 227, TSLA 272):
+#   pérdida máxima = BTCUSD × valor del lote × volatilidad anual relativa  (ETHUSD 0,36 × 1,33; TSLA 0,43 × 1,16)
+#   A              = BTCUSD × valor del lote × rango mediano por minuto relativo  (ETHUSD 0,36 × 1,22; TSLA 0,43 × 1,68)
+# El capital sigue en 3.000: X1 calcula el tope de cada activo contra el valor completo de la cuenta (`cupo_oa`).
+# Detalle y margen de TSLA en `docs/context/decisiones.md` (2026-12-12).
+POR_ACTIVO = {
+    'ETHUSD': {'A_RANGO': (0.45, 9.0), 'PERDIDA_MAX_RANGO': (70.0, 190.0)},
+    'TSLA': {'A_RANGO': (0.7, 14.5), 'PERDIDA_MAX_RANGO': (75.0, 200.0)},
+}
+
+
+def de_activo(activo: str) -> dict:
+    """Las constantes de este archivo con los rangos propios de `activo` aplicados. Se lee al llamar, no al importar."""
+    base = {k: v for k, v in globals().items() if k.isupper() and k != 'POR_ACTIVO'}
+    return {**base, **POR_ACTIVO.get(activo, {})}

@@ -120,6 +120,25 @@ def test_el_horizonte_y_los_rangos_se_leen_de_la_configuracion(velas, monkeypatc
     assert len(it.configs) == 2 and all(5.0 <= p.a <= 5.5 and p.tope is None for p in it.configs)
 
 
+@pytest.mark.parametrize('activo', ['ETHUSD', 'TSLA'])
+def test_cada_activo_sortea_dentro_de_sus_rangos(velas, activo):
+    c = cfg.de_activo(activo)
+    assert c['A_RANGO'] != cfg.A_RANGO and c['PERDIDA_MAX_RANGO'] != cfg.PERDIDA_MAX_RANGO
+    params = [p for i in range(100) for p in s.muestrear(velas, activo, SEMILLA, i).configs]
+    assert all(c['A_RANGO'][0] <= p.a <= c['A_RANGO'][1] for p in params)
+    assert all(c['PERDIDA_MAX_RANGO'][0] <= p.perdida_max <= c['PERDIDA_MAX_RANGO'][1] for p in params)
+    assert all(p.capital == c['CAPITAL'] for p in params)
+    # Los rangos se acercan a los extremos: no se quedó con los de BTCUSD.
+    assert min(p.a for p in params) < cfg.A_RANGO[0] or max(p.a for p in params) < cfg.A_RANGO[1]
+
+
+def test_btcusd_y_un_activo_sin_rangos_propios_usan_las_constantes_del_archivo():
+    base = {k: v for k, v in vars(cfg).items() if k.isupper() and k != 'POR_ACTIVO'}
+    assert cfg.de_activo('BTCUSD') == base
+    assert cfg.de_activo('GOOGL') == base
+    assert cfg.de_activo('TSLA') != base and 'POR_ACTIVO' not in cfg.de_activo('TSLA')
+
+
 def test_las_k_configuraciones_comparten_soportes_y_velas_y_difieren_en_los_parametros(velas):
     it = s.muestrear(velas, 'BTCUSD', SEMILLA, 2, k=5)
     assert len({p.a for p in it.configs}) == 5

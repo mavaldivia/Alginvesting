@@ -126,7 +126,7 @@ scripts/
   X5V4_tablas.py         # Tablas de entrenamiento de X5 v4: `contexto` (s_t, s_t2, h_t, parámetros, salidas y soportes por tramo de distancia) y `soportes_ml` (una fila por soporte), en resources/x5/v4/{ACTIVO}_s{SEMILLA}/entrenamiento/
   X5V4_separacion.py     # Separación por tiempo de las tablas de X5 v4: examen final con `t` desde `X5V4_FECHA_INTOCABLE` (se usa una sola vez) y el resto en bloques de tiempo para validar, sin hueco entre partes; escribe `entrenamiento/separacion.parquet`
   X5V4_objetivo.py       # Función biobjetivo de X5 v4: no quemar la cuenta (P(quemar), colchón) y ganar lo más posible (media); `evaluar`, `frontera` y `elegir`
-  X5_sampleo_config.py   # Parámetros configurables del sampleo: horizonte T (365 días), cantidades y rangos de los 8 parámetros C1
+  X5_sampleo_config.py   # Parámetros configurables del sampleo: horizonte T (365 días), cantidades y rangos de los 8 parámetros C1; ETHUSD y TSLA tienen A y pérdida máxima propios (`POR_ACTIVO`, `de_activo`)
   X5_piloto.py           # Piloto de X5: soportes semanales guardados + grilla de A, factor_B, pérdida máxima y tope de OA sobre X4
   reglas_ordenes.py      # Receta única de órdenes: las decisiones de X1 sin bróker, para el simulador X5 v4 (X1 solo importa `cupo_oa`, para el tope de OA; `fraccion_tope` y `REGLAS_CUENTA`, el tope según la cuenta, solo existen en la rama `x5v4-q2-tope-cuenta`)
   config.py              # Parámetros centralizados (rutas, VALORES, n_sizes, algoritmo, trading)
@@ -254,6 +254,7 @@ python scripts/X2_fundamentals.py --forzar
 ---
 
 ## Changelog
+- **2026-12-13** — feat(x5-v4): F4a, rangos propios de ETHUSD y TSLA en el sampleo
 - **2026-12-12** — docs(x5-v4): P6 corrido (el simulador opera como la demo) y pospuesto; ETHUSD y TSLA pasan primero
 - **2026-12-12** — docs(x5-v4): secuencia F4a a F4g para repetir C4 con ETHUSD y TSLA, y qué pasa con X2 y X3
 - **2026-12-11** — docs(x5-v4): datos de BTCUSD, ETHUSD y TSLA al día en el Mac, desbloquean P6 y F4

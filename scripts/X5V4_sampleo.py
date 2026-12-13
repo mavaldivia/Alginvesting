@@ -3,7 +3,7 @@ X5V4_sampleo.py
 
 Sampleo de una iteración de X5 v4 (`[X5V4-A4]`): qué simular, sin simularlo ni guardarlo (eso es `X5V4_recolectar.py`,
 `[X5V4-A5]`).
-Horizonte, rangos y cantidades se leen de `X5_sampleo_config`.
+Horizonte, rangos y cantidades se leen de `X5_sampleo_config` (`de_activo`: BTCUSD y los rangos propios de cada activo).
 
 Una iteración sortea, con un generador propio de (`semilla`, `i`) (reproducible, reanudable y paralelizable):
   1. `t`: vela donde "estamos" (la última cerrada), entre `t1 = t0 + 2 meses` y `tF`. Usa solo datos con índice <= t.
@@ -41,26 +41,27 @@ class Iteracion(NamedTuple):
 
 def muestrear(velas: pd.DataFrame, activo: str, semilla: int, i: int, k: int | None = None) -> Iteracion:
     """`velas`: H1 indexadas por DateTime (`X4_v4_recolector.cargar_datos`)."""
-    k = cfg.K_CONFIGS if k is None else k
-    T = pd.Timedelta(days=cfg.T_DIAS)
+    c = cfg.de_activo(activo)
+    k = c['K_CONFIGS'] if k is None else k
+    T = pd.Timedelta(days=c['T_DIAS'])
     rng = np.random.default_rng([semilla, i])
     idx = velas.index
-    primera = idx.searchsorted(idx[0] + pd.DateOffset(months=cfg.MESES_PREVIOS))
+    primera = idx.searchsorted(idx[0] + pd.DateOffset(months=c['MESES_PREVIOS']))
     ultima_t2 = idx.searchsorted(idx[-1] - T, side='right') - 1
     pos_t = int(rng.integers(primera, len(idx)))
     pos_t2 = int(rng.integers(primera, ultima_t2 + 1))
 
-    n = int(rng.integers(cfg.N_RANGO[0], cfg.N_RANGO[1] + 1))
+    n = int(rng.integers(c['N_RANGO'][0], c['N_RANGO'][1] + 1))
     pasado = velas.iloc[:pos_t + 1]
     soportes = np.sort(rng.uniform(pasado['Low'].min(), pasado['High'].max(), n)).tolist()
 
     configs = []
     for _ in range(k):
-        a = rng.uniform(*cfg.A_RANGO)
-        factor_b = rng.uniform(*cfg.FACTOR_B_RANGO)
-        perdida_max = rng.uniform(*cfg.PERDIDA_MAX_RANGO)
-        tope = None if rng.random() < cfg.P_SIN_TOPE else rng.uniform(*cfg.TOPE_RANGO)
-        configs.append(r.construir_params(activo, a, factor_b, perdida_max, tope, cfg.CAPITAL))
+        a = rng.uniform(*c['A_RANGO'])
+        factor_b = rng.uniform(*c['FACTOR_B_RANGO'])
+        perdida_max = rng.uniform(*c['PERDIDA_MAX_RANGO'])
+        tope = None if rng.random() < c['P_SIN_TOPE'] else rng.uniform(*c['TOPE_RANGO'])
+        configs.append(r.construir_params(activo, a, factor_b, perdida_max, tope, c['CAPITAL']))
 
     t2 = idx[pos_t2]
     precio_t = float(velas['Close'].iloc[pos_t])
