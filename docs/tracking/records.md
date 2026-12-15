@@ -3088,3 +3088,9 @@ Claude: cerró `[F4d]`: los análisis aceptan `--activo` y `--semilla` (`X5V4_co
 Claude: `[X5-2]` sigue abierto: dejó el zip verificado (262 MB) en el Escritorio y falta que Mauricio lo saque del Mac; no usó el iCloud del equipo porque no es de Mauricio. La recolección seguía corriendo (TSLA 1.940 y ETHUSD 1.000 de 25.000).
 Mauricio: invocó `/guardar`.
 (Cierre: 2026-12-13 20:37)
+
+## SECCIÓN 383
+Mauricio: pidió `/todos` y luego `/todos NW`; eligió la sección X5_V4 y la dejó como main (ya lo era). Después preguntó si ETHUSD había terminado y pidió seguir con lo que faltaba.
+Claude: mostró los próximos 3 pendientes [NW] de X5_V4 (F4c, F4e, F4f). Revisó `resources/x5/v4/ETHUSD_s0/`: 25.000 iteraciones (1.250 lotes), sin corrida activa. `X5V4_control.py --n 25000` con el entorno `revenAI` (el `python` por defecto no tiene `mplfinance`): 50 OK, 1 aviso (567 iteraciones con dos soportes en el mismo centavo), 0 fallas.
+Claude: corrió `X5V4_tablas.py` y `X5V4_separacion.py` para ETHUSD: 21.322 iteraciones de entrenamiento en tres bloques y 3.678 de examen (14,7 %), `contexto` de 125.000 filas por 38 columnas sin NaN. Cerró F4c y F4e (los pasó de `todos.md` a `done.md`) y dejó F4f con ETHUSD pendiente de correr (criterio ya aprobado; en TSLA la red no ganó).
+(Cierre: 2026-12-15 07:52)

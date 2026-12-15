@@ -86,3 +86,21 @@ La red y los árboles ordenan casi igual; el ordenamiento es flojo (R² de 0,08 
 - Solo BTCUSD, 4 años, 3 bloques de tiempo: los años son lo único independiente. Los intervalos no se calcularon; el criterio es por bloques.
 - El examen final sigue sin abrirse en este ítem, pero ya no es virgen por `[X5V4-P1]`, `[X5V4-P3]` y `[X5V4-P4]` (`decisiones.md`).
 - Sin los soportes como entrada (`[X5V4-D1]` los agregará); con ellos los árboles de `[X5V4-C2]` llegan a R² 0,67.
+
+## TSLA (2026-12-14, `[X5V4-F4f]`): tampoco gana
+
+Una sola ronda, con el criterio anotado antes en `decisiones.md` (2026-12-14). Solo entrenamiento: 105.800 configuraciones de 21.160 iteraciones; el examen final no se abrió. Tardó unos 9 minutos.
+
+    caffeinate -i python X5/verificaciones_v4/16_c2_rivales.py --activo TSLA
+    caffeinate -i python X5/verificaciones_v4/21_c4_ronda3.py --activo TSLA
+
+| Medida | Árboles | Red elegida (anidada) | Δ | Bloques que gana (de 3) |
+|---|---|---|---|---|
+| ΔP&L (R²) | 0,316 | 0,302 | −0,014 | 2 |
+| mayor caída (R²) | 0,221 | 0,179 | −0,041 | 2 |
+| casi quemar (AUC) | 0,836 | 0,804 | −0,033 | 0 |
+
+- En ΔP&L y mayor caída la red gana 2 bloques y pierde con todas las filas juntas. En el bloque 0 la elección tomó `32x32` con `alpha` 100 y rindió mal (ΔP&L 0,221 contra 0,349; mayor caída 0,109 contra 0,256).
+- Mirando afuera (solo informativo), `alpha` 10 fijo supera a los árboles en ΔP&L (0,340) y en mayor caída (0,223 a 0,232), pero no en casi quemar (AUC 0,819 a 0,823). Ningún ajuste de la grilla cumple las tres.
+- Ordena peor las 5 configuraciones de una iteración: R² 0,005 contra 0,033 en ΔP&L; elegir con la red gana +93 USD contra +165 de los árboles (techo +684).
+- Rivales (`[X5V4-C2]` en TSLA): la mejor fija con colchón 0,15 es tope 0,50 a 0,75 y pérdida máxima 158 a 200 (+399 USD, 11,1 % de casi quemar). Con solo el estado de hoy, los árboles eligen esa misma celda en el 97 % de los casos (+397 USD), y agregar `s_t` a `y` no sube el R² (−0,016).

@@ -1254,3 +1254,22 @@ Pre-registro: (1) cada configuración se compara contra la actual (`A`=3, `facto
 **Implementación (Claude):** pérdida máxima, 3 tramos parejos del rango sorteado. Tope hasta 1,0: 5 tramos de 0,1 (igual que antes). Tope más ancho: 0,5-0,75-1,0-1,25-1,5-2,5-4,0, fino donde empieza la quema (`P3_resultados.md`), más "sin tope". Descartado: 5 tramos parejos de 0,7 (mezclan la zona sin quema con la que quema) y tramos de 0,25 hasta 4,0 (demasiadas celdas). Si ninguna celda cumple el colchón, se usa la más segura y se avisa (antes se caía).
 
 **Ojo para F4f:** los colchones 0,15 y 0,25 se fijaron con BTCUSD. En las 500 iteraciones del piloto, en TSLA ninguna celda baja de 0,20 de P(casi quemar). Muestra chica: revisar con las 25.000 antes de anotar el criterio.
+
+## 2026-12-14 — X5V4-F4: el biobjetivo de un activo nuevo se mira sin el examen final
+
+**Implementación (Claude):** `14_biobjetivo.py` acepta `--solo-entrena` (deja fuera `t` desde `X5V4_FECHA_INTOCABLE` y escribe `p4_*_entrena.csv`); sin la opción hace lo mismo que antes. Con TSLA se usa la opción, porque su examen final se abre una sola vez y la propuesta de nivel para la demo es una decisión. El de BTCUSD (`[X5V4-P4]`) se calculó antes de que existiera la separación y se deja como está. Resultados de TSLA en `X5/verificaciones_v4/F4_resultados.md`.
+
+## 2026-12-14 — X5V4-F4f: criterio para ETHUSD y TSLA (anotado antes de calcular)
+
+**Decisión (Mauricio, a propuesta de Claude; aprobado al pedir que se corriera TSLA):**
+- **Victoria, igual que la ronda 3:** la red gana si, fuera de muestra, supera a los árboles de `[X5V4-C2]` en R² del ΔP&L, R² de la mayor caída y AUC de casi quemar, con todas las filas juntas y, en cada medida, en al menos 2 de los 3 bloques. Cada activo se juzga por separado.
+- **Ajustes:** una sola ronda por activo con `21_c4_ronda3.py` (3 tamaños × `alpha` 10, 30 y 100 × 3 semillas, elección anidada por bloques de tiempo). Si pierde, no hay otra ronda en ese activo.
+- **Datos:** `s_t` de 5 variables y solo el entrenamiento de `[X5V4-B4]`; el examen final no se abre.
+- **Rival fijo:** colchones 0,15 y 0,25, como en BTCUSD. Se informa y no decide la victoria. En TSLA los dos se pueden cumplir con las 25.000 iteraciones (la celda más segura tiene 11 % de casi quemar); en ETHUSD falta verlo.
+- **Si gana:** no pasa sola a `[X5V4-C5]`.
+
+**Límite anotado antes de calcular:** la grilla se eligió mirando BTCUSD. De TSLA solo se ha visto la tabla biobjetivo, que no usa la red ni los árboles.
+
+## 2026-12-14 — X5V4-F4f: en TSLA la red tampoco gana
+
+**Resultado (Claude):** R² del ΔP&L 0,302 contra 0,316 de los árboles, mayor caída 0,179 contra 0,221 y AUC de casi quemar 0,804 contra 0,836. Por el criterio anotado antes, **no gana**, y no hay otra ronda en TSLA. El estado de hoy tampoco aporta en TSLA. Detalle en `X5/verificaciones_v4/C4_resultados.md`. Falta ETHUSD; si pierde también, la sección de redes se cierra.
