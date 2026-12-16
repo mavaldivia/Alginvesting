@@ -3094,3 +3094,11 @@ Mauricio: pidió `/todos` y luego `/todos NW`; eligió la sección X5_V4 y la de
 Claude: mostró los próximos 3 pendientes [NW] de X5_V4 (F4c, F4e, F4f). Revisó `resources/x5/v4/ETHUSD_s0/`: 25.000 iteraciones (1.250 lotes), sin corrida activa. `X5V4_control.py --n 25000` con el entorno `revenAI` (el `python` por defecto no tiene `mplfinance`): 50 OK, 1 aviso (567 iteraciones con dos soportes en el mismo centavo), 0 fallas.
 Claude: corrió `X5V4_tablas.py` y `X5V4_separacion.py` para ETHUSD: 21.322 iteraciones de entrenamiento en tres bloques y 3.678 de examen (14,7 %), `contexto` de 125.000 filas por 38 columnas sin NaN. Cerró F4c y F4e (los pasó de `todos.md` a `done.md`) y dejó F4f con ETHUSD pendiente de correr (criterio ya aprobado; en TSLA la red no ganó).
 (Cierre: 2026-12-15 07:52)
+
+## SECCIÓN 384
+Mauricio: invocó `/todos NW` y, en vez de elegir sección, preguntó en qué etapa están las ejecuciones y experimentos de BTCUSD, ETHUSD y TSLA, y qué falta.
+Claude: armó la tabla por activo. BTCUSD tiene la demo corriendo en Windows desde el 2026-12-07 y la red evaluadora no gana en tres rondas. TSLA tiene recolección, tablas, rivales y biobjetivo (nivel 0, tope 0,50, pérdida máxima 200) y la red tampoco gana. ETHUSD tiene recolección y tablas, y le faltan `16_c2_rivales.py`, `21_c4_ronda3.py` y `14_biobjetivo.py`. Además quedan pendientes el reparto del tope entre activos, sumar ETHUSD y TSLA a la demo (hacia 2027-01-04) y las otras acciones.
+Mauricio: preguntó si los dos comandos de ETHUSD van en paralelo o en serie.
+Claude: revisó los scripts: `21_c4_ronda3.py` solo importa el código de `16_c2_rivales.py` y no lee sus salidas, así que son independientes y van en paralelo (8 núcleos); dio las dos formas de correrlos. Mauricio los lanzó en otro terminal.
+Claude: anotó en `[X5V4-F4f]` de `todos.md` que ETHUSD está en ejecución desde el 2026-12-16. Ningún ítem quedó completado; al avisar que terminó, falta analizar `c2_*.csv` y `c4_r3_*.csv`, escribir el veredicto en `C4_resultados.md` y seguir con `14_biobjetivo.py` de ETHUSD.
+(Cierre: 2026-12-16 06:55)

@@ -254,6 +254,7 @@ python scripts/X2_fundamentals.py --forzar
 ---
 
 ## Changelog
+- **2026-12-16** — docs(x5-v4): estado de BTCUSD, ETHUSD y TSLA y ETHUSD en ejecución en F4f
 - **2026-12-15** — feat(x5-v4): F4c y F4e cerrados con ETHUSD y TSLA; en TSLA la red no gana (F4f)
 - **2026-12-13** — feat(x5-v4): F4b cerrado y F4d, análisis por activo con tramos según cada corrida
 - **2026-12-13** — feat(x5-v4): F4a, rangos propios de ETHUSD y TSLA en el sampleo
