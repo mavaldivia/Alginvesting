@@ -3126,3 +3126,8 @@ Claude: corrió `14_biobjetivo.py` de ETHUSD solo con entrenamiento (2 s) y arm�
 Mauricio: en Windows aparecieron avisos "deletion of directory ... failed" al hacer `git stash`; mostró `git stash list`, `git status`, `git log` y el diff del stash.
 Claude: explicó que responder `n` es inofensivo (probablemente OneDrive) y sugirió `git config gc.auto 0`. Vio que Windows está en `5ed03c7` (2026-12-07, 23 commits atrás), con el árbol limpio y un stash que solo cambia `VALORES` (los tres activos) y un comentario en `TOPE_OA_FRACCION`. Propuso no hacer `stash pop`: subir los cambios, `git pull`, reescribir `VALORES` a mano y reiniciar `X1_demo.py correr`. Mauricio autorizó `/guardar` y pidió ir paso a paso. Quedan pendientes suyos: aprobar niveles de ETHUSD y TSLA (recomendado 0), decidir si el conteo de P5 se reinicia, y mover el zip de `X5_otros` fuera del Mac.
 (Cierre: 2026-12-17 13:26)
+
+## SECCIÓN 388
+Mauricio: en Windows hizo el `git pull` (commit `e8ea401`), cambió `VALORES` a mano y reinició `X1_demo.py correr`. Pegó la línea de la consola: `equity 3,189.06: BTCUSD 9/10 (0.85) | ETHUSD 1/7 (0.50) | TSLA 1/7 (0.50)`.
+Claude: anotó el paso de Windows como hecho en `todos.md` con esa línea (el primer intento lo bloqueó el chequeo automático porque tu confirmación era ambigua y aún no pegabas la salida). Con el tope por activo funcionando, cupos 10, 7 y 7 como se esperaba. Quedan pendientes de Mauricio: decidir si el conteo de 4 semanas de P5 se reinicia desde hoy (Claude lo reiniciaría) y borrar el `stash@{0}` de Windows cuando ETHUSD y TSLA corran bien.
+(Cierre: 2026-12-17 13:32)
