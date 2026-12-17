@@ -255,6 +255,7 @@ python scripts/X2_fundamentals.py --forzar
 ---
 
 ## Changelog
+- **2026-12-17** — docs(x5-v4): conteo de 4 semanas de P5 sigue desde el 2026-12-15 pese al tope 0,50 de ETHUSD y TSLA
 - **2026-12-17** — docs(x5-v4): tope por activo probado en Windows (cupos 10, 7 y 7) anotado en el TO DO
 - **2026-12-17** — feat(x5-v4): tope de OA por activo (ETHUSD y TSLA en 0,50) y resultados de ETHUSD en F4
 - **2026-12-17** — feat(x5-v4): resumen de la demo de X1 por activo con su propio cupo (P5) y sección Otros en el TO DO

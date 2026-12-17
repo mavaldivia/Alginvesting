@@ -3131,3 +3131,8 @@ Claude: explicó que responder `n` es inofensivo (probablemente OneDrive) y sugi
 Mauricio: en Windows hizo el `git pull` (commit `e8ea401`), cambió `VALORES` a mano y reinició `X1_demo.py correr`. Pegó la línea de la consola: `equity 3,189.06: BTCUSD 9/10 (0.85) | ETHUSD 1/7 (0.50) | TSLA 1/7 (0.50)`.
 Claude: anotó el paso de Windows como hecho en `todos.md` con esa línea (el primer intento lo bloqueó el chequeo automático porque tu confirmación era ambigua y aún no pegabas la salida). Con el tope por activo funcionando, cupos 10, 7 y 7 como se esperaba. Quedan pendientes de Mauricio: decidir si el conteo de 4 semanas de P5 se reinicia desde hoy (Claude lo reiniciaría) y borrar el `stash@{0}` de Windows cuando ETHUSD y TSLA corran bien.
 (Cierre: 2026-12-17 13:32)
+
+## SECCIÓN 389
+Mauricio: preguntó por qué Claude reiniciaría el conteo de 4 semanas de P5. Tras la explicación decidió dejarlo desde el 2026-12-15 (el `desde` ya estaba así en Windows desde hoy).
+Claude: explicó que el motivo era de medición y no de seguridad: ETHUSD y TSLA operaron 2 días con cupo 13 y desde hoy con cupo 7, así que mantener el conteo es conservador y reiniciar solo cuesta 2 días. Anotó la decisión en `todos.md` y `decisiones.md`, con la nota de que los primeros 2 días de esos dos activos fueron con el cupo anterior. Queda a la espera de la demo: con una semana o más de `por_activo`, Mauricio corre `X1_demo.py empaquetar` y entrega el zip.
+(Cierre: 2026-12-17 17:30)

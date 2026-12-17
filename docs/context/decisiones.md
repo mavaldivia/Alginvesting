@@ -1300,4 +1300,4 @@ Pre-registro: (1) cada configuración se compara contra la actual (`A`=3, `facto
 
 **Descartado:** el cupo compartido entre activos (hay que cambiar X1 y el simulador y simular los activos juntos, que no está hecho). No está simulado ningún reparto con dos activos a la vez: la suma de topes (0,85 + 0,50 + 0,50 = 1,85) es el peor caso, con los tres cayendo al mismo tiempo.
 
-**Pendiente de Mauricio:** si el conteo de `[X5V4-P5]` sigue desde el 2026-12-15 o se reinicia, porque ETHUSD y TSLA cambian de tope desde que se reinicie X1 en Windows.
+**Conteo de `[X5V4-P5]`:** Mauricio lo deja desde el 2026-12-15, sin reiniciar. ETHUSD y TSLA pasaron a tope 0,50 el 2026-12-17 (~13:30; en Windows se vio `BTCUSD 9/10 (0.85) | ETHUSD 1/7 (0.50) | TSLA 1/7 (0.50)`), así que sus primeros 2 días del conteo fueron con cupo 13. Mantener el conteo no es riesgoso: esos días tuvieron más exposición que la actual.
