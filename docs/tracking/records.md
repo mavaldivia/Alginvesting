@@ -3154,3 +3154,10 @@ Mauricio: contó que ya tiene la app de Orca en el celular. Fijó la regla de da
 Claude: anotó la regla en el plan, el TO DO, `decisiones.md`, `CLAUDE.md` y la memoria, y sacó el pendiente de traer datos desde Windows. Las corridas viejas no se repiten, porque la mejor se mide al 2026-06-18. En `[X5V5-E1]` queda emparejar el celular con el Mac.
 Mauricio: invocó `/guardar`.
 (Cierre: 2026-12-17 20:20)
+
+## SECCIÓN 392
+Mauricio: pidió `/todos` en X5_V5 y eligió esa sección; preguntó de qué trata A1 y si los ítems van en orden secuencial. Luego pidió partir con A1.
+Claude: mostró los 3 primeros (A1, A2, A3). Explicó que la sección es secuencial por fases con `[dep: ...]`, y que A1 y A2 no dependen de nada. A1 es la ficha por activo más la huella de los datos.
+Claude: implementó `scripts/X5V5_activos.py` con la ficha de BTCUSD (reserva desde 2026-06-19, 24/7, spread de compra 4,48 USD, umbral de aviso 300 USD provisorio), `huella_datos` (dos hashes por tabla: `aprendizaje` y `total`) y `revisar`. `revisar BTCUSD` da corte 2026-12-12 02:00, sin duplicados ni velas H1 sin minutos, y 39 horas sin vela H1 en 5 tramos (el mayor, 35 horas, del 2026-11-26 al 28, también ausente en M1). Hay 289 horas con minutos incompletos, que solo se cuentan.
+Claude: 14 pruebas nuevas en `tests/test_x5v5_activos.py` (135 en total, todas OK). Registró la decisión en `decisiones.md`, actualizó la línea de X5_V5 en `CLAUDE.md`, refrescó el grafo y movió A1 de `todos.md` a `done.md`. Siguiente: A2 (motor que cambia niveles a mitad de corrida).
+(Cierre: 2026-12-17 20:58)

@@ -1316,3 +1316,15 @@ Pre-registro: (1) cada configuración se compara contra la actual (`A`=3, `facto
 - `NIVEL_RIESGO` queda fijo en 10 en la exploración: `MAX_OA` sale de `cupo_oa` y el encargo pide no optimizarlo por separado.
 - Antes de explorar se fija un `A` mínimo (`[X5V5-A3]`): con `A` = 1 el motor gana de más unos 825 USD por caso de un mes contra ticks y con `A` = 3 unos 97 (`A3_resultados.md`), así que buscar más valor final llevaría al loop a un error del simulador.
 - El loop lanza sus propios backtests (excepción a la regla de las corridas largas: cada una dura minutos).
+
+## 2026-12-17 — X5V5-A1: ficha por activo y huella de los datos
+
+**Decisión (Claude):** `scripts/X5V5_activos.py` tiene la ficha de BTCUSD (inicio, reserva desde el 2026-06-19, 24/7, spread de compra 4,48 USD, umbral de aviso) y no repite lo del bróker, que se sigue leyendo de `config.py`. El corte no se guarda: es la última vela H1 que haya en `Data/`.
+
+**Huella de los datos:** dos hashes por tabla (H1 y M1). `aprendizaje` cubre solo las velas anteriores al 2026-06-19 y `total` todas. Si llegan datos nuevos, `total` cambia y `aprendizaje` no: las hipótesis siguen siendo comparables. Se calcula sobre el contenido (no sobre los bytes del archivo) y con las filas ordenadas, así que exportar dos veces lo mismo da la misma huella.
+
+**Umbral de aviso provisorio:** 300 USD de mejora del valor final (10 % de los 3.000 iniciales). Se ajusta cuando haya corridas (`[X5V5-D3]`).
+
+**Lo que mostró `revisar BTCUSD` (2026-12-12 02:00):** sin duplicados y sin velas H1 sin minutos; 39 horas sin vela H1 en 5 tramos, el mayor de 35 horas (2026-11-26 21:00 a 2026-11-28 07:00), que también falta en M1; 289 horas con minutos incompletos (el simulador usa los que tiene). Un aviso no detiene nada: lo lee quien corre.
+
+**Descartado:** un corte fijo en la ficha (contradice "cada corrida usa los datos que haya") y la huella sobre el archivo (cualquier reescritura la cambia aunque los datos sean iguales).

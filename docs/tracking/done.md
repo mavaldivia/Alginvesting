@@ -288,3 +288,7 @@
 ### X5V4 — 20_q3_regla_cuenta.py
 
 - [x] **[X5V4-Q3] Regla según la cuenta contra la fija de la demo (BTCUSD)** (2026-12-08, rama `x5v4-q2-tope-cuenta`): `X5/verificaciones_v4/20_q3_regla_cuenta.py` (`Q_resultados.md`), 10.000 iteraciones de `BTCUSD_s0` × fija/A/B/C con el criterio de cuatro condiciones de `[X5V4-Q1]`. Ninguna variante cumple: la ganancia media baja (A −90, B −24, C −131 USD, intervalos del 90 % bajo 0) a cambio de menos casi quema (−4,5, −2,1, −6,7 puntos); la regla se descarta y `[X5V4-Q4]` (la regla en X1) también. Decisión en `decisiones.md` (2026-12-08 — X5V4-Q3).
+
+### X5V5 — X5V5_activos.py
+
+- [x] **[X5V5-A1] Ficha por activo y versión de los datos** (2026-12-17): `scripts/X5V5_activos.py` con la ficha de BTCUSD (inicio, reserva desde el 2026-06-19, 24/7, spread de compra 4,48 USD, umbral de aviso 300 USD provisorio; lo del bróker sigue en `config.py`) y `huella_datos` (dos hashes por tabla: `aprendizaje` y `total`, sobre el contenido). `python scripts/X5V5_activos.py revisar BTCUSD` da corte 2026-12-12 02:00, reserva desde 2026-06-19 y avisa 39 horas sin vela H1 (el mayor tramo, 35 horas, del 2026-11-26 al 28); sin duplicados ni velas H1 sin minutos. 14 pruebas en `tests/test_x5v5_activos.py`. Decisión en `decisiones.md`.
