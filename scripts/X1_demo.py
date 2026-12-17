@@ -131,8 +131,8 @@ def _muestra_cuenta(valores: list):
         oa = {v: len(mt5.positions_get(symbol=v) or []) for v in valores}
     finally:
         mt5.shutdown()
-    fraccion = cfg.TOPE_OA_FRACCION
-    cupo = {v: 0 if fraccion is None else cupo_oa(fraccion, cuenta.equity, cfg.PERDIDA_MAX[v], cfg.LOTAJES[v], cfg.MIN_LOTAJES[v])
+    cupo = {v: 0 if cfg.tope_oa_fraccion(v) is None
+            else cupo_oa(cfg.tope_oa_fraccion(v), cuenta.equity, cfg.PERDIDA_MAX[v], cfg.LOTAJES[v], cfg.MIN_LOTAJES[v])
             for v in valores}
     return {'hora': datetime.now().isoformat(timespec='seconds'), 'balance': round(cuenta.balance, 2),
             'equity': round(cuenta.equity, 2), 'oa': sum(oa.values()), 'cupo': sum(cupo.values()),
@@ -412,7 +412,7 @@ def _git(*args) -> str:
 
 
 def _config_vigente(valores: list) -> dict:
-    nombres = ('NIVEL_RIESGO', 'TOPE_OA_FRACCION', 'TS', 'PERDIDA_MAX', 'LOTAJES', 'MIN_LOTAJES', 'A', 'B', 'n_sizes_ejecucion')
+    nombres = ('NIVEL_RIESGO', 'NIVEL_RIESGO_ACTIVO', 'TOPE_OA_FRACCION', 'TOPE_OA_FRACCION_ACTIVO', 'TS', 'PERDIDA_MAX', 'LOTAJES', 'MIN_LOTAJES', 'A', 'B', 'n_sizes_ejecucion')
     vigente = {}
     for n in nombres:
         valor = getattr(cfg, n)

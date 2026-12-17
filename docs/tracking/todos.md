@@ -36,9 +36,12 @@
   - Mauricio: elegir qué variables de X3 probar.
 - [ ] **[X5V4-F4] Otros activos: demo y resto de acciones**: lo que queda del proceso después de `[X5V4-F4a]` a `[X5V4-F4g]` (ETHUSD y TSLA): `14_biobjetivo.py` por activo con los rangos nuevos, sumarlos a `VALORES` en la demo y después GOOGL, NVDA, AMZN y MSFT. Medir en días de mercado, sobre todo TSLA. (I:7 C:3 H:3 → 1.53) [dep: X5V4-P2, X5V4-P3, X5V4-F4e]
   - ~~Cuándo (propuesta 2026-12-11): sumar ETHUSD y TSLA a `VALORES` recién al cerrar el primer paso de `[X5V4-P5]` (hacia el 2027-01-04)~~ **Mauricio los sumó a la demo el 2026-12-15 11:50**, antes de lo propuesto y sin decidir el reparto del tope entre activos: hoy cada uno tiene su cupo (10, 13 y 13) contra el equity de toda la cuenta, y los tres corren con `NIVEL_RIESGO` 10 (TSLA tenía propuesta 0, tope 0,50). Por eso el conteo de `[X5V4-P5]` se reinicia ese día. Ojo con TSLA: apalancamiento 5 contra 400 de BTCUSD (el margen pesa mucho más) y `UNITS` 100. Primeros 2 días: deals cerrados con ganancia en ETHUSD (+44,9 USD, 4 cierres) y TSLA (+26,3 USD, 9 cierres), sin errores nuevos de órdenes.
-  - Falta: `14_biobjetivo.py` de ETHUSD (el de TSLA está hecho) y decidir el reparto del tope entre activos.
+  - Falta: ~~`14_biobjetivo.py` de ETHUSD~~ **hecho el 2026-12-17** (ver abajo) y decidir el reparto del tope entre activos.
   - Claude: correr `14_biobjetivo.py` para ETHUSD y TSLA con las tablas de `[X5V4-F4e]`, proponer su `NIVEL_RIESGO` de partida en demo y repetir el proceso con GOOGL, NVDA, AMZN y MSFT.
   - Estado (2026-12-14): TSLA hecha, en [`F4_resultados.md`](../../X5/verificaciones_v4/F4_resultados.md): propuesta `NIVEL_RIESGO` 0 (tope 0,50) con pérdida máxima 200. Antes de sumarla a `VALORES` hay que decidir cómo repartir el tope entre activos (hoy X1 lo aplica a cada uno contra toda la cuenta).
+  - Estado (2026-12-17): ETHUSD hecha, en [`F4_resultados.md`](../../X5/verificaciones_v4/F4_resultados.md): propuesta `NIVEL_RIESGO` 0 (tope 0,50), como TSLA. Con pérdida máxima 170 a 190 no hay quema hasta tope 1,0; la casi quema va de 5,3 % (tope 0,50 a 0,60) a 27,3 % (0,85 a 1,00), con ganancia de +233 a +419. La demo la tiene hoy en 10 (tope 0,85). Falta que Mauricio apruebe el nivel de partida de ETHUSD y de TSLA.
+  - Claude: **hecho el 2026-12-17** el tope por activo, tras "partamos con 0,5" de Mauricio: ETHUSD y TSLA con `NIVEL_RIESGO_ACTIVO` 0 (tope 0,50, cupo 7 con equity 3.000); BTCUSD sigue en 10 (0,85, cupo 10). Cambios en `config.py` (`tope_oa_fraccion`), `X1_trading.py` (`cupo_de_valor`, `imprimir_estado_tope`) y `X1_demo.py` (`_muestra_cuenta`); 32 pruebas OK. Registrado en `decisiones.md`. Sin commit todavía.
+  - Mauricio: para que ETHUSD y TSLA pasen a 0,50, en Windows: `git stash`, `git pull`, `git stash pop` (`config.py` tiene cambios locales y el pull los rechaza; no uses `git restore`), revisar que `VALORES` siga con tus tres activos y reiniciar `python scripts/X1_demo.py correr`. Decidir si el conteo de `[X5V4-P5]` sigue desde el 2026-12-15 o se reinicia (cambia el tope de dos de los tres activos).
   - Mauricio: ~~actualizar `Data/` y `Data_minuto/` (ETHUSD y TSLA incluidos)~~ **hecho el 2026-12-11** (BTCUSD, ETHUSD y TSLA, hora y minuto, hasta el 2026-12-12 02:00 en cripto y 2026-12-11 21:00 en TSLA; sin duplicados ni nulos). Falta traer desde Windows GOOGL, NVDA, AMZN y MSFT cuando toque.
 - [ ] **[X5V4-F6] Acciones: ¿los fundamentales explican cuánto invertir?**: idea de Mauricio (2026-12-07). En BTCUSD el estado del mercado no ayudó (`P1_resultados.md`), pero en acciones el score fundamental de X2 (`[0,1]`, `resources/x2/`) podría explicar si conviene invertir fuerte, débil o no invertir (tope de Órdenes Abiertas, `A`, pérdida máxima o apagar el activo por un tiempo). Entrenar solo para acciones (TSLA, GOOGL, NVDA, AMZN, MSFT) con los fundamentales como variable de entrada. Antes de entrenar, mostrar con un análisis estadístico que el fundamental se relaciona con el resultado (ganancia, caída máxima, casi quemar) y escribir el criterio antes de calcular, igual que en `[X5V4-Q1]`. Ojo: solo sirve si hay fundamentales con su fecha real (sin mirar el futuro) en todo el periodo recolectado. (I:8 C:6 H:5 → 1.05) [dep: X5V4-F4]
   - Claude: ver cuánta historia puntual de fundamentales hay (`x2_history.json`), proponer el análisis y el criterio, y si pasa, entrenar con el mismo esquema de las redes pausadas (`X5V4_tablas.py`) y comparar contra la fija por activo.
@@ -53,25 +56,7 @@
   - Claude: zip verificado (2026-12-13, 262 MB, 4.109 archivos, `unzip -t` sin errores) en `~/Desktop/X5_otros_respaldo_2026-12-13.zip`. Si `X5_otros/` cambia, rehacerlo.
   - Mauricio: mover ese zip a un disco externo o a tu nube (falta para cerrar; en este Mac no está fuera todavía).
 
-### Otros
-
-Secciones que hoy no son el foco; se avanzan cuando lo pida Mauricio o cuando X5_V4 las desbloquee.
-
-#### X1 — Robustez y estabilidad
-
-
-#### X4 — X4_backtester.py
-
-> Plan de implementación: [`docs/plans/x4_plan.md`](../plans/x4_plan.md)
-
-- [ ] **X4: usar los minutos reales cuando se requiera**: hoy `_bloque_m1` toma 60 minutos al azar; usar los de esa hora (pasar la clase `Minutos` de `X4_v4_recolector` a X4 y que X4_v4 la importe). Revisar también `_necesita_intravela`: solo mira OE y OA, no los soportes en O0 que en la misma hora pueden pasar a OE y a OA. Efecto del azar (simulador, febrero 2025): +884 USD contra -1.449 con minutos reales. Los resultados del piloto cambian. (I:8 C:2 H:7 → 3.74)
-  - Claude: implementar y verificar que la copia de X4 sobre el simulador dé diferencia 0.
-  - Mauricio: decidir si cambia también el criterio de cuándo usar minutos.
-- [ ] **X4.py**: implementar según `docs/plans/x4_plan.md`. Config, estructura de carpetas, lógica de trading y secuencia de fases ya documentadas. (I:9 C:8 H:9 → 1.13)
-  - Claude: implementar `X4_backtester.py` completo según el plan (config, estructura de carpetas, lógica de trading, fases).
-  - Mauricico: ejecutar el backtester en Windows con datos reales y validar resultados.
-
-#### X5_V4_pausa — redes, estado y soportes (en pausa)
+### X5_V4_pausa — redes, estado y soportes (en pausa)
 
 > **En pausa desde el 2026-12-04**: `[P1]` mostró que el estado del mercado no cambia la mejor configuración rápida en BTCUSD (4 años). Se retoma solo si `[P3]` u otros activos muestran señal de estado. Desde el 2026-12-10 la evaluadora también perdió en la ronda 3 de `[C4]`; se repite `[C4]` con un activo nuevo (acción, p. ej. TSLA). Las tablas de entrenamiento ya están hechas (`[B3]`, `scripts/X5V4_tablas.py`). Si se retoma el dinamismo, de la escalera de noviembre faltan sin probar `A`, `factor_B` y pérdida máxima en unidades de volatilidad (ATR) y los parámetros de búsqueda de soportes.
 
@@ -104,6 +89,24 @@ Secciones que hoy no son el foco; se avanzan cuando lo pida Mauricio o cuando X5
   - Mauricio: correr en Windows en demo y confirmar el paso a real.
 
 > **Dónde queda cada idea del documento**: p1: `s_t` → B1; límites y suavidad `f_p` → C5; `G_slow`/`G_fast` → C5 y D4. p2: ritmos → E1; `s_t → y_t` → C5; `y_t → z` → C4. p3: objetivo → C1; `h_t` → B2; `m` escenarios y riesgo → C3 y C5; distribución de `z*` y `y*` → C3. p4: C1 con X0 → E1; eficiencia de X0 y red de lo lento → D4; retropropagación → C4 y C5. p5: soportes al azar → A4; `η_t` óptimo → D1 y D2. p6: `t0`, `t1`, `tF`, `t2` → A4. p7: traslado y sampleo → A4; sobreajuste → B4; `T` → A4 y E1. p8: negativo → A2; 3.000 y cerrado 0 → A4; muerte de X0 → D3; inicializar una iteración → A4.
+
+### Otros
+
+Secciones que hoy no son el foco; se avanzan cuando lo pida Mauricio o cuando X5_V4 las desbloquee.
+
+#### X1 — Robustez y estabilidad
+
+
+#### X4 — X4_backtester.py
+
+> Plan de implementación: [`docs/plans/x4_plan.md`](../plans/x4_plan.md)
+
+- [ ] **X4: usar los minutos reales cuando se requiera**: hoy `_bloque_m1` toma 60 minutos al azar; usar los de esa hora (pasar la clase `Minutos` de `X4_v4_recolector` a X4 y que X4_v4 la importe). Revisar también `_necesita_intravela`: solo mira OE y OA, no los soportes en O0 que en la misma hora pueden pasar a OE y a OA. Efecto del azar (simulador, febrero 2025): +884 USD contra -1.449 con minutos reales. Los resultados del piloto cambian. (I:8 C:2 H:7 → 3.74)
+  - Claude: implementar y verificar que la copia de X4 sobre el simulador dé diferencia 0.
+  - Mauricio: decidir si cambia también el criterio de cuándo usar minutos.
+- [ ] **X4.py**: implementar según `docs/plans/x4_plan.md`. Config, estructura de carpetas, lógica de trading y secuencia de fases ya documentadas. (I:9 C:8 H:9 → 1.13)
+  - Claude: implementar `X4_backtester.py` completo según el plan (config, estructura de carpetas, lógica de trading, fases).
+  - Mauricico: ejecutar el backtester en Windows con datos reales y validar resultados.
 
 #### Backlog
 

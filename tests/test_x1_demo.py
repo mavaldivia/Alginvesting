@@ -290,3 +290,12 @@ def test_chequear_la_prueba_3_pide_el_cierre_en_el_activo_que_llego_al_tope():
     con_btc, _ = X1_demo.chequear(base + '  [OA > OC] ₿ BTCUSD  ticket=9\n', [], ['BTCUSD', 'TSLA'], horas=30.0)
     assert 'Prueba 3 (cupo liberado: cierra una OA después del tope): No OK aún' in '\n'.join(solo_tsla)
     assert 'Prueba 3 (cupo liberado: cierra una OA después del tope): OK' in '\n'.join(con_btc)
+
+
+def test_tope_por_activo_usa_su_nivel_y_el_resto_el_general(monkeypatch):
+    monkeypatch.setattr(X1_demo.cfg, 'TOPE_OA_FRACCION', 0.85)
+    monkeypatch.setattr(X1_demo.cfg, 'TOPE_OA_FRACCION_ACTIVO', {'ETHUSD': 0.5, 'TSLA': 0.5})
+    assert X1_demo.cfg.tope_oa_fraccion('BTCUSD') == 0.85
+    assert X1_demo.cfg.tope_oa_fraccion('ETHUSD') == 0.5
+    monkeypatch.setattr(X1_demo.cfg, 'TOPE_OA_FRACCION', None)
+    assert X1_demo.cfg.tope_oa_fraccion('ETHUSD') is None

@@ -1,6 +1,6 @@
 # `[X5V4-F4]` Otros activos: con qué tope partir en la demo (2026-12-14)
 
-Por ahora está solo TSLA. ETHUSD se agrega cuando termine su recolección.
+TSLA (2026-12-14) y ETHUSD (2026-12-17, más abajo).
 
 ## Qué quiero saber
 
@@ -41,6 +41,33 @@ Con la pérdida máxima cerca de la que X1 usa hoy para TSLA (200; tramo 180 a 2
 Partir TSLA con `NIVEL_RIESGO` = 0 (tope 0,50) y `PERDIDA_MAX` = 200, la de hoy. Con una cuenta de 3.000 son 7 OA como máximo.
 
 `[Mauricio: aprobar el nivel de partida. Recomiendo 0.]`
+
+## ETHUSD (2026-12-17)
+
+Mismo script, con `--activo ETHUSD --solo-entrena`: 106.610 configuraciones de entrenamiento (21.322 iteraciones). El examen final (3.678 iteraciones, 14,7 %) no se abrió.
+
+    caffeinate -i python X5/verificaciones_v4/14_biobjetivo.py --activo ETHUSD --solo-entrena
+
+La pérdida máxima se sorteó entre 70 y 190 y X1 usa 200 en ETHUSD (queda fuera por poco), así que miro el tramo 170 a 190:
+
+| tope | casos | quema | casi quema | ganancia media | peor 10 % (CVaR) |
+|---|---|---|---|---|---|
+| 0,50 a 0,60 | 494 | 0 % | 5,3 % | +233 | −1.240 |
+| 0,60 a 0,675 | 382 | 0 % | 9,7 % | +283 | −1.448 |
+| 0,675 a 0,75 | 351 | 0 % | 19,4 % | +313 | −1.681 |
+| 0,75 a 0,85 | 479 | 0 % | 22,1 % | +259 | −1.786 |
+| 0,85 a 1,00 | 699 | 0 % | 27,3 % | +419 | −2.098 |
+| 1,00 a 1,25 | 1.235 | 1,7 % | 33,1 % | +442 | −2.552 |
+
+- Pasa lo mismo que en TSLA: subir el tope de 0,55 a 0,93 agrega unos 185 USD al año (de +233 a +419) y lleva la casi quema de 5 % a 27 %. En BTCUSD la ganancia subía más (de +708 a +969).
+- No hay quema hasta tope 1,0; aparece en 1,0 a 1,25 (1,7 %). Sin tope se quema entre 10 % y 22 %.
+- Por año, con tope 0,50 a 0,60 la casi quema es 12 % (2022), 0 % (2023), 6 % (2024) y 4 % (2025). Con 0,85 a 1,00 es 22 %, 0 %, 46 % y 45 %: al subir el tope los años malos pasan a ser 2024 y 2025 (en TSLA era 2022).
+- Con 160 a 180 soportes (X1 usa 180) quedan entre 57 y 196 casos por tramo y la ganancia salta sin orden (de +159 a +761). No saco conclusión de ahí.
+- Hoy ETHUSD corre en la demo con `NIVEL_RIESGO` 10 (tope 0,85): según esta tabla, casi quema entre 22 % y 27 %.
+
+Propuesta: partir ETHUSD igual que TSLA, con `NIVEL_RIESGO` = 0 (tope 0,50) y la pérdida máxima de hoy.
+
+`[Mauricio: aprobar el nivel de partida de ETHUSD. Recomiendo 0.]`
 
 ## Antes de sumar TSLA a `VALORES`
 

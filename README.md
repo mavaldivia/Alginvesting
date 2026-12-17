@@ -178,6 +178,7 @@ Otros/                   # Fuera de foco hoy: docs supersedidos, Alginvesting_ba
 | `T_UPDATE_CICLO_X0` | 60 (min) | Cadencia de refresco de data/X2/X3/distancias en producción |
 | `N_MAX_MODELS` | `len(VALORES)` (7) | Tope de combos corriendo a la vez en el pool de procesos compartido (None/0 = sin tope) |
 | `NIVEL_RIESGO` | 10 (de 0 a 100) | Tope de Órdenes Abiertas de X1 con un solo número: `TOPE_OA_FRACCION` = 0,5 + 3,5 × nivel / 100. Zonas: verde 0–14 (sin quema simulada), amarilla 15–21, roja 22+ (con N de 160 a 180 soportes, `[X5V4-P7]`). X1 lo aplica por activo desde `[X5V4-P2]` (probado en demo, en `master`); `TOPE_OA_FRACCION = None` lo apaga |
+| `NIVEL_RIESGO_ACTIVO` | `{'ETHUSD': 0, 'TSLA': 0}` | Nivel propio de un activo (tope 0,50 con 0); los que no están usan `NIVEL_RIESGO` (BTCUSD, tope 0,85). `tope_oa_fraccion(valor)` da la fracción de cada uno y X1 y `X1_demo.py` la usan (`[X5V4-F4]`) |
 | `X5V4_FECHA_INTOCABLE` | 2026-04-01 | X5 v4: las iteraciones con `t` desde esta fecha son el examen final (se usa una sola vez); el resto se parte en `X5V4_BLOQUES_VALIDACION` = 3 bloques de tiempo |
 | `FECHA_INICIAL` | 2022-01-01 | Inicio de la ventana de precios usada para buscar soportes |
 | `VALORES_TICKS` | `['BTCUSD']` | Activos de los que X0 descarga ticks a `Data_ticks/` (lista vacía = ninguno) |
@@ -254,6 +255,7 @@ python scripts/X2_fundamentals.py --forzar
 ---
 
 ## Changelog
+- **2026-12-17** — feat(x5-v4): tope de OA por activo (ETHUSD y TSLA en 0,50) y resultados de ETHUSD en F4
 - **2026-12-17** — feat(x5-v4): resumen de la demo de X1 por activo con su propio cupo (P5) y sección Otros en el TO DO
 - **2026-12-17** — docs(x5-v4): F4f cerrado (la red no gana en ETHUSD), ETHUSD y TSLA en la demo de Windows y conteo de P5 reiniciado el 15-dic
 - **2026-12-16** — docs(x5-v4): estado de BTCUSD, ETHUSD y TSLA y ETHUSD en ejecución en F4f

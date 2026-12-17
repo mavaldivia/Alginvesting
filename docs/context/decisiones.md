@@ -1289,3 +1289,15 @@ Pre-registro: (1) cada configuración se compara contra la actual (`A`=3, `facto
 - **Resumen de `X1_demo.py`:** suma las OA y los cupos de los tres activos, así que "cupo lleno y liberado" no puede dar "sí" y los cierres y aperturas salen iguales por activo. Corregido el 2026-12-17: `equity_demo.csv` suma la columna `por_activo` (OA y cupo de cada activo; el archivo anterior se migra solo al primer minuto, sus filas quedan sin detalle), `evaluar_paso` mira cada activo con su cupo y `chequear` cuenta cierres y aperturas por activo; la prueba 3 pide el cierre en el mismo activo que llegó al tope. **Decisión de Claude:** para subir de paso basta que **un** activo haya llenado y liberado su cupo (lo que se prueba es el mecanismo del tope, que es el mismo código en los tres); el resumen muestra el resultado de cada activo y el criterio se endurece a "todos" cambiando un `any` por `all` en `evaluar_paso`. Las filas de antes de la columna no cuentan como activo.
 
 **Primeros 2 días con tres activos:** máximo 18 OA en total, equity mínimo 2.777 (87 % de 3.180) el 16-dic, deals cerrados con ganancia en ETHUSD (+44,9 USD, 4 cierres) y TSLA (+26,3 USD, 9 cierres). Un solo error nuevo: `PermissionError` al reemplazar `cambios_BTCUSD.jsonl` (probablemente OneDrive).
+
+## 2026-12-17 — X5V4-F4: ETHUSD y TSLA parten con tope 0,50 (`NIVEL_RIESGO` 0), cada activo con su nivel
+
+**Decisión (Mauricio, "partamos con 0,5"):** ETHUSD y TSLA pasan a tope 0,50 en la demo; BTCUSD sigue en `NIVEL_RIESGO` 10 (tope 0,85). Se elige la opción 1 de `F4_resultados.md` (un nivel por activo) y no un cupo compartido entre activos.
+
+**Por qué:** con pérdida máxima 170 a 190, ETHUSD tiene casi quema de 5,3 % con tope 0,50 a 0,60 y de 27,3 % con 0,85 a 1,00, a cambio de unos 185 USD al año más (`14_biobjetivo.py --activo ETHUSD --solo-entrena`, `F4_resultados.md`). TSLA daba lo mismo (5 % contra 28 %, 135 USD). Los tres corrían con 0,85 y en el peor caso sumaban 2,55 veces la cuenta.
+
+**Cómo quedó:** `config.py` tiene `NIVEL_RIESGO_ACTIVO = {'ETHUSD': 0, 'TSLA': 0}` y `tope_oa_fraccion(valor)`; el activo que no está ahí usa `NIVEL_RIESGO`. X1 (`cupo_de_valor`, `imprimir_estado_tope`) y `X1_demo.py` (`_muestra_cuenta`) la usan; `reglas_ordenes.cupo_oa` no cambia. La prueba de X1 contra el simulador deja el diccionario vacío.
+
+**Descartado:** el cupo compartido entre activos (hay que cambiar X1 y el simulador y simular los activos juntos, que no está hecho). No está simulado ningún reparto con dos activos a la vez: la suma de topes (0,85 + 0,50 + 0,50 = 1,85) es el peor caso, con los tres cayendo al mismo tiempo.
+
+**Pendiente de Mauricio:** si el conteo de `[X5V4-P5]` sigue desde el 2026-12-15 o se reinicia, porque ETHUSD y TSLA cambian de tope desde que se reinicie X1 en Windows.

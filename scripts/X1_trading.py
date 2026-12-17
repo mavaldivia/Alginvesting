@@ -38,7 +38,7 @@ warnings.filterwarnings('ignore')
 from config import (
     CARPETA_LOGS_X1,
     CARPETA_N_PROD,
-    VALORES, A, B, TS, PERDIDA_MAX, TOPE_OA_FRACCION,
+    VALORES, A, B, TS, PERDIDA_MAX, TOPE_OA_FRACCION, tope_oa_fraccion,
     LOTAJES, MIN_LOTAJES, UNITS, OFFSET_TRAILING,
     ICONOS_VALOR,
     n_sizes_ejecucion as n_sizes,
@@ -965,7 +965,8 @@ def eliminar_oe_fuera_de_valores():
 
 def cupo_de_valor(valor: str) -> int | None:
     """Tope de OA del activo con el valor actual de la cuenta (`equity`); None si el tope está apagado."""
-    if TOPE_OA_FRACCION is None:
+    fraccion = tope_oa_fraccion(valor)
+    if fraccion is None:
         return None
     cuenta = mt5.account_info()
     if cuenta is None:
@@ -974,15 +975,15 @@ def cupo_de_valor(valor: str) -> int | None:
     # cancelaría todas las OE. Es lectura mala, no cuenta en cero; el activo se salta este ciclo.
     if cuenta.equity <= 0:
         raise RuntimeError(f'MT5 retornó equity {cuenta.equity}: cuenta sin sincronizar')
-    return cupo_oa(TOPE_OA_FRACCION, cuenta.equity, PERDIDA_MAX[valor], LOTAJES[valor], MIN_LOTAJES[valor])
+    return cupo_oa(fraccion, cuenta.equity, PERDIDA_MAX[valor], LOTAJES[valor], MIN_LOTAJES[valor])
 
 
 def imprimir_estado_tope(valores: list):
     """OA contra cupo por activo y valor de la cuenta, para seguir el tope en demo."""
     if TOPE_OA_FRACCION is None:
         return
-    partes = [f'{_fmt_valor(v)} {len(mt5.positions_get(symbol=v))}/{cupo_de_valor(v)}' for v in valores]
-    print(f'  Tope de OA {TOPE_OA_FRACCION:.2f} (OA/cupo; equity {mt5.account_info().equity:,.2f}): {" | ".join(partes)}')
+    partes = [f'{_fmt_valor(v)} {len(mt5.positions_get(symbol=v))}/{cupo_de_valor(v)} ({tope_oa_fraccion(v):.2f})' for v in valores]
+    print(f'  Tope de OA (OA/cupo (tope); equity {mt5.account_info().equity:,.2f}): {" | ".join(partes)}')
 
 
 def cancelar_ordenes_por_tope(actual_OE: list, valor: str, n_oa: int, cupo: int):

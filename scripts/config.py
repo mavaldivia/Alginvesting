@@ -287,6 +287,19 @@ NIVEL_RIESGO = 10  # tope 0,85 (verde)
 assert 0 <= NIVEL_RIESGO <= 100, 'NIVEL_RIESGO va de 0 a 100'
 TOPE_OA_FRACCION = 0.5 + 3.5 * NIVEL_RIESGO / 100
 
+# Nivel propio de un activo; los que no están aquí usan NIVEL_RIESGO. ETHUSD y TSLA parten en 0 (tope 0,50) (`[X5V4-F4]`,
+# X5/verificaciones_v4/F4_resultados.md): con el 0,85 de BTCUSD su casi quema ronda 22 a 27 % y con 0,50 baja a 5 %.
+NIVEL_RIESGO_ACTIVO = {'ETHUSD': 0, 'TSLA': 0}
+assert all(0 <= n <= 100 for n in NIVEL_RIESGO_ACTIVO.values()), 'NIVEL_RIESGO_ACTIVO va de 0 a 100'
+TOPE_OA_FRACCION_ACTIVO = {v: 0.5 + 3.5 * n / 100 for v, n in NIVEL_RIESGO_ACTIVO.items()}
+
+
+def tope_oa_fraccion(valor: str) -> float | None:
+    """Fracción de tope de OA del activo; `None` si el tope está apagado (`TOPE_OA_FRACCION = None`)."""
+    if TOPE_OA_FRACCION is None:
+        return None
+    return TOPE_OA_FRACCION_ACTIVO.get(valor, TOPE_OA_FRACCION)
+
 # Tamaño mínimo de lote por activo (granularidad del broker)
 MIN_LOTAJES = {
     'BTCUSD': 0.01,

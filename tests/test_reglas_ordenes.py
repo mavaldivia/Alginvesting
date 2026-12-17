@@ -153,7 +153,7 @@ def correr_x1(esc: dict, carpeta: Path, monkeypatch, tope: float | None = None, 
         'A': por_valor('A'), 'B': por_valor('B'), 'PERDIDA_MAX': por_valor('PM'),
         'LOTAJES': por_valor('LOTE'), 'MIN_LOTAJES': por_valor('MIN'), 'UNITS': por_valor('UNITS'),
         'OFFSET_TRAILING': {v: params[v]['B'] / (params[v]['MIN'] * params[v]['UNITS']) for v in valores},
-        'n_sizes_ejecucion': por_valor('N'), 'TOPE_OA_FRACCION': tope,
+        'n_sizes_ejecucion': por_valor('N'), 'TOPE_OA_FRACCION': tope, 'TOPE_OA_FRACCION_ACTIVO': {},
     }.items():
         monkeypatch.setattr(config, nombre, nuevo)
     monkeypatch.setitem(sys.modules, 'MetaTrader5', broker)
