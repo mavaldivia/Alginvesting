@@ -143,7 +143,7 @@ def test_evaluar_paso_espera_si_el_cupo_nunca_se_lleno():
     filas = [_fila(DESDE, 1, 3000, 2, 10), _fila(DESDE, 30, 3200, 3, 10)]
     lineas, veredicto = X1_demo.evaluar_paso(filas, _estado(DESDE), '', AHORA)
     assert veredicto == 'ESPERAR'
-    assert 'que el cupo se llene y después se libere' in lineas[-1]
+    assert 'que el cupo de algún activo se llene y después se libere' in lineas[-1]
 
 
 def test_evaluar_paso_baja_si_el_equity_cae_bajo_el_colchon():
@@ -215,3 +215,78 @@ def test_vigilar_anota_la_cuenta_y_arma_el_zip_de_la_semana(tmp_path, monkeypatc
     with zipfile.ZipFile(ruta) as z:
         assert {'p5/equity_demo.csv', 'p5/p5_estado.json'} <= set(z.namelist())
         assert 'P5 — nivel' in z.read('chequeo.txt').decode()
+
+
+# [X5V4-P5] Con varios activos, cada uno se mira contra su propio cupo.
+
+def _fila_activos(desde, dias, equity, activos):
+    """activos: {'BTCUSD': (OA, cupo), ...}; oa y cupo son las sumas, como las anota `_muestra_cuenta`."""
+    from datetime import timedelta
+    return {'hora': desde + timedelta(days=dias), 'balance': equity, 'equity': equity,
+            'oa': sum(a for a, _ in activos.values()), 'cupo': sum(c for _, c in activos.values()), 'por_activo': activos}
+
+
+def test_evaluar_paso_mira_cada_activo_con_su_cupo():
+    # BTCUSD llena su cupo (10/10) y lo libera; ETHUSD y TSLA no: la suma (10 de 36) nunca llega al cupo total.
+    filas = [_fila_activos(DESDE, 1, 3000, {'BTCUSD': (2, 10), 'ETHUSD': (1, 13), 'TSLA': (0, 13)}),
+             _fila_activos(DESDE, 10, 2900, {'BTCUSD': (10, 10), 'ETHUSD': (3, 13), 'TSLA': (5, 13)}),
+             _fila_activos(DESDE, 15, 3100, {'BTCUSD': (4, 10), 'ETHUSD': (3, 13), 'TSLA': (5, 13)}),
+             _fila_activos(DESDE, 30, 3200, {'BTCUSD': (3, 10), 'ETHUSD': (2, 13), 'TSLA': (4, 13)})]
+    lineas, veredicto = X1_demo.evaluar_paso(filas, _estado(DESDE), '', AHORA)
+    texto = '\n'.join(lineas)
+    assert veredicto == 'SUBIR'
+    assert 'cupo lleno y liberado en algún activo: sí' in texto
+    assert 'ETHUSD: OA promedio' in texto and 'TSLA: OA promedio' in texto
+
+
+def test_evaluar_paso_con_la_suma_llena_pero_ningun_activo_no_da_si():
+    # Solo BTCUSD llenó su cupo y no lo liberó: falta, aunque la suma de OA baje y suba.
+    filas = [_fila_activos(DESDE, 1, 3000, {'BTCUSD': (10, 10), 'ETHUSD': (3, 13)}),
+             _fila_activos(DESDE, 30, 3200, {'BTCUSD': (10, 10), 'ETHUSD': (0, 13)})]
+    lineas, veredicto = X1_demo.evaluar_paso(filas, _estado(DESDE), '', AHORA)
+    assert veredicto == 'ESPERAR'
+    assert 'cupo lleno y liberado en algún activo: no' in '\n'.join(lineas)
+
+
+def test_evaluar_paso_ignora_las_filas_sin_detalle_cuando_hay_filas_con_detalle():
+    # Filas de antes de `por_activo` (solo suma) mezcladas con las nuevas: la suma 36/36 no cuenta como activo.
+    filas = [_fila(DESDE, 1, 3000, 36, 36), _fila(DESDE, 2, 3000, 20, 36),
+             _fila_activos(DESDE, 30, 3200, {'BTCUSD': (3, 10), 'ETHUSD': (2, 13)})]
+    lineas, veredicto = X1_demo.evaluar_paso(filas, _estado(DESDE), '', AHORA)
+    texto = '\n'.join(lineas)
+    assert veredicto == 'ESPERAR'
+    assert 'todos:' not in texto
+
+
+def test_agregar_fila_migra_el_csv_anterior_y_se_lee_por_activo(tmp_path, monkeypatch):
+    logs = tmp_path / 'logs'
+    logs.mkdir()
+    (logs / 'equity_demo.csv').write_text('hora,balance,equity,oa,cupo\n2026-12-16T10:00:00,3000.0,3000.0,12,36\n')
+    monkeypatch.setattr(X1_demo, 'CARPETA_LOGS_X1', logs)
+    X1_demo._agregar_fila({'hora': '2026-12-17T10:00:00', 'balance': 3000.0, 'equity': 3001.0, 'oa': 8, 'cupo': 36,
+                           'por_activo': 'BTCUSD:5/10;ETHUSD:3/13;TSLA:0/13'})
+    antes, despues = X1_demo._leer_equity()
+    assert antes['por_activo'] == {} and antes['oa'] == 12
+    assert despues['por_activo'] == {'BTCUSD': (5, 10), 'ETHUSD': (3, 13), 'TSLA': (0, 13)}
+    assert not (logs / 'equity_demo.csv.tmp').exists()
+
+
+def test_chequear_cuenta_cierres_y_aperturas_de_cada_activo():
+    consola = ('Iteración 0 | Tiempo: 0.0 min\n'
+               '  Tope de OA 0.85 (OA/cupo; equity 3,000.00): ₿ BTCUSD 2/10 | Ξ ETHUSD 1/13 | ? TSLA 0/13\n'
+               '  [OE > OA] ₿ BTCUSD  ticket=1\n  [OE > OA] ₿ BTCUSD  ticket=2\n  [OE > OA] ? TSLA  ticket=3\n'
+               '  [OA > OC] ₿ BTCUSD  ticket=1\n')
+    lineas, _ = X1_demo.chequear(consola, [], ['BTCUSD', 'ETHUSD', 'TSLA'], horas=30.0)
+    texto = '\n'.join(lineas)
+    assert 'BTCUSD: máximo 2 OA; cupo entre 10 y 10; cierres de OA 1, aperturas 2' in texto
+    assert 'ETHUSD: máximo 1 OA; cupo entre 13 y 13; cierres de OA 0, aperturas 0' in texto
+    assert 'TSLA: máximo 0 OA; cupo entre 13 y 13; cierres de OA 0, aperturas 1' in texto
+
+
+def test_chequear_la_prueba_3_pide_el_cierre_en_el_activo_que_llego_al_tope():
+    base = ('Iteración 0 | Tiempo: 0.0 min\n  Tope de OA 0.85 (OA/cupo; equity 3,000.00): ₿ BTCUSD 10/10 | ? TSLA 2/13\n'
+            '\n\n  ₿ BTCUSD: tope de OA (10 OA, cupo 10) — 5 OE eliminadas  lotaje_total=0.05\n')
+    solo_tsla, _ = X1_demo.chequear(base + '  [OA > OC] ? TSLA  ticket=9\n', [], ['BTCUSD', 'TSLA'], horas=30.0)
+    con_btc, _ = X1_demo.chequear(base + '  [OA > OC] ₿ BTCUSD  ticket=9\n', [], ['BTCUSD', 'TSLA'], horas=30.0)
+    assert 'Prueba 3 (cupo liberado: cierra una OA después del tope): No OK aún' in '\n'.join(solo_tsla)
+    assert 'Prueba 3 (cupo liberado: cierra una OA después del tope): OK' in '\n'.join(con_btc)

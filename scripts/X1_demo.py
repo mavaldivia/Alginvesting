@@ -36,7 +36,7 @@ PREFIJO_CONSOLA = 'consola_'
 FORMATO_HORA = '%Y%m%d_%H%M%S'
 
 RE_ENTRADA_ERRORES = re.compile(r'(?m)^(?=\[\d{4}-\d\d-\d\d \d\d:\d\d:\d\d\])')
-RE_TOPE = re.compile(r'tope de OA \((\d+) OA, cupo (\d+)\) — (\d+) OE eliminadas')
+RE_TOPE = re.compile(r'(?P<valor>\w+): tope de OA \((?P<oa>\d+) OA, cupo (?P<cupo>\d+)\) — (?P<oe>\d+) OE eliminadas')
 RE_EQUITY = re.compile(r'equity ([\d,.]+)\)')
 RE_OA_CUPO = re.compile(r'\w+ (\d+)/(\d+)')
 SIN_SINCRONIZAR = 'cuenta sin sincronizar'
@@ -52,7 +52,8 @@ PASOS_NIVEL = (10, 14, 18, 21)  # techo de demo: 21, fin de la zona amarilla con
 FRACCION_SUBIR = 0.60  # para subir, el equity no puede bajar de este % del capital de referencia
 FRACCION_BAJAR = 0.50  # el colchón: la mitad del capital
 DIAS_PASO = 28
-COLUMNAS_EQUITY = ['hora', 'balance', 'equity', 'oa', 'cupo']
+COLUMNAS_EQUITY = ['hora', 'balance', 'equity', 'oa', 'cupo', 'por_activo']  # por_activo: 'BTCUSD:10/10;TSLA:5/13' (OA/cupo)
+TODOS = 'todos'  # filas de antes de `por_activo`: solo se sabe la suma de los activos
 
 
 def correr():
@@ -127,18 +128,33 @@ def _muestra_cuenta(valores: list):
         cuenta = mt5.account_info()
         if cuenta is None or cuenta.equity <= 0:
             return None
-        oa = sum(len(mt5.positions_get(symbol=v) or []) for v in valores)
+        oa = {v: len(mt5.positions_get(symbol=v) or []) for v in valores}
     finally:
         mt5.shutdown()
     fraccion = cfg.TOPE_OA_FRACCION
-    cupo = 0 if fraccion is None else sum(
-        cupo_oa(fraccion, cuenta.equity, cfg.PERDIDA_MAX[v], cfg.LOTAJES[v], cfg.MIN_LOTAJES[v]) for v in valores)
+    cupo = {v: 0 if fraccion is None else cupo_oa(fraccion, cuenta.equity, cfg.PERDIDA_MAX[v], cfg.LOTAJES[v], cfg.MIN_LOTAJES[v])
+            for v in valores}
     return {'hora': datetime.now().isoformat(timespec='seconds'), 'balance': round(cuenta.balance, 2),
-            'equity': round(cuenta.equity, 2), 'oa': oa, 'cupo': cupo}
+            'equity': round(cuenta.equity, 2), 'oa': sum(oa.values()), 'cupo': sum(cupo.values()),
+            'por_activo': ';'.join(f'{v}:{oa[v]}/{cupo[v]}' for v in valores)}
+
+
+def _migrar_equity(ruta: Path):
+    """Agrega las columnas nuevas a un `equity_demo.csv` anterior (sus filas quedan con `por_activo` vacío)."""
+    with open(ruta, newline='', encoding='utf-8') as f:
+        filas = list(csv.DictReader(f))
+    temporal = ruta.with_suffix('.csv.tmp')
+    with open(temporal, 'w', newline='', encoding='utf-8') as f:
+        escritor = csv.DictWriter(f, fieldnames=COLUMNAS_EQUITY, restval='')
+        escritor.writeheader()
+        escritor.writerows(filas)
+    os.replace(temporal, ruta)
 
 
 def _agregar_fila(fila: dict):
     ruta = _ruta_equity()
+    if ruta.exists() and ruta.read_text(encoding='utf-8').split('\n', 1)[0].strip().split(',') != COLUMNAS_EQUITY:
+        _migrar_equity(ruta)
     nuevo = not ruta.exists()
     with open(ruta, 'a', newline='', encoding='utf-8') as f:
         escritor = csv.DictWriter(f, fieldnames=COLUMNAS_EQUITY)
@@ -153,7 +169,35 @@ def _leer_equity() -> list:
         return []
     with open(ruta, newline='', encoding='utf-8') as f:
         return [{'hora': datetime.fromisoformat(r['hora']), 'balance': float(r['balance']), 'equity': float(r['equity']),
-                 'oa': int(r['oa']), 'cupo': int(r['cupo'])} for r in csv.DictReader(f)]
+                 'oa': int(r['oa']), 'cupo': int(r['cupo']), 'por_activo': _leer_por_activo(r.get('por_activo'))}
+                for r in csv.DictReader(f)]
+
+
+def _leer_por_activo(texto) -> dict:
+    """'BTCUSD:10/10;TSLA:5/13' → {'BTCUSD': (10, 10), 'TSLA': (5, 13)}; {} en las filas de antes de esta columna."""
+    if not texto:
+        return {}
+    pares = (parte.split(':') for parte in texto.split(';'))
+    return {valor: tuple(int(n) for n in oa_cupo.split('/')) for valor, oa_cupo in pares}
+
+
+def _oa_cupo_por_activo(fila: dict) -> dict:
+    return fila.get('por_activo') or {TODOS: (fila['oa'], fila['cupo'])}
+
+
+def _cupo_lleno_y_liberado(serie: list) -> bool:
+    """serie de (OA, cupo) de un activo: el cupo se llenó y después alguna OA cerró."""
+    llenos = [i for i, (oa, cupo) in enumerate(serie) if cupo > 0 and oa >= cupo]
+    return bool(llenos) and any(oa < cupo for oa, cupo in serie[llenos[0]:])
+
+
+def _series_por_activo(filas: list) -> dict:
+    """{activo: [(OA, cupo), ...]}; las filas sin detalle (`TODOS`) solo cuentan si no hay ninguna con detalle."""
+    series = {}
+    for f in filas:
+        for activo, oa_cupo in _oa_cupo_por_activo(f).items():
+            series.setdefault(activo, []).append(oa_cupo)
+    return {a: s for a, s in series.items() if a != TODOS} or series
 
 
 def _vigilar(valores: list, parar: threading.Event):
@@ -211,8 +255,8 @@ def evaluar_paso(filas: list, estado: dict, texto_errores: str, ahora: datetime)
     bajo = [f['hora'] for f in del_paso if f['equity'] < FRACCION_SUBIR * capital]
     limpio_desde = max(bajo) if bajo else desde
     ventana = [f for f in del_paso if f['hora'] >= limpio_desde]
-    llenos = [i for i, f in enumerate(ventana) if f['cupo'] > 0 and f['oa'] >= f['cupo']]
-    cupo_probado = bool(llenos) and any(f['oa'] < f['cupo'] for f in ventana[llenos[0]:])
+    probado = {a: _cupo_lleno_y_liberado(s) for a, s in _series_por_activo(ventana).items()}
+    cupo_probado = any(probado.values())
     errores = [e for e in _errores_desde(texto_errores, limpio_desde) if SIN_SINCRONIZAR not in e]
     dias_limpios = (ahora - limpio_desde).days
     semana = [f for f in del_paso if f['hora'] >= ahora - timedelta(days=7)] or del_paso[-1:]
@@ -220,10 +264,13 @@ def evaluar_paso(filas: list, estado: dict, texto_errores: str, ahora: datetime)
 
     lineas = [cabecera,
               f'  Equity ahora {ultimo["equity"]:,.2f} ({ultimo["equity"] / capital:.0%}); mínimo del paso {minimo:,.2f} ({minimo / capital:.0%})',
-              f'  Última semana: {semana[-1]["equity"] - semana[0]["equity"]:+,.2f}; caída máxima {_caida_maxima([f["equity"] for f in semana]):,.2f}; '
-              f'OA promedio {sum(f["oa"] for f in semana) / len(semana):.1f} con cupo promedio {sum(f["cupo"] for f in semana) / len(semana):.1f}',
-              f'  Desde {limpio_desde:%Y-%m-%d} ({dias_limpios} días sin bajar de {FRACCION_SUBIR:.0%}): cupo lleno y liberado: '
-              f'{"sí" if cupo_probado else "no"}; errores nuevos: {len(errores)}']
+              f'  Última semana: {semana[-1]["equity"] - semana[0]["equity"]:+,.2f}; caída máxima {_caida_maxima([f["equity"] for f in semana]):,.2f}']
+    for activo, serie in _series_por_activo(semana).items():
+        lineas.append(f'  {activo}: OA promedio {sum(oa for oa, _ in serie) / len(serie):.1f}, máximo {max(oa for oa, _ in serie)}, '
+                      f'cupo promedio {sum(c for _, c in serie) / len(serie):.1f}; cupo lleno y liberado: '
+                      f'{"sí" if probado[activo] else "no"}')
+    lineas.append(f'  Desde {limpio_desde:%Y-%m-%d} ({dias_limpios} días sin bajar de {FRACCION_SUBIR:.0%}): '
+                  f'cupo lleno y liberado en algún activo: {"sí" if cupo_probado else "no"}; errores nuevos: {len(errores)}')
 
     siguiente = next((n for n in PASOS_NIVEL if n > nivel), None)
     if minimo < FRACCION_BAJAR * capital:
@@ -233,7 +280,7 @@ def evaluar_paso(filas: list, estado: dict, texto_errores: str, ahora: datetime)
         if dias_limpios < DIAS_PASO:
             faltan.append(f'{DIAS_PASO - dias_limpios} días más sin bajar de {FRACCION_SUBIR:.0%}')
         if not cupo_probado:
-            faltan.append('que el cupo se llene y después se libere')
+            faltan.append('que el cupo de algún activo se llene y después se libere')
         if errores:
             faltan.append('revisar los errores nuevos con Claude')
         if faltan:
@@ -259,6 +306,11 @@ def _estimado(minimo: float, maximo: float) -> str:
     return f'{minimo:.1f} h' if round(minimo, 1) == round(maximo, 1) else f'{minimo:.1f} a {maximo:.1f} h'
 
 
+def _contar(consola: str, marca: str, valor: str) -> int:
+    """Líneas de la consola con la transición `marca` ('[OA > OC]', '[OE > OA]') de ese activo."""
+    return sum(marca in linea and valor in linea for linea in consola.splitlines())
+
+
 def chequear(consola: str, errores: list, valores: list, horas: float = 0.0) -> tuple:
     """Evalúa en lo impreso por X1 cada prueba de `docs/plans/x5v4_p2_windows.md`; retorna (líneas, todo_ok).
     Solo informa lo visto; que el tope funcione bien lo juzga Claude con el zip (reposición de OE en
@@ -267,8 +319,9 @@ def chequear(consola: str, errores: list, valores: list, horas: float = 0.0) -> 
     # Equity 0.00 o cupo 0 es la cuenta sin sincronizar (demo 2026-12-05), no un tope: no prueban nada.
     validas = [l for l in lineas_estado
                if float(RE_EQUITY.search(l).group(1).replace(',', '')) > 0 and all(int(c) > 0 for _, c in RE_OA_CUPO.findall(l))]
-    eventos = [e for e in RE_TOPE.finditer(consola) if int(e.group(2)) > 0]
-    cierres_tras_tope = consola[eventos[0].end():].count('[OA > OC]') if eventos else 0
+    eventos = [e for e in RE_TOPE.finditer(consola) if int(e.group('cupo')) > 0]
+    primer_tope = {e.group('valor'): e for e in reversed(eventos)}
+    cierres_tras_tope = sum(_contar(consola[e.end():], '[OA > OC]', v) for v, e in primer_tope.items())
     sin_sincronizar = consola.count(SIN_SINCRONIZAR)
     mt5_no_responde = consola.count(MT5_NO_RESPONDE)
     errores_x1 = sum('[X1] Error' in l and not any(m in l for m in NO_CUENTAN) for l in consola.splitlines())
@@ -296,7 +349,8 @@ def chequear(consola: str, errores: list, valores: list, horas: float = 0.0) -> 
         pares = [(int(a), int(c)) for l in validas for a, c in re.findall(rf'{v} (\d+)/(\d+)', l)]
         if pares:
             salida.append(f'   {v}: máximo {max(a for a, _ in pares)} OA; cupo entre {min(c for _, c in pares)} y '
-                          f'{max(c for _, c in pares)}; cierres de OA {consola.count("[OA > OC]")}, aperturas {consola.count("[OE > OA]")}')
+                          f'{max(c for _, c in pares)}; cierres de OA {_contar(consola, "[OA > OC]", v)}, '
+                         f'aperturas {_contar(consola, "[OE > OA]", v)}')
     if sin_sincronizar:
         salida.append(f'   Ciclos saltados por cuenta sin sincronizar: {sin_sincronizar} (normal solo al arrancar X1)')
     if mt5_no_responde:

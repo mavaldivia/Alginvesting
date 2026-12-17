@@ -3109,3 +3109,11 @@ Claude: los logs no estaban en el Mac (lo último era del 8-dic); explicó qué 
 Mauricio: pidió actualizar los TO DO y pasar a done lo listo, registrar que ETH y TSLA también se prueban en Windows, y preguntó qué hacer para el reinicio del conteo de P5. Confirmó que hizo los 4 pasos.
 Claude: escribió el veredicto de ETHUSD en `C4_resultados.md` (la red no gana: 0 de 3 bloques en las tres medidas) y movió a `done.md` `[X5V4-F4f]`, `[X5V4-C4]` y el ítem "Agrupar prints" que seguía en `todos.md`. Anotó el estado de `[X5V4-P5]` y `[X5V4-F4]` y dos entradas en `decisiones.md`. Para el reinicio explicó que se edita `desde` en `p5_estado.json` con `X1_demo.py` detenido (si no, el guardado del zip semanal lo pisa) y lo registró como hecho: el conteo de P5 parte el 2026-12-15 y el primer paso cierra hacia el 2027-01-12. Quedan pendientes arreglar el resumen de `X1_demo.py` por activo, `14_biobjetivo.py` de ETHUSD y el reparto del tope entre activos.
 (Cierre: 2026-12-17 12:52)
+
+## SECCIÓN 386
+Mauricio: invocó `/todos`; con la lista de secciones pidió que le sugiriera con qué seguir en X5_V4 según lo que acaba de hacer en Windows (reinicio del conteo de P5), y que las demás secciones se agrupen en una nueva llamada "Otros".
+Claude: movió a `### Otros` (con `####`) X1, X4, X5_V4_pausa, Backlog y Definir si hacer, y dejó X5_V4 primero en `todos.md`. Sugirió arreglar el resumen de `X1_demo.py` (P5) porque comparaba las OA de los tres activos contra la suma de cupos (36), y después decidir el reparto del tope entre activos (F4).
+Mauricio: aprobó partir con el resumen de `X1_demo.py`.
+Claude: `equity_demo.csv` ahora anota `por_activo` (OA/cupo de cada activo; el archivo anterior se migra solo); `evaluar_paso` mira cada activo con su cupo y pide que algún activo llene y libere el suyo (decisión de Claude, se endurece cambiando `any` por `all`); `chequear` cuenta cierres y aperturas por activo y la prueba 3 pide el cierre en el mismo activo. 22 pruebas de `test_x1_demo.py` OK; sobre el zip del 17-dic los tres activos dan cifras distintas. Actualizó `x5v4_p5_demo.md`, `decisiones.md` y el ítem de P5 (labor de Mauricio: `git pull` y reiniciar `X1_demo.py correr` en Windows, sin `git restore`).
+Mauricio: invocó `/guardar`. P5 queda pendiente (la demo sigue hasta ~2027-01-12), así que no se mueve a `done.md`.
+(Cierre: 2026-12-17 12:59)

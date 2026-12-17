@@ -6,7 +6,7 @@ Se aplica después de `[X5V4-P2w]` (X1 con tope probado en demo). Las cifras vie
 
 Corres X1 como siempre con `python scripts/X1_demo.py correr` (es `X1_trading.py` sin cambios, contra tu MT5 de Exness en demo, más el registro). Con X1 corriendo, el registro es automático:
 
-- cada minuto anota equity, balance, OA y cupo en `resources/x1/logs/equity_demo.csv`;
+- cada minuto anota equity, balance, OA y cupo en `resources/x1/logs/equity_demo.csv` (suma de los activos y, desde el 2026-12-17, la columna `por_activo` con las OA y el cupo de cada uno);
 - cada 7 días arma solo `resources/x1/entrega/demo_p5_*.zip` con todo, incluido `chequeo.txt` con el veredicto (SUBIR, ESPERAR, BAJAR o TECHO) calculado con los criterios de abajo;
 - registra cada cambio de `NIVEL_RIESGO` con su fecha (se detecta al reiniciar X1 con `correr`) y fija el capital de referencia con la primera muestra. Para partir `[P5]` de cero se borra `resources/x1/logs/p5_estado.json`.
 
@@ -15,7 +15,7 @@ Cada vez que sale el zip, la consola muestra el veredicto en una línea `[X1_dem
 | Qué | De dónde sale | Para qué |
 |---|---|---|
 | Valor de la cuenta (equity) al cierre de la semana y su mínimo | `equity_demo.csv` (cada minuto) | ver cuánto se acercó al colchón |
-| OA contra el cupo (promedio y máximo de la semana) | `equity_demo.csv` | ver si el tope actúa; si nunca se llena, ese paso no se probó |
+| OA contra el cupo de cada activo (promedio y máximo de la semana) | `equity_demo.csv`, columna `por_activo` | ver si el tope actúa; si ningún activo llena su cupo, ese paso no se probó |
 | Veces que el cupo se llenó y OE eliminadas por eso | `equity_demo.csv` y líneas `tope de OA (n OA, cupo c)` de la consola | ídem |
 | Errores nuevos | `errores.log`, avisos `[X1] Error` | X1 sano |
 | Ganancia de la semana (cerrado + flotante) | deals y estado de la cuenta | referencia, no decide |
@@ -42,7 +42,7 @@ Zonas rehechas el 2026-12-10 con N de 160 a 180 soportes (el robot usa 180; `P7_
 Se sube solo si las **4 semanas seguidas** en el paso actual cumplen todo:
 
 1. El equity nunca bajó de 60 % del capital de referencia (propuesta; el colchón es 50 %).
-2. El cupo se llenó al menos una vez y se liberó después (si no, el tope no se probó: se espera otras 4 semanas).
+2. El cupo de al menos un activo se llenó una vez y se liberó después, cada activo contra su propio cupo (si no, el tope no se probó: se espera otras 4 semanas).
 3. Sin errores nuevos en `errores.log`.
 
 ## Cuándo no subir, o bajar

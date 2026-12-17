@@ -110,7 +110,7 @@ scripts/
   X0_data_supports.py    # Descarga precios + algoritmo de soportes
   X1_trading.py          # Loop de trading semi-automático
   X1_prueba_f5.py        # Prueba en Windows (cuenta demo, X1 detenido) del límite de órdenes de X1 (F5): llena la cuenta de OE de prueba hasta el rechazo del bróker, fuerza los dos casos de `crear_ordenes_espera` y borra todo; deja el informe en resources/x1/logs/prueba_f5_*.json; `--diagnostico` es una prueba corta de `liberar_orden_lejana`
-  X1_demo.py             # Registro y entrega de la demo de X1 en Windows: `correr` corre X1_trading.py sin cambios, guarda la consola en resources/x1/logs/ y, con un hilo, anota equity/OA/cupo cada minuto (`equity_demo.csv`) y arma solo el zip semanal con el veredicto de P5 (SUBIR/ESPERAR/BAJAR/TECHO); `empaquetar` deja un zip con consola, logs, estado de MT5, configuración, chequeo de las 4 pruebas de P2 y resumen de P5
+  X1_demo.py             # Registro y entrega de la demo de X1 en Windows: `correr` corre X1_trading.py sin cambios, guarda la consola en resources/x1/logs/ y, con un hilo, anota equity y OA/cupo de cada activo cada minuto (`equity_demo.csv`) y arma solo el zip semanal con el veredicto de P5 (SUBIR/ESPERAR/BAJAR/TECHO, mirando cada activo con su cupo); `empaquetar` deja un zip con consola, logs, estado de MT5, configuración, chequeo de las 4 pruebas de P2 y resumen de P5
   X2_fundamentals.py     # Score fundamental por activo
   X3_technical_features.py  # Features técnicas incrementales por activo
   market_status.py       # Estado de mercado por activo (abierto/pre-market/cerrado; acciones USA por horario NY + tick fresco) y próximo cambio de estado, vía MT5
@@ -254,6 +254,7 @@ python scripts/X2_fundamentals.py --forzar
 ---
 
 ## Changelog
+- **2026-12-17** — feat(x5-v4): resumen de la demo de X1 por activo con su propio cupo (P5) y sección Otros en el TO DO
 - **2026-12-17** — docs(x5-v4): F4f cerrado (la red no gana en ETHUSD), ETHUSD y TSLA en la demo de Windows y conteo de P5 reiniciado el 15-dic
 - **2026-12-16** — docs(x5-v4): estado de BTCUSD, ETHUSD y TSLA y ETHUSD en ejecución en F4f
 - **2026-12-15** — feat(x5-v4): F4c y F4e cerrados con ETHUSD y TSLA; en TSLA la red no gana (F4f)
