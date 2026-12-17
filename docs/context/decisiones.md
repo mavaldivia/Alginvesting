@@ -1273,3 +1273,19 @@ Pre-registro: (1) cada configuración se compara contra la actual (`A`=3, `facto
 ## 2026-12-14 — X5V4-F4f: en TSLA la red tampoco gana
 
 **Resultado (Claude):** R² del ΔP&L 0,302 contra 0,316 de los árboles, mayor caída 0,179 contra 0,221 y AUC de casi quemar 0,804 contra 0,836. Por el criterio anotado antes, **no gana**, y no hay otra ronda en TSLA. El estado de hoy tampoco aporta en TSLA. Detalle en `X5/verificaciones_v4/C4_resultados.md`. Falta ETHUSD; si pierde también, la sección de redes se cierra.
+
+## 2026-12-16 — X5V4-F4f: en ETHUSD la red tampoco gana
+
+**Resultado (Claude):** R² del ΔP&L 0,484 contra 0,542 de los árboles, mayor caída 0,290 contra 0,355 y AUC de casi quemar 0,852 contra 0,881, en 0 de 3 bloques en cada medida. Por el criterio anotado antes (2026-12-14), **no gana**, y ningún ajuste de la grilla supera a los árboles. Con TSLA y ETHUSD perdiendo, la sección de redes sigue detenida y `[X5V4-F4f]` y `[X5V4-C4]` pasan a `done.md`. Detalle en `X5/verificaciones_v4/C4_resultados.md`. Lo único a favor en ETHUSD es que la regresión con solo el estado de hoy sube la ganancia media (+55 y +70 USD), pero con 1,0 y 2,3 % de cuentas quemadas contra 0 % de la fija; no se persigue.
+
+## 2026-12-17 — X5V4-P5 y F4: ETHUSD y TSLA ya están en la demo de Windows
+
+**Qué pasó (según el zip `demo_p2_20261217_1237.zip`):** Mauricio sumó ETHUSD y TSLA a `VALORES` de la demo el 2026-12-15 a las 11:50, junto con BTCUSD (que corre desde el 2026-12-07 con `NIVEL_RIESGO` 10). Es antes de lo propuesto el 2026-12-11 (hacia el 2027-01-04, al cerrar el primer paso de `[X5V4-P5]`). No quedó anotado el motivo; si lo hay, agregarlo aquí.
+
+**Qué cambia:**
+- **El tope es por activo:** X1 calcula el cupo de cada activo con su pérdida máxima contra el equity de toda la cuenta: 10 (BTCUSD, 250), 13 (ETHUSD, 200) y 13 (TSLA, 200), hasta 36 OA en total. La simulación que respaldó el nivel 10 se hizo con un cupo de 10 en BTCUSD. El reparto del tope entre activos sigue sin decidirse (`[X5V4-F4]`).
+- **Los tres corren con `NIVEL_RIESGO` 10** (tope 0,85). Para TSLA la propuesta de `14_biobjetivo.py` era nivel 0 (tope 0,50); ETHUSD no tiene su `14_biobjetivo.py` todavía.
+- **Conteo de `[X5V4-P5]`:** se reinicia el 2026-12-15 (el primer paso cierra hacia el 2027-01-12), porque lo que se mide desde esa fecha es otro sistema. Propuesta de Claude, **confirmada por Mauricio y aplicada en Windows el 2026-12-17**: `desde` de `resources/x1/logs/p5_estado.json` en `2026-12-15T11:50:43` (capital de referencia sin cambio, 3.180,18) y `X1_demo.py correr` reiniciado; `empaquetar` mostró `desde 2026-12-15`. Se descarta seguir contando desde el 2026-12-07 como si fuera solo BTCUSD.
+- **Resumen de `X1_demo.py`:** suma las OA y los cupos de los tres activos, así que "cupo lleno y liberado" no puede dar "sí" y los cierres y aperturas salen iguales por activo. Se corrige para que resuma por activo (pendiente, en `[X5V4-P5]`).
+
+**Primeros 2 días con tres activos:** máximo 18 OA en total, equity mínimo 2.777 (87 % de 3.180) el 16-dic, deals cerrados con ganancia en ETHUSD (+44,9 USD, 4 cierres) y TSLA (+26,3 USD, 9 cierres). Un solo error nuevo: `PermissionError` al reemplazar `cambios_BTCUSD.jsonl` (probablemente OneDrive).

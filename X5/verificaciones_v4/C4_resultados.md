@@ -104,3 +104,23 @@ Una sola ronda, con el criterio anotado antes en `decisiones.md` (2026-12-14). S
 - Mirando afuera (solo informativo), `alpha` 10 fijo supera a los árboles en ΔP&L (0,340) y en mayor caída (0,223 a 0,232), pero no en casi quemar (AUC 0,819 a 0,823). Ningún ajuste de la grilla cumple las tres.
 - Ordena peor las 5 configuraciones de una iteración: R² 0,005 contra 0,033 en ΔP&L; elegir con la red gana +93 USD contra +165 de los árboles (techo +684).
 - Rivales (`[X5V4-C2]` en TSLA): la mejor fija con colchón 0,15 es tope 0,50 a 0,75 y pérdida máxima 158 a 200 (+399 USD, 11,1 % de casi quemar). Con solo el estado de hoy, los árboles eligen esa misma celda en el 97 % de los casos (+397 USD), y agregar `s_t` a `y` no sube el R² (−0,016).
+
+## ETHUSD (2026-12-16, `[X5V4-F4f]`): tampoco gana
+
+Una sola ronda, con el mismo criterio que en TSLA (anotado antes en `decisiones.md`, 2026-12-14). Solo entrenamiento: el examen final no se abrió.
+
+    caffeinate -i python X5/verificaciones_v4/16_c2_rivales.py --activo ETHUSD
+    caffeinate -i python X5/verificaciones_v4/21_c4_ronda3.py --activo ETHUSD
+
+| Medida | Árboles | Red elegida (anidada) | Δ | Bloques que gana (de 3) |
+|---|---|---|---|---|
+| ΔP&L (R²) | 0,542 | 0,484 | −0,058 | 0 |
+| mayor caída (R²) | 0,355 | 0,290 | −0,064 | 0 |
+| casi quemar (AUC) | 0,881 | 0,852 | −0,029 | 0 |
+
+- Pierde las tres medidas y en ningún bloque (en TSLA ganaba 2 bloques en dos medidas). Elegidos por la validación anidada: `64x64` con `alpha` 10 en el bloque 0 y `64x64` con `alpha` 30 en los bloques 1 y 2.
+- Ningún ajuste de la grilla le gana a los árboles, ni mirando afuera: el mejor (`64x64`, `alpha` 10) da R² 0,509 en ΔP&L, 0,319 en mayor caída y AUC 0,860.
+- Ordena peor las 5 configuraciones de una iteración: R² 0,031 contra 0,121 en ΔP&L y 0,286 contra 0,449 en mayor caída; elegir con la red gana +168 USD contra +272 de los árboles (techo +596).
+- Rivales (`[X5V4-C2]` en ETHUSD): la mejor fija con colchón 0,15 gana +258 USD con 12,6 % de casi quemar (con colchón 0,25, +313 y 23,6 %). Con solo el estado de hoy, los árboles no le ganan a la fija (Δ −7 y +30 USD, intervalos del 90 % que incluyen el 0). La regresión sí sube la ganancia media (+55 y +70 USD, intervalos sobre 0) pero con cuentas quemadas (1,0 % y 2,3 % contra 0 % de la fija). Agregar `s_t` a `y` no mejora el R² (−0,006 en ΔP&L), igual que en BTCUSD y TSLA; con `h_t` llega a 0,542 y con soportes a 0,782.
+
+**Consecuencia**: la red no gana en TSLA ni en ETHUSD, así que por lo anotado en `[X5V4-F4f]` la sección de redes sigue detenida (`[X5V4-C5]` en adelante no se retoma por este camino).
