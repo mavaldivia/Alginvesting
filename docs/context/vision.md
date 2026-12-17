@@ -271,7 +271,7 @@ X4_backtester.py
 → simulación histórica
 
 X5 (nuevo, en `X5/`)
-→ primero control de riesgo (tope de Órdenes Abiertas); parámetros dinámicos solo si aparece señal (ver `X5/contexto_x5.md` y la sección X5_V4 del TO DO)
+→ primero control de riesgo (tope de Órdenes Abiertas); parámetros dinámicos solo si aparece señal (ver `X5/contexto_x5.md` y la sección X5_V4 del TO DO, dentro de Otros); foco desde el 2026-12-17: loop autónomo de hipótesis por activo (`docs/plans/x5v5_plan.md`, sección X5_V5)
 
 (Los antiguos `X5_model_training.py`, `X6_macro_brain.py` y `config/active_parameters.json` ya no existen: el X5 anterior quedó archivado en `X5_otros/`.)
 

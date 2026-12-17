@@ -6,11 +6,114 @@
 
 **Etiqueta `[NW]`** (No Windows, 2026-12-07): el ítem se puede avanzar en el Mac sin esperar ni depender de la demo de X1 en Windows (sus labores no piden ejecutar ni leer nada de Windows). Las `[dep: ...]` siguen mandando: un `[NW]` con dependencias sin cerrar sigue bloqueado.
 
-**Sección main** (`/todos main`): X5_V4
+**Sección main** (`/todos main`): X5_V5
 
-### Prioridad_0
+**Secciones**: solo dos, `X5_V5` (el foco, secuencial) y `Otros`, que agrupa todo lo demás en subsecciones `####` (2026-12-17).
 
-### X5_V4 — plan de la propuesta v4
+### X5_V5 — loop autónomo de hipótesis por activo
+
+> **Documento**: encargo de Mauricio y diseño en [`docs/plans/x5v5_plan.md`](../plans/x5v5_plan.md) (decisiones en el apartado 9, qué existe y qué falta en el 10, arquitectura en el 11, panel en el 12).
+> **Qué se busca**: un loop por activo que formule una hipótesis, la pruebe en todo el periodo con 3.000 USD, aprenda y siga solo. Mauricio lo mira desde Orca y desde un panel. Solo simulación: no envía órdenes reales. Parte con BTCUSD.
+> **Se resuelve en orden secuencial** (A1, A2, …); cada ítem lleva `[dep: ...]`. **Todos están planificados, ninguno ejecutado**. Lo que ya tiene evidencia es lo heredado de X5_V4: el simulador, la receta de órdenes y su comparación con ticks.
+> **Decisiones (Mauricio, 2026-12-17)**: panel en una página privada de claude.ai; se reserva el último 10 % (el loop aprende hasta el 2026-06-18 y el tramo reservado parte el 2026-06-19); criterio provisorio = valor final y peor caída, el definitivo se define en `[X5V5-D5]`; datos: cada corrida usa los que haya hasta la última vela y, si se actualizan, la siguiente toma los nuevos.
+> **Pruebas de aceptación**: PA1 a PA5 son los cinco puntos del apartado 8 del encargo, en orden.
+
+**Fase A — Motor y datos**
+
+- [ ] [NW] **[X5V5-A1] Ficha por activo y versión de los datos**: `scripts/X5V5_activos.py` con una ficha corta por activo (fechas de inicio y corte, inicio del tramo reservado, 24/7 o por sesión, spread, umbral de aviso); lo del bróker se lee de `config.py`. Queda la ficha de BTCUSD y una huella de los datos que se guarda con cada corrida. Se verifica con `revisar BTCUSD`: corte en la última vela que haya (hoy 2026-12-12 02:00), reserva desde 2026-06-19, y aviso de vacíos, duplicados y horas sin minutos. (I:9 C:2 H:9 → 4.50)
+  - Claude: implementar y probar con los datos que haya; si Mauricio los actualiza, la corrida siguiente los toma sola.
+- [ ] [NW] **[X5V5-A2] Motor que cambia niveles y parámetros a mitad de corrida**: `scripts/X5V5_motor.py` extiende `Simulador` de `X4_v4_recolector.py`, sin copiarlo: en un instante dado recibe niveles, `A`, `factor_B` y `PERDIDA_MAX` nuevos, reemplaza las OE con `decidir_ordenes` y sigue gestionando las OA. Una cuenta quemada se cierra ahí. Se verifica: con niveles y parámetros fijos da diferencia 0 contra `Simulador.correr` en todo el periodo, y con niveles que cambian toma las mismas decisiones que el loop de X1 sobre el MetaTrader5 simulado. (I:10 C:5 H:10 → 2.00)
+  - Claude: implementar, pruebas en `tests/` y medir cuánto tarda con cambios diarios (con niveles fijos son 43 s).
+- [ ] [NW] **[X5V5-A3] Hasta qué `A` se le puede creer al motor**: con `A` = 1 el motor gana de más unos 825 USD por caso de un mes contra ticks, con `A` = 3 unos 97 y con `A` = 10 unos 3 (`A3_resultados.md`). Un loop que busca más valor final se iría a `A` = 1 por un error del simulador. Repetir la medición con niveles que cambian y el tope de la demo, en los meses con ticks (2026-01 a 2026-06), y fijar un `A` mínimo para explorar. Queda el mínimo en la ficha y un comando que compara cualquier hipótesis contra ticks. Se verifica: sobre el mínimo, el orden entre hipótesis es el mismo con minutos que con ticks. (I:9 C:4 H:9 → 2.25) [dep: X5V5-A2]
+  - Claude: medir, fijar el mínimo y dejarlo en `decisiones.md`. Los ticks no sirven para todo el periodo (solo hay desde 2026-01-01), así que se usan de control y no dentro de la corrida.
+- [ ] [NW] **[X5V5-A4] Tabla de estado `S_t` sin mirar el futuro**: `scripts/X5V5_estado.py`: una fila por hora con precios, indicadores de X3 (importados, sin las tres variables que dependen de soportes) y X2 con su último dato publicado y su antigüedad; el estado de la cuenta lo agrega el motor. En `t` solo entran datos hasta `t−1`. Se verifica (PA2): calcular con la historia cortada en `t` da lo mismo que con toda la historia, y cambiar precios futuros no mueve ninguna decisión pasada. (I:9 C:4 H:9 → 2.25) [dep: X5V5-A1]
+  - Claude: implementar y probar. X2 parte el 2026-06-25, después del tramo de aprendizaje: queda en la tabla, pero el loop no puede usarlo todavía (ver `[X5V5-O1]`).
+- [ ] [NW] **[X5V5-A5] Generador de niveles**: `scripts/X5V5_niveles.py`: grilla equidistante y N precios al azar con semilla, entre el mínimo y el máximo vistos hasta ese momento, ajustados al tick sin salirse del rango. Las OA cuentan dentro de los N, como en X0, para no comprar casi lo mismo cada día. Se guarda cuántos niveles quedaron en O0, cuántos pasaron a OE y por qué no los demás. Se verifica (PA1 y PA2): mínimo 100, máximo 200 y N = 101 dan 100, 101, …, 200; con precio 110 y distancia 3 hay ocho elegibles (100 a 107); la misma semilla repite los mismos niveles. (I:9 C:3 H:9 → 3.00) [dep: X5V5-A2, X5V5-A4]
+  - Claude: implementar y probar.
+- [ ] [NW] **[X5V5-A6] Reloj de actualización `Δ`**: cada cuánto se regeneran los niveles, separado de la resolución del motor. Parte en 24 horas desde el primer recálculo válido, en hora del bróker; si falta la vela, se actualiza en la primera que exista. N nuevo rige recién al regenerar. Se guarda la hora prevista y la efectiva. Se verifica (PA3): con `Δ` de 24 horas y de 7 días el motor decide igual cuándo bajar a minutos, y con niveles constantes el resultado es idéntico. (I:8 C:3 H:8 → 2.67) [dep: X5V5-A5]
+  - Claude: implementar y probar; dejar resuelto qué pasa con un `Δ` menor a una hora.
+
+**Fase B — Una corrida completa**
+
+- [ ] [NW] **[X5V5-B1] Formato de una hipótesis**: un archivo por hipótesis en `X5/v5/hipotesis/{ACTIVO}/`, con las reglas de N, `A`, `factor_B`, `PERDIDA_MAX`, `D` y `Δ`, el mecanismo esperado, cómo comprobarlo y contra cuál se compara. `MAX_OA` no se elige: sale de `cupo_oa`, con `NIVEL_RIESGO` fijo en 10. Queda el formato y un revisor que rechaza hipótesis incompletas o fuera de límites. Se verifica: una hipótesis cambiada después de correr se detecta por su huella. (I:8 C:2 H:9 → 4.24) [dep: X5V5-A6]
+  - Claude: definir el formato y el revisor.
+- [ ] [NW] **[X5V5-B2] Correr una hipótesis y guardar todo**: `scripts/X5V5_correr.py --activo BTCUSD --hipotesis H000`. Guarda en `resources/x5/v5/{ACTIVO}/{H}/` la configuración, versión de código y datos, semillas, curva horaria (valor de la cuenta, saldo, resultado flotante, caída, exposición, parámetros), actualizaciones de niveles y eventos de órdenes. El tramo reservado va en un archivo aparte. Los errores técnicos quedan separados de los malos resultados. Se verifica (PA2): dos corridas iguales dan archivos iguales, y cortar el proceso a la mitad no deja una corrida a medias como buena. (I:9 C:4 H:10 → 2.37) [dep: X5V5-B1]
+  - Claude: implementar y probar; reutilizar la escritura por partes de `X5V4_recolectar.py`.
+- [ ] [NW] **[X5V5-B3] Métricas y criterio provisorio (v0)**: por hipótesis: valor final, peor caída desde el máximo (contando los 3.000 iniciales), cuánto duró y si se recuperó o seguía abajo al corte, resultado por año, máximo de OA, compras, costo estimado por spread (en la demo, 4,48 USD de precio por compra en BTCUSD) y nivel de riesgo. Mejor provisoria: mayor valor final al 2026-06-18 sin quemar la cuenta, junto con las que ninguna otra supera en valor final y peor caída a la vez. El criterio lleva versión y cambiarlo recalcula el historial sin repetir corridas. Se verifica con curvas inventadas de resultado conocido. (I:9 C:3 H:9 → 3.00) [dep: X5V5-B2]
+  - Claude: implementar con `frontera` de `X5V4_objetivo.py` y probar.
+- [ ] [NW] **[X5V5-B4] H_0 de BTCUSD**: grilla equidistante de 180 niveles entre el mínimo y el máximo conocidos, `Δ` de 24 horas y los parámetros de la demo fijos (`A` 3, `factor_B` 0,5, `PERDIDA_MAX` 250, `NIVEL_RIESGO` 10). Si `[X5V5-A3]` fija un `A` mínimo mayor que 3, se corre además H_0 con ese mínimo y esa pasa a ser la referencia. Queda la primera corrida completa. Se verifica: sin errores, curva de todo el periodo y métricas que calzan con una cuenta hecha a mano sobre las operaciones. (I:9 C:2 H:9 → 4.50) [dep: X5V5-B3, X5V5-A3]
+  - Claude: correr y explicar en qué años gana y en cuáles pierde.
+
+**Fase C — Panel**
+
+- [ ] [NW] **[X5V5-C1] Panel para el PC y el celular**: página privada en claude.ai con el valor de la cuenta en todo el periodo, una línea por hipótesis y el tramo reservado sombreado. Filtros por activo y por hipótesis. Tabla con valor final, peor caída, duración, recuperación, nivel de riesgo, máximo de OA, compras, costo y resultado por año, más la ficha de cada hipótesis (qué cambió y qué se aprendió). Se verifica con H_0 y un par de variantes de prueba: las cifras calzan con las de `[X5V5-B3]` y se lee bien en una pantalla de celular. (I:9 C:4 H:9 → 2.25) [dep: X5V5-B4]
+  - Claude: construir `X5/v5/panel/`, publicarla y pasar el link.
+  - Mauricio: abrirla en el PC y en el celular y decir qué falta o qué sobra.
+- [ ] [NW] **[X5V5-C2] Cada corrida se agrega sola al panel**: `scripts/X5V5_panel.py` prepara los datos de la corrida X cuando termina y se publican sin tocar la página. Si falla, la corrida no se pierde ni se detiene nada: se reintenta con la siguiente. Se verifica: terminar una corrida nueva la muestra en el panel sin pasos a mano, y publicar no obliga a la sesión que formula hipótesis a leer el tramo reservado. Si obliga, publica otra sesión. (I:8 C:3 H:9 → 2.83) [dep: X5V5-C1]
+  - Claude: implementar, probar con una corrida nueva y con una falla provocada.
+
+**Fase D — Loop autónomo en BTCUSD**
+
+- [ ] [NW] **[X5V5-D1] Memoria del activo**: `scripts/X5V5_memoria.py`: historial con todas las corridas (también las malas), mejor hipótesis, lecciones y en qué paso va. Parte con lo aprendido en X5_V4: el estado del mercado no ayudó (`P1`), bajar el tope cuando la cuenta cae protege pero cuesta (`Q3`) y la quema empieza sobre tope 1,0 (`P3`). Se verifica (PA4): tras una corrida peor la mejor no cambia, y al matar el proceso en cada paso retoma desde el último confirmado. (I:9 C:3 H:9 → 3.00) [dep: X5V5-B3]
+  - Claude: implementar y probar los cortes.
+- [ ] [NW] **[X5V5-D2] H_1 y H_2, paso a paso**: primer ciclo guiado para probar el método antes de soltarlo. H_1 cambia solo `Δ` (por ejemplo 7 días) y deja lo demás igual a H_0. H_2 se formula mirando H_0 y H_1. Además, niveles al azar con varias semillas para saber cuánto se mueve el resultado por pura suerte. Queda el análisis de cada una: qué cambió, en qué periodos funcionó y qué sigue. Se verifica (PA4): cada cuenta parte en 3.000 y la memoria junta las tres. (I:9 C:3 H:9 → 3.00) [dep: X5V5-B4, X5V5-C2, X5V5-D1]
+  - Claude: formular, correr, analizar y anotar cuánta diferencia entre hipótesis es solo suerte.
+- [ ] [NW] **[X5V5-D3] Loop que sigue solo**: skill del proyecto `x5v5-loop` con una iteración completa: leer la memoria, formular H_(k+1), guardarla, correrla, analizarla, actualizar panel y memoria, y seguir. Incluye resumen para celular cada cierta cantidad de corridas, aviso por nueva mejor o salto importante (umbral en la ficha), pausa y reorientación solo con una instrucción explícita, y un máximo de iteraciones por día para cuidar el uso del plan de Claude. Se verifica: cinco iteraciones seguidas sin intervención, con un reporte sin leer en medio. (I:10 C:4 H:10 → 2.50) [dep: X5V5-D2]
+  - Claude: escribir la skill, probarla y dejar el resumen en `resources/x5/v5/{ACTIVO}/resumen.md`.
+  - Mauricio: decir cada cuántas corridas quieres resumen y cuántas iteraciones por día aceptas (propuesta: cada 5 y hasta 20).
+- [ ] [NW] **[X5V5-D4] Dejarlo correr en BTCUSD**: al menos 20 hipótesis. Queda un informe corto: qué mejoró, qué no, qué ideas se repiten y si la mejor se sostiene contra ticks (`[X5V5-A3]`). Se verifica: ninguna corrida perdida y cada una se puede reconstruir desde lo guardado. (I:10 C:2 H:8 → 4.47) [dep: X5V5-D3, X5V5-E1]
+  - Claude: supervisar que no se trabe y escribir el informe.
+  - Mauricio: dar la partida y dejar el Mac prendido.
+- [ ] [NW] **[X5V5-D5] Definir el criterio de mejora definitivo**: con las primeras 20 hipótesis a la vista, elegir cómo se combinan valor final y peor caída (por ejemplo, más valor final con un máximo de caída). Queda la versión 1 del criterio y el historial recalculado. Se verifica: el panel y la memoria muestran la misma mejor con el criterio nuevo. (I:9 C:1 H:8 → 8.49) [dep: X5V5-D4]
+  - Claude: mostrar qué hipótesis ganaría con cada criterio, con números.
+  - Mauricio: elegir el criterio y cuánta caída aceptas.
+- [ ] [NW] **[X5V5-D6] Validar la mejor en el tramo reservado**: con las reglas congeladas y anotadas, comparar la mejor contra H_0 desde el 2026-06-19, con la cuenta que venía y con una nueva de 3.000. Queda marcada en el panel como validada o no. Se usa una sola vez por candidata y queda el conteo, porque mirar muchas veces gasta el tramo. Se verifica: el registro muestra que las reglas se congelaron antes de abrirlo. (I:9 C:2 H:7 → 3.97) [dep: X5V5-D5]
+  - Claude: anotar el criterio antes de abrir el tramo, correr y reportar.
+
+**Fase E — Orca** (E1 se puede avanzar en paralelo desde ya)
+
+- [ ] [NW] **[X5V5-E1] Qué permite Orca y conexión del celular**: en el Mac está la 1.4.309 corriendo. Probar emparejar el celular, una sesión por activo, leer el avance sin escribirle a la sesión, y si llegan avisos. Lo que no se pueda queda escrito con su reemplazo (el resumen persistente y el panel). Se verifica en tu celular, con una sesión de prueba. (I:8 C:2 H:8 → 4.00)
+  - Claude: preparar la sesión de prueba y los pasos.
+  - Mauricio: ~~instalar la app Orca en el celular~~ ya la tiene (2026-12-17); falta emparejarla con el Mac y probar conmigo.
+- [ ] [NW] **[X5V5-E2] Guía y ejercicio en Orca**: `docs/plans/x5v5_orca.md`: conectarse, distinguir activos, ver avances sin interrumpir, leer la curva y comparar con la mejor, pausar y reorientar. Ejercicio con BTCUSD y con ETHUSD. Se verifica (PA5): consultar durante una corrida no la detiene ni cambia su resultado. (I:8 C:2 H:7 → 3.74) [dep: X5V5-D3, X5V5-E1, X5V5-F1]
+  - Claude: escribir la guía y comprobar PA5.
+  - Mauricio: hacer el ejercicio desde el celular.
+
+**Fase F — Otros activos, cada uno por su cuenta**
+
+- [ ] [NW] **[X5V5-F1] Sumar ETHUSD solo con sus datos**: un comando (`python scripts/X5V5_activos.py alta ETHUSD`) revisa los datos, propone los rangos escalando los de BTCUSD, crea su carpeta y memoria, deja lista su propia H_0 y lo muestra en el panel. Se verifica (PA5): no hay que cambiar código aparte de la ficha, y una falla provocada en ETHUSD no toca a BTCUSD. (I:9 C:3 H:9 → 3.00) [dep: X5V5-C2, X5V5-D3]
+  - Claude: implementar el comando y correr H_0 a H_2 de ETHUSD.
+  - Mauricio: confirmar los datos de la ficha (los precios de ETHUSD ya están en el Mac).
+- [ ] **[X5V5-F2] TSLA y el resto de las acciones**: lo mismo con un activo que no opera de noche ni fines de semana: `Δ` por sesión y saltos en la apertura. Después GOOGL, NVDA, AMZN y MSFT. Se verifica: las actualizaciones caen en horas con mercado abierto. (I:7 C:3 H:6 → 2.16) [dep: X5V5-F1]
+  - Claude: ajustar el reloj por sesión y correr H_0 a H_2 de TSLA.
+  - Mauricio: traer desde Windows los precios de GOOGL, NVDA, AMZN y MSFT.
+
+**Fase G — Verificación final**
+
+- [ ] [NW] **[X5V5-G1] Prueba de extremo a extremo**: BTCUSD y ETHUSD corriendo a la vez durante un día: hipótesis nuevas sin intervención, un reinicio en medio, una consulta desde el celular, un reporte sin leer y el panel al día. Queda una lista con cada prueba de aceptación (PA1 a PA5), su evidencia y lo que no se pudo probar. (I:10 C:2 H:8 → 4.47) [dep: X5V5-D6, X5V5-E2, X5V5-F1]
+  - Claude: preparar la prueba, juntar la evidencia y reportar.
+  - Mauricio: consultar desde el celular y confirmar que el producto sirve.
+
+**Etapa 2 — Varios activos en una misma cuenta (futuro, no parte hasta cerrar `[X5V5-G1]`)**
+
+- [ ] [NW] **[X5V5-M1] Motor con cuenta común**: varios activos en el mismo reloj, con un solo saldo, margen y tope. Sumar curvas individuales no sirve. Se verifica: con un solo activo da lo mismo que el motor de la primera etapa. (I:8 C:6 H:8 → 1.33) [dep: X5V5-G1]
+  - Claude: proponer el diseño e implementar.
+- [ ] [NW] **[X5V5-M2] Reparto de capital y riesgo, y loop conjunto**: cómo se divide el tope entre activos (hoy en la demo cada uno tiene el suyo contra toda la cuenta) y un loop que parte de la mejor hipótesis de cada activo. (I:8 C:6 H:7 → 1.25) [dep: X5V5-M1]
+  - Claude: proponer alternativas y simularlas.
+  - Mauricio: decidir el reparto.
+
+**Opcional**
+
+- [ ] [NW] **[X5V5-O1] Reconstruir la historia de X2 para BTCUSD**: hoy parte el 2026-06-25 y no cubre el aprendizaje. Ver qué componentes tienen historia pública con fecha real de publicación (miedo y codicia, hash, capitalización) y armarla desde 2022. Solo si el loop se queda sin ideas con precios y X3. Se verifica: en los días que se cruzan con el X2 real, los valores calzan. (I:5 C:4 H:4 → 1.12) [dep: X5V5-A4]
+  - Claude: revisar fuentes y proponer antes de construir.
+
+### Otros
+
+Todo lo que hoy no es el foco; se avanza cuando lo pida Mauricio. Ojo: la demo de X1 en Windows (`[X5V4-P5]`) sigue corriendo y su primer paso cierra hacia el 2027-01-12.
+
+#### Prioridad_0
+
+#### X5_V4 — plan de la propuesta v4
 
 > **Documentos**: propuesta manuscrita [`X5/X5V4.pdf`](../../X5/X5V4.pdf) (transcripción `X5V4_transcripcion.pdf`) y respuesta [`X5/X5V4_v2.pdf`](../../X5/X5V4_v2.pdf). Pruebas: `X5/verificaciones_v4/`. El plan vigente es esta sección (el informe v2 quedó atrás en tope, minutos y spread).
 > **Se resuelve en orden secuencial** (A1, A2, …); cada ítem lleva `[dep: ...]`. La sección X5 se cerró el 2026-12-11 (`[X5-1]`): la meta es primero el control de riesgo, y el dinamismo solo se retoma si aparece señal en otro activo o en la demo.
@@ -56,7 +159,7 @@
   - Claude: zip verificado (2026-12-13, 262 MB, 4.109 archivos, `unzip -t` sin errores) en `~/Desktop/X5_otros_respaldo_2026-12-13.zip`. Si `X5_otros/` cambia, rehacerlo.
   - Mauricio: mover ese zip a un disco externo o a tu nube (falta para cerrar; en este Mac no está fuera todavía).
 
-### X5_V4_pausa — redes, estado y soportes (en pausa)
+#### X5_V4_pausa — redes, estado y soportes (en pausa)
 
 > **En pausa desde el 2026-12-04**: `[P1]` mostró que el estado del mercado no cambia la mejor configuración rápida en BTCUSD (4 años). Se retoma solo si `[P3]` u otros activos muestran señal de estado. Desde el 2026-12-10 la evaluadora también perdió en la ronda 3 de `[C4]`; se repite `[C4]` con un activo nuevo (acción, p. ej. TSLA). Las tablas de entrenamiento ya están hechas (`[B3]`, `scripts/X5V4_tablas.py`). Si se retoma el dinamismo, de la escalera de noviembre faltan sin probar `A`, `factor_B` y pérdida máxima en unidades de volatilidad (ATR) y los parámetros de búsqueda de soportes.
 
@@ -89,10 +192,6 @@
   - Mauricio: correr en Windows en demo y confirmar el paso a real.
 
 > **Dónde queda cada idea del documento**: p1: `s_t` → B1; límites y suavidad `f_p` → C5; `G_slow`/`G_fast` → C5 y D4. p2: ritmos → E1; `s_t → y_t` → C5; `y_t → z` → C4. p3: objetivo → C1; `h_t` → B2; `m` escenarios y riesgo → C3 y C5; distribución de `z*` y `y*` → C3. p4: C1 con X0 → E1; eficiencia de X0 y red de lo lento → D4; retropropagación → C4 y C5. p5: soportes al azar → A4; `η_t` óptimo → D1 y D2. p6: `t0`, `t1`, `tF`, `t2` → A4. p7: traslado y sampleo → A4; sobreajuste → B4; `T` → A4 y E1. p8: negativo → A2; 3.000 y cerrado 0 → A4; muerte de X0 → D3; inicializar una iteración → A4.
-
-### Otros
-
-Secciones que hoy no son el foco; se avanzan cuando lo pida Mauricio o cuando X5_V4 las desbloquee.
 
 #### X1 — Robustez y estabilidad
 

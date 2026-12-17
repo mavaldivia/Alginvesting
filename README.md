@@ -24,9 +24,25 @@ El sistema está organizado en 5 módulos (X0→X4):
 
 ---
 
+## X5 v5: loop autónomo de hipótesis por activo (foco actual)
+
+Un loop por activo que formula una hipótesis, la prueba en todo el periodo con 3.000 USD simulados, aprende y sigue solo. Parte con BTCUSD y no envía órdenes reales. Plan en [`docs/plans/x5v5_plan.md`](docs/plans/x5v5_plan.md); ítems en [`docs/tracking/todos.md`](docs/tracking/todos.md), sección X5_V5. Estado: planificado, sin código todavía.
+
+| Fase | Qué logra |
+|---|---|
+| **A. Motor y datos** | El simulador de v4 cambia niveles y parámetros a mitad de corrida, sin mirar el futuro |
+| **B. Una corrida completa** | Formato de hipótesis, guardado, métricas y H_0 de BTCUSD |
+| **C. Panel** | Curvas y métricas de cada hipótesis en el PC y en el celular |
+| **D. Loop** | Memoria, H_1 y H_2 guiadas, loop que sigue solo, criterio definitivo y validación |
+| **E. Orca** | Supervisión desde el celular sin interrumpir |
+| **F y G. Otros activos y prueba final** | Sumar un activo solo con sus datos y verificar todo de extremo a extremo |
+| **Etapa 2** | Varios activos en una misma cuenta (futuro) |
+
+---
+
 ## X5 v4: plan por fases
 
-Detalle de cada ítem en [`docs/tracking/todos.md`](docs/tracking/todos.md), sección X5_V4. Se resuelve en orden.
+Detalle de cada ítem en [`docs/tracking/todos.md`](docs/tracking/todos.md), sección Otros, X5_V4. Se resuelve en orden.
 
 | Fase | Ítems | Qué logra |
 |---|---|---|
@@ -149,7 +165,7 @@ resources/               # Todo generado en Windows, fuera de git
   x5/piloto/             # Soportes semanales, logs y resultados.csv del piloto de X5
 docs/
   context/               # decisiones.md, vision.md, guia_git_v2.md
-  plans/                 # Planes de implementación por módulo (x2, x3, x4) + reglas de órdenes (x5v4) + documentacion.html (doc interactiva por sección, ver /documentar)
+  plans/                 # Planes de implementación por módulo (x2, x3, x4, x5v5) + reglas de órdenes (x5v4) + documentacion.html (doc interactiva por sección, ver /documentar)
   informes/              # Documentos en LaTeX/PDF hechos con /documentar_latex
   tracking/              # todos.md, done.md, records.md
 Otros/                   # Fuera de foco hoy: docs supersedidos, Alginvesting_base/, prompts
@@ -255,6 +271,7 @@ python scripts/X2_fundamentals.py --forzar
 ---
 
 ## Changelog
+- **2026-12-17** — docs(x5-v5): plan del loop autónomo por activo y TO DO con X5_V5 y Otros
 - **2026-12-17** — docs(x5-v4): registro de la sesión con TSLA en F4 (tablas, biobjetivo, rivales y red que no gana)
 - **2026-12-17** — docs(x5-v4): conteo de 4 semanas de P5 sigue desde el 2026-12-15 pese al tope 0,50 de ETHUSD y TSLA
 - **2026-12-17** — docs(x5-v4): tope por activo probado en Windows (cupos 10, 7 y 7) anotado en el TO DO

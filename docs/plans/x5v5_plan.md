@@ -1,0 +1,199 @@
+# Alginvesting | Loop autónomo de hipótesis por activo
+
+## Encargo inicial para Claude Code
+
+Claude, lee todo este documento y revisa el estado actual de Alginvesting. Con ese contexto, **crea un plan de trabajo de principio a fin y transfórmalo en TODOs** siguiendo la forma en que ya trabajamos en el proyecto. Registra el plan y sus TODOs en una sección llamada exactamente `X5_V5`.
+
+Define tú la secuencia de trabajo. Parte de lo que ya funciona, identifica qué falta y decide qué construir primero, qué depende de cada resultado y cómo comprobar que cada paso permite avanzar al siguiente. Usa los apartados de este documento como requisitos del producto. Divide o agrupa su contenido según las tareas reales de implementación.
+
+El plan debe llevar desde el estado actual del repositorio hasta un loop autónomo por activo que Mauricio pueda supervisar desde Orca. Incluye una verificación final de extremo a extremo que demuestre que el producto funciona y que Mauricio puede consultarlo sin interrumpirlo.
+
+Sigue la estructura y las convenciones que ya utiliza el proyecto para sus secciones y TODOs. Revisa primero qué está implementado. Si la sección ya existe, complétala sin duplicar tareas. Ordena los TODOs por dependencias y especifica para cada uno qué hacer, qué resultado debe quedar y cómo verificarlo.
+
+Cubre el recorrido completo desde los datos y el motor de backtesting hasta el aprendizaje autónomo, los reportes y la capacitación en Orca. Separa los TODOs de la primera etapa por activo de los de la futura integración multiactivo. Vincula las pruebas de aceptación del apartado 8 con los TODOs correspondientes.
+
+El primer entregable es la sección `X5_V5` con sus TODOs registrados en el proyecto. Indica dónde quedó y resume el orden de ejecución. Distingue las tareas planificadas de las que ya cuentan con evidencia de ejecución.
+
+## Responsabilidades durante la implementación
+
+Claude Code, asume la responsabilidad técnica de principio a fin. Inspecciona el repositorio de Alginvesting, diseña la arquitectura, implementa el ciclo de investigación en Python sobre el motor de backtesting existente, verifica su funcionamiento y ejecuta los backtests. Usa los resultados para formular, implementar y evaluar cada nueva hipótesis. Documenta tus decisiones y conserva evidencia reproducible de cada corrida.
+
+Mauricio supervisará los resultados desde Orca y decidirá cuándo intervenir. Configura el monitoreo, comprueba qué funciones están disponibles y enséñale a utilizarlas desde el celular. Las consultas y los informes deben permitir que el loop continúe sin esperar una respuesta. Si una dependencia impide la ejecución, identifica el bloqueo concreto y distingue las pruebas realizadas de las pendientes.
+
+### Objetivo y alcance
+
+Empieza con BTCUSD. En cada iteración decide cómo variar los parámetros, dónde ubicar órdenes potenciales y cuándo actualizar los Buy Limits. Evalúa la trayectoria completa de la cuenta y usa la evidencia acumulada para formular la siguiente hipótesis. El alcance es simulación. No envíes órdenes reales.
+
+La primera etapa es independiente por activo. BTCUSD, ETHUSD, TSLA y cada nuevo símbolo parten de su propia hipótesis cero, con cuenta simulada, criterio de mejora, historial y mejor hipótesis propios. Mantén interfaces compatibles para una segunda etapa de backtesting simultáneo. En esa etapa habrá que simular las interacciones en una cuenta común y definir cómo compartir capital y riesgo. Sumar curvas individuales no resuelve esa evaluación.
+
+## 1. Datos y estado observable
+
+Para un valor, sea S_t el vector de información disponible al decidir en t. Siguiendo el informe, usa datos hasta t−1 cuando t representa la apertura de una vela. La tabla maestra indexada por timestamp reúne OHLC, fundamentales X2 e indicadores técnicos X3. Conserva acceso a minutos y ticks para resolver la ejecución intrahoraria. Incorpora el estado de la cuenta generado por la propia corrida, incluyendo equity, saldo, exposición, órdenes y drawdown.
+
+El ejemplo abarca desde el 1 de enero de 2022 hasta ayer, el 16 de diciembre de 2026 para esta conversación. Parametriza el corte. Al actualizar datos, registra la versión y compara estrategias sobre el mismo horizonte. Si cambia el corte, vuelve a evaluar la referencia antes de declarar una mejora.
+
+La tabla se supone completa. Para cubrir vacíos usa únicamente datos ya disponibles en ese instante. Para X2, conserva el último dato publicado y registra su antigüedad. Evita interpolar con una publicación futura. Si falta historia inicial, documenta el período de preparación. Verifica que cambiar datos futuros deje intactas las decisiones pasadas.
+
+## 2. Qué define una hipótesis
+
+Sea H_k la hipótesis de la corrida k. Antes de ejecutarla, guarda las funciones de G_fast, la regla de distribución D, la regla de actualización Δ, el mecanismo esperado y cómo comprobarlo. Se fijan las reglas antes de correr. Sus resultados se calculan durante la simulación con el estado disponible en cada instante.
+
+| Componente | Decisión |
+| --- | --- |
+| N(t) | Cantidad entera de órdenes potenciales en estado cero. Para este experimento pasa de G_slow a G_fast. |
+| A(t) y factor_B(t) | Parámetros del trailing stop. Respeta la fórmula, unidades y límites de la implementación vigente. |
+| PERDIDA_MAX(t) | Regla de riesgo que puede responder al estado de la cuenta. |
+| MAX_OA(t) | Quinto componente, derivado de PERDIDA_MAX según el repositorio. Verifica esa dependencia y evita optimizarlo por separado. |
+| D(t) | Método de generación y parámetros de los N niveles de precio. |
+| Δ(t) | Tiempo simulado entre actualizaciones de Buy Limits. Punto de partida tentativo de un día. |
+
+Conserva K, N_EXP y λ en G_slow según el informe. Identifica en el código qué partes de X0 y de las categorías C0, C1 y C2 intervienen al cambiar N o regenerar niveles. Documenta qué se reutiliza y qué se reemplaza para esta prueba. No atribuyas al informe original el cambio de grupo de N.
+
+Como hipótesis exploratoria, un drawdown más profundo podría justificar menor exposición. Evalúa si la protección reduce las caídas y cuánto cuesta en recuperación o rendimiento. Calcula el drawdown con la equity de esa corrida respecto de su máximo acumulado, incluyendo los USD 3.000 iniciales. Documenta el signo y el tratamiento de insolvencia del simulador.
+
+## 3. Generación y actualización de órdenes
+
+En cada recálculo τ, determina L_τ y U_τ como el mínimo de los mínimos y el máximo de los máximos observados desde el inicio hasta la decisión. Incluye solo precios conocidos. Nunca uses los extremos del horizonte completo para generar niveles anteriores.
+
+1. Evalúa N(τ) y D(τ) con S_τ. Genera N precios dentro de [L_τ, U_τ]. Guarda niveles, parámetros y semilla si hay azar.
+2. Distingue una grilla equidistante de N muestras uniformes aleatorias. También puedes ensayar distribuciones truncadas, mezclas o distribuciones condicionadas por mercado y cuenta. Mantén el rango incluso tras ajustar al tick permitido.
+3. Aplica las reglas existentes de elegibilidad, distancia, duplicados y riesgo. Registra cuántas órdenes quedaron en estado cero, cuántas pasaron a espera y por qué se excluyeron las demás.
+4. Actualiza las órdenes pendientes según el motor. Conserva la gestión de las órdenes activas. Registra los cambios y programa la siguiente actualización con la regla de H_k.
+
+**Ejemplo de control.** Con mínimo 100, máximo 200 y N = 101, una grilla inclusiva produce 100, 101, …, 200. Si el precio es 110 y se exige una distancia mínima de 3, son elegibles ocho niveles de 100 a 107, ambos incluidos, antes de otros filtros. Esta cuenta supone que se permite la igualdad.
+
+**Frecuencia.** Para H_0 propone actualizar cada día simulado. Explicita la zona horaria, el primer recálculo y si el día se mide como 24 horas o por sesión. Para BTCUSD se propone empezar con 24 horas desde el primer recálculo válido. En hipótesis posteriores prueba otras frecuencias o una regla adaptativa. Define cuándo se evalúa esa regla, qué ocurre si falta una vela y cuándo se materializa un cambio de N. Como criterio inicial, aplica el nuevo N al regenerar niveles y mantén entre actualizaciones la gestión ordinaria del motor.
+
+## 4. Tres ritmos independientes
+
+| Ritmo | Qué controla |
+| --- | --- |
+| Resolución del motor | Avanza hora a hora. Baja a minutos solo si la vela horaria requiere detalle y a ticks solo si el minuto lo requiere. Conserva los criterios actuales del motor. |
+| Actualización de Buy Limits | Se rige por Δ dentro del tiempo simulado. Una vela nueva por sí sola no obliga a regenerar niveles. |
+| Comunicación al supervisor | Se rige por la cantidad configurable de corridas terminadas, los hitos y las consultas desde Orca. |
+
+Si una frecuencia exige decisiones dentro de una hora, comprueba que el motor las pueda ejecutar en el momento previsto sin anticipar el cierre. Registra la frecuencia efectiva.
+
+## 5. Iteración autónoma y memoria
+
+1. Inspecciona el repositorio, identifica el comando Python reproducible y documenta las reglas vigentes. Define para cada activo una métrica de mejora explícita y versionada. Mantén el criterio estable durante comparaciones.
+2. Formula H_0. Usa como referencia las reglas vigentes donde existan. Declara cualquier supuesto adicional. Guarda la configuración antes de correr.
+3. Reinicia la cuenta en USD 3.000 y ejecuta el horizonte completo. Guarda la curva horaria de equity, saldo, resultado realizado y flotante, drawdown, exposición, G_fast, actualizaciones de niveles y eventos de órdenes. Añade detalle intrahorario cuando el motor lo consulte.
+4. Compara H_k con H_0, la mejor comparable y todo el historial. Explica qué cambió, en qué períodos funcionó o falló y qué evidencia sustenta la siguiente prueba. En H_2 considera tanto H_0 como H_1.
+5. Conserva la mejor hipótesis aunque la exploración empeore. Registra también resultados negativos y errores técnicos por separado. Guarda el estado de forma persistente y reanuda desde la última etapa confirmada tras una interrupción.
+6. Formula H_(k+1) y continúa sin esperar aprobación ni respuesta a reportes. Al principio usa hipótesis razonadas. Después puedes incorporar aprendizaje sobre resultados anteriores, dejando trazabilidad del método.
+
+Cada corrida debe poder reconstruirse por símbolo, ID, versión de código y datos, fechas, hipótesis, configuración, semillas, métricas, curva, diagnóstico y estado. Evita que un fallo en un activo bloquee los otros.
+
+## 6. Evaluación propuesta
+
+La función objetivo específica por activo queda abierta. Como propuesta inicial, compara rendimiento junto con drawdown máximo, duración de las caídas, tiempo de recuperación, estabilidad por períodos y costos. Muestra en qué tramos se separan las curvas. Diferencia una recuperación incompleta al corte de una recuperación observada.
+
+Para aislar el efecto de Δ, prueba primero dos frecuencias manteniendo las demás reglas y los datos constantes. Con muestreo aleatorio repite con varias semillas y compara la dispersión. Registra si cambió el número de reemplazos y cuánto impactaron los costos.
+
+Cada horizonte consultado repetidamente por Claude pasa a ser exploratorio. Para validar generalización, reserva datos que Claude no use al formular hipótesis o valida en períodos nuevos con reglas congeladas. Identifica por separado el mejor resultado exploratorio y el validado. Si se usa toda la historia hasta ayer para aprender, la validación independiente queda pendiente.
+
+## 7. Supervisión desde Orca
+
+Prepara una guía práctica para Mauricio desde el celular. Verifica primero qué permite la instalación de Orca. Explica cómo conectarse, distinguir sesiones por símbolo, consultar avances sin interrumpir, leer la curva y comparar una corrida con la mejor. Incluye un ejercicio con BTCUSD y otro activo. Si los avisos automáticos no están disponibles, deja un resumen persistente accesible desde la sesión e indica esa limitación.
+
+Ofrece consultas a demanda, resúmenes cada cantidad configurable de iteraciones y avisos por nueva mejor hipótesis o salto importante. Define y registra el umbral por activo. Mantén separados los reportes informativos y las instrucciones explícitas para intervenir, pausar o reorientar.
+
+**Plantilla breve para celular**
+
+- Activo, estado, corrida y fecha simulada alcanzada.
+- Hipótesis en prueba y cambio respecto de la referencia.
+- Mejor corrida, rendimiento y peor caída, con diferencia frente a H_0.
+- Qué se aprendió, qué sigue y si la mejora cuenta con validación independiente.
+
+## 8. Pruebas de aceptación
+
+- Reproducir el ejemplo de 101 niveles y ocho elegibles antes de filtros adicionales.
+- Verificar límites históricos, ausencia de información futura y repetibilidad con semilla fija.
+- Cambiar la frecuencia de actualización sin alterar el recorrido jerárquico del motor. Registrar tiempos previstos y efectivos.
+- Ejecutar H_0, H_1 y H_2 con reinicio de cuenta y memoria acumulada. Recuperar la mejor tras una corrida inferior y tras reiniciar el proceso.
+- Comprobar que consultar un activo desde Orca o dejar un reporte sin leer no detiene las corridas ni altera otro activo.
+
+---
+
+# Diseño del plan (Claude, 2026-12-17)
+
+Lo de arriba es el encargo de Mauricio, sin cambios. Desde aquí, lo decidido y el diseño que siguen los TO DO de la sección `X5_V5` de [`docs/tracking/todos.md`](../tracking/todos.md). Todo está planificado; lo único con evidencia de ejecución es lo marcado como "ya existe" en el apartado 10.
+
+## 9. Decisiones
+
+| Tema | Decisión | Quién |
+| --- | --- | --- |
+| Panel | Página privada en claude.ai, visible solo para Mauricio, en el PC y en el celular. Cada corrida terminada agrega su línea. | Mauricio |
+| Validación | Se reserva el último 10 % del periodo. Con 2022-01-01 a 2026-12-16 (1.811 días), el loop aprende hasta el 2026-06-18 y el tramo reservado parte el 2026-06-19 (181 días). Esa fecha queda fija aunque lleguen datos nuevos. | Mauricio |
+| Datos | Cada corrida usa los datos que haya, hasta la última vela. Si Mauricio los actualiza, la corrida siguiente toma los nuevos y las anteriores no se repiten. La huella de los datos queda guardada con cada corrida. Las hipótesis se siguen comparando sobre el mismo horizonte: la mejor se elige con el valor al 2026-06-18, que no cambia al llegar datos; lo que crece es el tramo reservado. | Mauricio |
+| Criterio de mejora | Provisorio (v0): valor final de la cuenta y peor caída desde el máximo, los dos a la vista. El definitivo queda por definir en `[X5V5-D5]`. | Mauricio |
+| Desempate de v0 | Mientras no haya criterio definitivo, la "mejor" es la de mayor valor final al 2026-06-18 entre las que no queman la cuenta, y se muestran también las que ninguna otra supera en las dos medidas a la vez (`frontera` de `X5V4_objetivo.py`). Cambiar el criterio no obliga a repetir corridas: se recalcula sobre lo guardado. | Claude |
+| Quién corre los backtests | El loop los lanza solo. Es una excepción a la regla de dejarle a Mauricio las corridas largas: el encargo lo pide y cada corrida dura minutos. | Encargo |
+| Nivel de riesgo | `MAX_OA` sale de `cupo_oa` = tope × valor de la cuenta / `PERDIDA_MAX`. El tope (`NIVEL_RIESGO`) es una perilla aparte que el encargo no menciona: queda fijo en 10 (0,85, el de la demo) y cada hipótesis lo declara. | Claude |
+
+El panel muestra la curva completa, con el tramo reservado sombreado. Si Mauricio reorienta el loop mirando ese tramo, deja de servir como validación y hay que anotarlo. Además X5_V4 ya miró datos posteriores al 2026-06-19 en sus análisis, así que no es un tramo 100 % nuevo.
+
+## 10. Qué ya existe y qué falta
+
+| Pieza | Ya existe | Falta |
+| --- | --- | --- |
+| Motor | `X4_v4_recolector.Simulador`: hora a hora, minutos solo si cambian el resultado, curva horaria de la cuenta. Probado contra X1 y contra ticks (`A3_resultados.md`). | Cambiar niveles y parámetros a mitad de corrida. Hoy los soportes y los parámetros son fijos. |
+| Reglas de órdenes | `reglas_ordenes.py` (distancia, reemplazo de OE, stop, pérdida máxima, cupo). | Registrar por qué un nivel no pasó a OE. |
+| Velocidad | 5 años de BTCUSD con 180 niveles fijos: 43 s en un núcleo (medido el 2026-12-17; el Mac tiene 8). | Medirlo con niveles que cambian cada día. |
+| Datos | BTCUSD, ETHUSD y TSLA, hora y minuto, hasta el 2026-12-12. Ticks de BTCUSD de 2026-01-01 a 2026-12-01. Nada por ahora: cada corrida usa lo que haya (apartado 9). |
+| X3 | Las funciones existen y se calculan desde las velas. | Historia completa de BTCUSD, sin las tres variables que dependen de soportes. |
+| X2 | Historia diaria desde el 2026-06-25. | No hay X2 en el tramo de aprendizaje: la tabla lo lleva con su antigüedad, pero el loop no puede aprender de él. |
+| Orca | App 1.4.309 corriendo en el Mac, con comandos para leer una sesión sin escribirle (`orca agent read`, `orca terminal read`) y para programar tareas (`orca automations`). | Mauricio ya tiene la app en el celular (2026-12-17). Falta emparejarla con el Mac y probar avisos. |
+
+**Dos cuidados que salen de X5_V4**
+
+1. **Con `A` chico el motor promete plata que no existe.** Contra ticks, con `A` = 1 gana de más unos 825 USD por caso de un mes; con `A` = 3, unos 97; con `A` = 10 el error es de 3. Un loop que busca más valor final se iría directo a `A` = 1. Por eso va `[X5V5-A3]` antes de explorar.
+2. **No partimos de cero.** En BTCUSD el estado del mercado no ayudó a mover los parámetros (`P1_resultados.md`) y bajar el tope cuando la cuenta cae protegió, pero costó entre 24 y 131 USD de ganancia media (`Q_resultados.md`). La memoria del loop parte con esas lecciones.
+
+Referencia de tamaño (no es H_0, porque la grilla usó el mínimo y el máximo de toda la historia): 180 niveles parejos y fijos con los parámetros de la demo terminan en 2.574 USD, con peor caída de 87 %.
+
+## 11. Arquitectura
+
+| Pieza | Archivo | Qué hace |
+| --- | --- | --- |
+| Fichas | `scripts/X5V5_activos.py` | Una ficha corta por activo. Es lo único que se toca al sumar uno nuevo. |
+| Estado | `scripts/X5V5_estado.py` | Tabla `S_t`: precios, X3, X2 con su antigüedad. El estado de la cuenta lo agrega el motor en cada decisión. |
+| Niveles | `scripts/X5V5_niveles.py` | Generadores `D`: grilla, uniforme al azar y los que vayan apareciendo. |
+| Motor | `scripts/X5V5_motor.py` | Extiende `Simulador` (sin copiarlo) con el reloj `Δ` y los cambios de niveles y parámetros. |
+| Hipótesis | `X5/v5/hipotesis/{ACTIVO}/H000.py` | Reglas de `G_fast`, `D` y `Δ`, mecanismo esperado y cómo comprobarlo. Se guarda en git antes de correr. |
+| Corrida | `scripts/X5V5_correr.py` | `python scripts/X5V5_correr.py --activo BTCUSD --hipotesis H000`. Guarda en `resources/x5/v5/{ACTIVO}/H000/`. |
+| Memoria | `scripts/X5V5_memoria.py` | Historial, mejor hipótesis, lecciones y punto de reanudación, por activo. |
+| Panel | `X5/v5/panel/` y `scripts/X5V5_panel.py` | La página y el script que le prepara los datos de cada corrida. |
+| Loop | `.claude/skills/x5v5-loop/` | Instrucciones de una iteración. Una sesión de Claude Code por activo en Orca. |
+
+Los activos no comparten nada que se escriba: cada uno tiene su carpeta, su memoria y su sesión. El tramo reservado se guarda en un archivo aparte (`reservado/`) que la sesión que formula hipótesis no abre.
+
+**Reglas del motor que cambian poco pero importan**
+- Los niveles nuevos parten con las OA contadas dentro de los N, como en X0. Si no, al regenerar cada día se acumularían compras casi repetidas (100,00 y 100,01 son dos niveles distintos para el motor).
+- `A`, `B` y `PERDIDA_MAX` nuevos rigen también para las OA que ya existen, como en X1.
+- Una cuenta quemada se cierra en ese momento y la curva termina ahí, igual que en X5_V4.
+- `t` es la apertura de la vela y se decide con datos hasta `t−1`. `Δ` se cuenta en horas de reloj del bróker; para BTCUSD, 24 horas desde el primer recálculo.
+
+## 12. Panel
+
+- **Filtros**: activo (uno a la vez) e hipótesis (elegir cuáles líneas se ven). Al abrir muestra H_0, la mejor y las últimas; el resto queda a un toque para que el gráfico se lea en el celular.
+- **Gráfico**: valor de la cuenta en el tiempo, una línea por hipótesis, todo el periodo, con el tramo reservado sombreado y la línea de los 3.000 USD iniciales.
+- **Métricas por hipótesis**: valor final al cierre del aprendizaje y al corte, peor caída y cuánto duró, si se recuperó, nivel de riesgo (`NIVEL_RIESGO` y su zona, más la mayor parte de la cuenta que estuvo en juego), máximo de OA, compras, costo estimado por spread, resultado por año y si está validada.
+- **Ficha de la hipótesis**: qué cambió, por qué y qué se aprendió.
+- **Actualización**: al terminar la corrida X se agrega sola. Si la publicación falla, la corrida sigue y se reintenta con la siguiente.
+
+## 13. Sumar un activo
+
+Mauricio entrega: símbolo, los dos archivos de precios (`Data/{ACTIVO}.parquet` y `Data_minuto/{ACTIVO}.parquet`), lote mínimo, unidades, apalancamiento, spread y si opera 24/7 o por sesión. Los siete activos actuales ya tienen lo del bróker en `config.py`. Los rangos de `A` y `PERDIDA_MAX` se calculan escalando los de BTCUSD, como en `[X5V4-F4a]`. Con eso, un solo comando revisa los datos, crea la carpeta, deja lista H_0 y el activo aparece en el panel.
+
+## 14. Dónde se prueba cada punto del apartado 8
+
+| Prueba de aceptación | TO DO |
+| --- | --- |
+| PA1: 101 niveles y ocho elegibles | `[X5V5-A5]` |
+| PA2: límites históricos, sin información futura, repetible con semilla | `[X5V5-A4]`, `[X5V5-A5]`, `[X5V5-B2]` |
+| PA3: cambiar la frecuencia sin alterar el recorrido del motor | `[X5V5-A6]` |
+| PA4: H_0, H_1 y H_2 con memoria, recuperar la mejor y reanudar | `[X5V5-D1]`, `[X5V5-D2]` |
+| PA5: consultar o no leer no detiene ni altera otro activo | `[X5V5-E2]`, `[X5V5-F1]` |
+| Todas juntas, de extremo a extremo | `[X5V5-G1]` |

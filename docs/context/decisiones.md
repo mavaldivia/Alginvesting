@@ -1301,3 +1301,18 @@ Pre-registro: (1) cada configuración se compara contra la actual (`A`=3, `facto
 **Descartado:** el cupo compartido entre activos (hay que cambiar X1 y el simulador y simular los activos juntos, que no está hecho). No está simulado ningún reparto con dos activos a la vez: la suma de topes (0,85 + 0,50 + 0,50 = 1,85) es el peor caso, con los tres cayendo al mismo tiempo.
 
 **Conteo de `[X5V4-P5]`:** Mauricio lo deja desde el 2026-12-15, sin reiniciar. ETHUSD y TSLA pasaron a tope 0,50 el 2026-12-17 (~13:30; en Windows se vio `BTCUSD 9/10 (0.85) | ETHUSD 1/7 (0.50) | TSLA 1/7 (0.50)`), así que sus primeros 2 días del conteo fueron con cupo 13. Mantener el conteo no es riesgoso: esos días tuvieron más exposición que la actual.
+
+## 2026-12-17 — X5_V5: loop autónomo de hipótesis por activo
+
+**Decisión (Mauricio):** el foco pasa a X5_V5, un loop que formula y prueba hipótesis por activo, solo en simulación y partiendo por BTCUSD. Encargo y diseño en `docs/plans/x5v5_plan.md`. El TO DO queda con dos secciones, `X5_V5` (main) y `Otros`; X5_V4 y su pausa pasan a Otros, y la demo de X1 (`[X5V4-P5]`) sigue igual.
+
+- **Panel:** página privada en claude.ai. Descartado un servidor en el Mac: obliga a tenerlo prendido y a instalar una red privada en el celular.
+- **Validación:** se reserva el último 10 % (desde el 2026-06-19, 181 de 1.811 días), fecha fija aunque lleguen datos nuevos. Descartado reservar desde el 2026-04-01 como en X5_V4 y usar toda la historia.
+- **Criterio de mejora:** provisorio, valor final y peor caída a la vista; el definitivo se elige con las primeras 20 hipótesis (`[X5V5-D5]`).
+- **Datos:** cada corrida usa los datos hasta la última vela que haya; si Mauricio los actualiza, la siguiente toma los nuevos y las anteriores no se repiten (la mejor se mide al 2026-06-18, que no cambia). Descartado fijar el corte en el 2026-12-16 y esperar datos de Windows.
+
+**Decisión (Claude):**
+- El motor extiende `X4_v4_recolector.Simulador`; no se escribe otro.
+- `NIVEL_RIESGO` queda fijo en 10 en la exploración: `MAX_OA` sale de `cupo_oa` y el encargo pide no optimizarlo por separado.
+- Antes de explorar se fija un `A` mínimo (`[X5V5-A3]`): con `A` = 1 el motor gana de más unos 825 USD por caso de un mes contra ticks y con `A` = 3 unos 97 (`A3_resultados.md`), así que buscar más valor final llevaría al loop a un error del simulador.
+- El loop lanza sus propios backtests (excepción a la regla de las corridas largas: cada una dura minutos).
