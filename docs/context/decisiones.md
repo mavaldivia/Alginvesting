@@ -1354,3 +1354,15 @@ Pre-registro: (1) cada configuración se compara contra la actual (`A`=3, `facto
 **Descartado:** que el motor decida una sola vez por hora (X1 corre muchos ciclos dentro de una hora y por eso se repite la ronda) y una tabla de cambios en vez de política (ver la entrada anterior).
 
 **Queda para otros ítems:** el reloj `Δ` (cada cuánto se regeneran los niveles) es de `[X5V5-A6]`; el motor solo recibe lo que la política devuelva. `tope` (`NIVEL_RIESGO`) no es parte de la política: lo declara cada hipótesis y queda fijo en `Params`.
+
+## 2026-12-18 — X5V5-A3: cómo se mide el `A` mínimo (criterio fijado antes de ver los datos)
+
+**Decisión (Claude, técnica):** el motor de minutos se compara con un motor sobre ticks (`scripts/X5V5_ticks.py`, `MotorSobreTicks`) que corre la misma hipótesis: la política cambia los niveles, rige el tope de la demo (`NIVEL_RIESGO` 10, 0,85) y la pérdida máxima de `config.py`. Casos de un mes con 3.000 USD, de 2026-01 a 2026-06-18 (el tramo reservado, desde el 2026-06-19, no se toca). Las hipótesis de prueba son 8 valores de `A` (1, 2, 3, 4, 5, 7, 10, 15) con 5 hipótesis cada uno: la de la demo (grilla de 180 niveles cada 24 horas, `factor_B` 0,5) y 4 al azar en tipo de niveles, cantidad, reloj, `factor_B` y pérdida máxima.
+
+**Criterio del `A` mínimo:** el menor `A0` de la grilla tal que, con las hipótesis de `A >= A0` (y con todo `A0` mayor): (1) la correlación de orden de Spearman entre el resultado total en minutos y en ticks es al menos 0,95; (2) ningún par con una diferencia en ticks de 50 USD por mes o más queda al revés en minutos; (3) elegir la mejor en minutos no cuesta más de 50 USD por mes contra la mejor en ticks. Es el criterio de `[X5V5-A3]` ("el orden entre hipótesis es el mismo con minutos que con ticks") hecho número; se fija antes de correr para no ajustarlo al resultado. El error medio por `A` se reporta aparte, no decide.
+
+**Por qué:** lo que le importa al loop es el orden entre hipótesis, no el valor exacto: un sesgo parejo no lo engaña, uno que depende de `A` sí (el de `A` = 1 lo llevaría a bajar `A`). Distinto del criterio de `[X5V4-A3b]` (error absoluto bajo 25 USD): ese pedía exactitud y dio 10.
+
+**Cómo se validó el motor sobre ticks:** con y sin el atajo que salta los ticks que no cambian nada sale lo mismo exacto (16 casos con niveles que cambian, tope que manda y pérdida máxima que corta; `tests/test_x5v5_ticks.py`), y con niveles fijos da lo mismo que la referencia de X5_V4 (`9_a3_ticks.py`, `SobreTicks`) en 4 días de BTCUSD con `A` = 1, 3 y 10 (mismo resultado al centavo, mismas compras y cierres). Para eso el atajo ganó dos umbrales que el de X5_V4 no tenía: el precio donde el tope de OA se activa o se suelta, y el reemplazo de niveles que la pausa de X1 deja pendiente.
+
+**Descartado:** medir en un solo recorrido continuo de 6 meses (una sola trayectoria: un caso en vez de seis y la diferencia se acumula); usar solo la hipótesis de la demo (no dice nada del orden entre hipótesis que cambian niveles).

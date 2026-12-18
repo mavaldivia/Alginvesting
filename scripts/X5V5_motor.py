@@ -150,6 +150,10 @@ class Motor(r.Simulador):
         if self.politica is not None:
             self._aplicar(self.politica(self._estado(ts)), ts, apertura)
         super().vela(ts, apertura, maximo, minimo, cierre, usar_minutos)
+        self._cerrar_hora(ts, maximo, minimo, cierre)
+
+    def _cerrar_hora(self, ts, maximo: float, minimo: float, cierre: float):
+        """Lo que la política verá en la hora siguiente. Se llama con la curva de `ts` ya anotada."""
         self._precio = cierre
         self._minimo = minimo if self._minimo is None else min(self._minimo, minimo)
         self._maximo = maximo if self._maximo is None else max(self._maximo, maximo)
@@ -157,6 +161,11 @@ class Motor(r.Simulador):
         self._valor_maximo = max(self._valor_maximo, self._valor)
         if self.ts_quemado is not None:
             self._cerrar_cuenta(ts, cierre)
+
+    def sembrar(self, precio: float, minimo: float, maximo: float):
+        """Historia anterior al primer `ts` de la corrida (cierre, mínimo y máximo vistos), para que la política tenga
+        con qué trabajar en la primera hora. Sin esto `Estado.precio`, `minimo` y `maximo` parten en None."""
+        self._precio, self._minimo, self._maximo = precio, minimo, maximo
 
     def _cerrar_cuenta(self, ts, cierre: float):
         for s in sorted(self.oa):
