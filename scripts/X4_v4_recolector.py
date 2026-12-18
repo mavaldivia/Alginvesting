@@ -130,6 +130,10 @@ class Simulador:
         p = self.p
         return reglas.perdida_max_alcanzada(precio, precio_apertura, p.lote, p.perdida_max, p.min_lotaje, p.units)
 
+    def _pausa(self, precio: float) -> bool:
+        """Con soportes fijos la pausa de X1 no cambia ninguna decisión (solo frena reemplazos y podas); X5 v5 la usa."""
+        return False
+
     def _decidir(self, precio: float, precio_cuenta: float):
         """O0 → OE (y cancelaciones del tope) con el precio `precio`; la cuenta se valora en `precio_cuenta`."""
         p = self.p
@@ -139,7 +143,7 @@ class Simulador:
             if len(self.oa) >= cupo:
                 self.tope_activado = True
         d = reglas.decidir_ordenes(self.soportes, self.oe, self.oa, precio, p.a, p.min_lotaje, p.units,
-                                   max_oe=len(self.soportes), cupo=cupo)
+                                   max_oe=len(self.soportes), pausa=self._pausa(precio), cupo=cupo)
         self.oe.difference_update(d.cancelar)
         self.oe.update(d.poner)
 

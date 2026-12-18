@@ -1328,3 +1328,29 @@ Pre-registro: (1) cada configuración se compara contra la actual (`A`=3, `facto
 **Lo que mostró `revisar BTCUSD` (2026-12-12 02:00):** sin duplicados y sin velas H1 sin minutos; 39 horas sin vela H1 en 5 tramos, el mayor de 35 horas (2026-11-26 21:00 a 2026-11-28 07:00), que también falta en M1; 289 horas con minutos incompletos (el simulador usa los que tiene). Un aviso no detiene nada: lo lee quien corre.
 
 **Descartado:** un corte fijo en la ficha (contradice "cada corrida usa los datos que haya") y la huella sobre el archivo (cualquier reescritura la cambia aunque los datos sean iguales).
+
+## 2026-12-17 — X5V5-A2: la hipótesis entra al motor como política
+
+**Decisión (Mauricio):** `A`, `factor_B`, `PERDIDA_MAX` y los niveles son funciones del tiempo y del estado, y la hipótesis define cuál. Pueden depender del valor de la cuenta, el drawdown, X2(t−1) y X3(t−1). El motor recibe la hipótesis como una política y la llama en cada hora de decisión, con datos hasta `t−1`.
+
+**Por qué:** una constante, un cambio en una fecha y una regla sobre el drawdown son la misma cosa vista como función. Con una política el loop puede formular cualquiera de las tres sin tocar el motor.
+
+**Descartado:** que el motor reciba una tabla de cambios `(instante, valores)` calculada antes de correr: no sirve cuando el parámetro depende de cómo va la cuenta. La tabla queda como caso particular de la política.
+
+**Pendiente:** en `[X5V5-B1]` queda definir cómo se escribe una hipótesis para que el revisor pueda comprobar que es completa y no mira el futuro.
+
+## 2026-12-17 — X5V5-A2: cómo quedó el motor
+
+**Decisión (Claude):** `scripts/X5V5_motor.py` llama a la política al abrir cada hora (antes de la vela) con un `Estado` que solo trae datos hasta la vela anterior. Un `Ajuste` con un campo en `None` deja ese campo como estaba, y un cambio mínimo (`isclose`) no cuenta como cambio. Al cambiar algo, el bróker primero hace lo suyo a la apertura (cierra los stops y llena las OE que quedaron sobre ella) y recién después se reemplazan las OE.
+
+**La pausa de X1 entra al motor.** Con niveles fijos no cambia nada (solo frena reemplazos y podas), pero al cambiar niveles sí: X1 no reemplaza OE mientras una OA con stop tenga el precio a más de B/2 sobre él. Se agregó el gancho `_pausa` al simulador de X4 (devuelve `False`, igual que antes) y el motor lo implementa. Sin esto el motor reemplazaba niveles que X1 dejaba quietos.
+
+**Reemplazar toma dos rondas.** `decidir_ordenes` reemplaza en una ronda y pone el resto de los niveles a distancia A en la siguiente. X1 lo hace en ciclos de segundos; el motor repite `_decidir` hasta que no quede ninguna OE fuera de la lista (tope 3). Sin esto, si el reemplazo quedaba frenado por la pausa, el resto de los niveles se ponía una hora más tarde que en X1.
+
+**Cuenta quemada.** El simulador solo anotaba `ts_quemado`; el motor cierra las OA al cierre de esa vela, cancela las OE y termina (la curva queda hasta esa hora), como pide el plan.
+
+**Cómo se comparó con X1.** Cada hora del motor son 3 ciclos de X1 con el mismo precio y niveles; los stops repetidos dentro de una hora cuentan una vez (X1 reenvía el mismo stop porque el guardado va redondeado a 2 decimales). Solo escenarios de un activo: la pausa de X1 pasa de un activo al siguiente dentro del ciclo y el motor opera uno.
+
+**Descartado:** que el motor decida una sola vez por hora (X1 corre muchos ciclos dentro de una hora y por eso se repite la ronda) y una tabla de cambios en vez de política (ver la entrada anterior).
+
+**Queda para otros ítems:** el reloj `Δ` (cada cuánto se regeneran los niveles) es de `[X5V5-A6]`; el motor solo recibe lo que la política devuelva. `tope` (`NIVEL_RIESGO`) no es parte de la política: lo declara cada hipótesis y queda fijo en `Params`.

@@ -26,7 +26,7 @@ El sistema está organizado en 5 módulos (X0→X4):
 
 ## X5 v5: loop autónomo de hipótesis por activo (foco actual)
 
-Un loop por activo que formula una hipótesis, la prueba en todo el periodo con 3.000 USD simulados, aprende y sigue solo. Parte con BTCUSD y no envía órdenes reales. Plan en [`docs/plans/x5v5_plan.md`](docs/plans/x5v5_plan.md); ítems en [`docs/tracking/todos.md`](docs/tracking/todos.md), sección X5_V5. Estado: planificado; ya está la ficha por activo y la revisión de datos (`[X5V5-A1]`), el resto sin código todavía.
+Un loop por activo que formula una hipótesis, la prueba en todo el periodo con 3.000 USD simulados, aprende y sigue solo. Parte con BTCUSD y no envía órdenes reales. Plan en [`docs/plans/x5v5_plan.md`](docs/plans/x5v5_plan.md); ítems en [`docs/tracking/todos.md`](docs/tracking/todos.md), sección X5_V5. Estado: planificado; ya están la ficha por activo y la revisión de datos (`[X5V5-A1]`) y el motor que corre la hipótesis como política (`[X5V5-A2]`), el resto sin código todavía.
 
 | Fase | Qué logra |
 |---|---|
@@ -143,6 +143,7 @@ scripts/
   X5V4_separacion.py     # Separación por tiempo de las tablas de X5 v4: examen final con `t` desde `X5V4_FECHA_INTOCABLE` (se usa una sola vez) y el resto en bloques de tiempo para validar, sin hueco entre partes; escribe `entrenamiento/separacion.parquet`
   X5V4_objetivo.py       # Función biobjetivo de X5 v4: no quemar la cuenta (P(quemar), colchón) y ganar lo más posible (media); `evaluar`, `frontera` y `elegir`
   X5V5_activos.py        # Ficha por activo de X5 v5 (inicio, reserva desde 2026-06-19, 24/7 o por sesión, spread, umbral de aviso), huella de los datos (`aprendizaje` y `total`) y `revisar` (corte, tramo reservado, vacíos, duplicados y horas sin minutos)
+  X5V5_motor.py          # Motor de X5 v5: el simulador de v4 con la hipótesis como política (niveles, A, factor_B y pérdida máxima como funciones del tiempo y del estado, solo con datos hasta la vela anterior); reemplaza las OE con la receta de X1 incluida su pausa y cierra la cuenta si se quema
   X5_sampleo_config.py   # Parámetros configurables del sampleo: horizonte T (365 días), cantidades y rangos de los 8 parámetros C1; ETHUSD y TSLA tienen A y pérdida máxima propios (`POR_ACTIVO`, `de_activo`)
   X5_piloto.py           # Piloto de X5: soportes semanales guardados + grilla de A, factor_B, pérdida máxima y tope de OA sobre X4
   reglas_ordenes.py      # Receta única de órdenes: las decisiones de X1 sin bróker, para el simulador X5 v4 (X1 solo importa `cupo_oa`, para el tope de OA; `fraccion_tope` y `REGLAS_CUENTA`, el tope según la cuenta, solo existen en la rama `x5v4-q2-tope-cuenta`)
@@ -275,6 +276,7 @@ python scripts/X2_fundamentals.py --forzar
 ---
 
 ## Changelog
+- **2026-12-17** — feat(x5-v5): motor que corre la hipótesis como política, igual al simulador y a X1 (A2)
 - **2026-12-17** — feat(x5-v5): ficha por activo, huella de los datos y revisión de BTCUSD (A1)
 - **2026-12-17** — docs(x5-v5): plan del loop autónomo por activo y TO DO con X5_V5 y Otros
 - **2026-12-17** — docs(x5-v4): registro de la sesión con TSLA en F4 (tablas, biobjetivo, rivales y red que no gana)

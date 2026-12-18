@@ -138,7 +138,7 @@ El panel muestra la curva completa, con el tramo reservado sombreado. Si Maurici
 
 | Pieza | Ya existe | Falta |
 | --- | --- | --- |
-| Motor | `X4_v4_recolector.Simulador`: hora a hora, minutos solo si cambian el resultado, curva horaria de la cuenta. Probado contra X1 y contra ticks (`A3_resultados.md`). | Cambiar niveles y parámetros a mitad de corrida. Hoy los soportes y los parámetros son fijos. |
+| Motor | `X4_v4_recolector.Simulador`: hora a hora, minutos solo si cambian el resultado, curva horaria de la cuenta. Probado contra X1 y contra ticks (`A3_resultados.md`). `scripts/X5V5_motor.py` (`[X5V5-A2]`, 2026-12-17): corre la hipótesis como política, con la pausa de X1 y cuenta quemada cerrada; con una política que no cambia nada da diferencia 0 contra el simulador en todo BTCUSD y con niveles que cambian calza con X1; 43 s con niveles fijos y 36 s con un cambio de niveles por día. | El reloj `Δ` que regenera los niveles (`[X5V5-A6]`) y el estado `S_t` con X2 y X3 (`[X5V5-A4]`): el motor ya recibe una fila por hora si se la dan. |
 | Reglas de órdenes | `reglas_ordenes.py` (distancia, reemplazo de OE, stop, pérdida máxima, cupo). | Registrar por qué un nivel no pasó a OE. |
 | Velocidad | 5 años de BTCUSD con 180 niveles fijos: 43 s en un núcleo (medido el 2026-12-17; el Mac tiene 8). | Medirlo con niveles que cambian cada día. |
 | Datos | BTCUSD, ETHUSD y TSLA, hora y minuto, hasta el 2026-12-12. Ticks de BTCUSD de 2026-01-01 a 2026-12-01. Nada por ahora: cada corrida usa lo que haya (apartado 9). |
@@ -160,7 +160,7 @@ Referencia de tamaño (no es H_0, porque la grilla usó el mínimo y el máximo 
 | Fichas | `scripts/X5V5_activos.py` | Una ficha corta por activo. Es lo único que se toca al sumar uno nuevo. |
 | Estado | `scripts/X5V5_estado.py` | Tabla `S_t`: precios, X3, X2 con su antigüedad. El estado de la cuenta lo agrega el motor en cada decisión. |
 | Niveles | `scripts/X5V5_niveles.py` | Generadores `D`: grilla, uniforme al azar y los que vayan apareciendo. |
-| Motor | `scripts/X5V5_motor.py` | Extiende `Simulador` (sin copiarlo) con el reloj `Δ` y los cambios de niveles y parámetros. |
+| Motor | `scripts/X5V5_motor.py` | Extiende `Simulador` (sin copiarlo) con el reloj `Δ` y la política de la hipótesis: en cada hora de decisión la llama con el estado y aplica lo que devuelve. |
 | Hipótesis | `X5/v5/hipotesis/{ACTIVO}/H000.py` | Reglas de `G_fast`, `D` y `Δ`, mecanismo esperado y cómo comprobarlo. Se guarda en git antes de correr. |
 | Corrida | `scripts/X5V5_correr.py` | `python scripts/X5V5_correr.py --activo BTCUSD --hipotesis H000`. Guarda en `resources/x5/v5/{ACTIVO}/H000/`. |
 | Memoria | `scripts/X5V5_memoria.py` | Historial, mejor hipótesis, lecciones y punto de reanudación, por activo. |
@@ -171,6 +171,7 @@ Los activos no comparten nada que se escriba: cada uno tiene su carpeta, su memo
 
 **Reglas del motor que cambian poco pero importan**
 - Los niveles nuevos parten con las OA contadas dentro de los N, como en X0. Si no, al regenerar cada día se acumularían compras casi repetidas (100,00 y 100,01 son dos niveles distintos para el motor).
+- La hipótesis es una política: `A(t)`, `factor_B(t)`, `PERDIDA_MAX(t)` y los niveles son funciones del tiempo y del estado. Una constante es el caso más simple; también valen un cambio en una fecha o una regla sobre el valor de la cuenta, el drawdown, X2(t−1) o X3(t−1). El estado que recibe incluye solo datos hasta `t−1`.
 - `A`, `B` y `PERDIDA_MAX` nuevos rigen también para las OA que ya existen, como en X1.
 - Una cuenta quemada se cierra en ese momento y la curva termina ahí, igual que en X5_V4.
 - `t` es la apertura de la vela y se decide con datos hasta `t−1`. `Δ` se cuenta en horas de reloj del bróker; para BTCUSD, 24 horas desde el primer recálculo.
