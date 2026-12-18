@@ -26,7 +26,7 @@ El sistema está organizado en 5 módulos (X0→X4):
 
 ## X5 v5: loop autónomo de hipótesis por activo (foco actual)
 
-Un loop por activo que formula una hipótesis, la prueba en todo el periodo con 3.000 USD simulados, aprende y sigue solo. Parte con BTCUSD y no envía órdenes reales. Plan en [`docs/plans/x5v5_plan.md`](docs/plans/x5v5_plan.md); ítems en [`docs/tracking/todos.md`](docs/tracking/todos.md), sección X5_V5. Estado: planificado; ya están la ficha por activo y la revisión de datos (`[X5V5-A1]`) y el motor que corre la hipótesis como política (`[X5V5-A2]`) y su referencia sobre ticks para fijar el `A` mínimo (`[X5V5-A3]`, medición en curso), el resto sin código todavía.
+Un loop por activo que formula una hipótesis, la prueba en todo el periodo con 3.000 USD simulados, aprende y sigue solo. Parte con BTCUSD y no envía órdenes reales. Plan en [`docs/plans/x5v5_plan.md`](docs/plans/x5v5_plan.md); ítems en [`docs/tracking/todos.md`](docs/tracking/todos.md), sección X5_V5. Estado: planificado; ya están la ficha por activo y la revisión de datos (`[X5V5-A1]`) y el motor que corre la hipótesis como política (`[X5V5-A2]`) y su referencia sobre ticks para fijar el `A` mínimo (`[X5V5-A3]`, medición en curso) y la tabla de estado `S_t` con precios, X3 y X2 (`[X5V5-A4]`), el resto sin código todavía.
 
 | Fase | Qué logra |
 |---|---|
@@ -144,6 +144,7 @@ scripts/
   X5V4_objetivo.py       # Función biobjetivo de X5 v4: no quemar la cuenta (P(quemar), colchón) y ganar lo más posible (media); `evaluar`, `frontera` y `elegir`
   X5V5_activos.py        # Ficha por activo de X5 v5 (inicio, reserva desde 2026-06-19, 24/7 o por sesión, spread, umbral de aviso), huella de los datos (`aprendizaje` y `total`) y `revisar` (corte, tramo reservado, vacíos, duplicados y horas sin minutos)
   X5V5_motor.py          # Motor de X5 v5: el simulador de v4 con la hipótesis como política (niveles, A, factor_B y pérdida máxima como funciones del tiempo y del estado, solo con datos hasta la vela anterior); reemplaza las OE con la receta de X1 incluida su pausa y cierra la cuenta si se quema
+  X5V5_estado.py         # Tabla `S_t` de X5 v5 (`[X5V5-A4]`): una fila por vela H1 con precios, los indicadores de X3 (sin los de soportes) y X2 (score, media de 7 días y antigüedad, sin interpolar); la fila `t` trae lo de `t` y el motor lee la anterior; `revisar`
   X5V5_ticks.py          # Motor de X5 v5 sobre ticks (`[X5V5-A3]`): la misma hipótesis (niveles que cambian, tope de la demo, pérdida máxima) sobre el camino de ticks, con un atajo que salta los ticks que no cambian nada; `comparar` (una hipótesis, minutos contra ticks), `medir` (la familia de hipótesis por `A`) y `resumen` (criterio del `A` mínimo)
   X5_sampleo_config.py   # Parámetros configurables del sampleo: horizonte T (365 días), cantidades y rangos de los 8 parámetros C1; ETHUSD y TSLA tienen A y pérdida máxima propios (`POR_ACTIVO`, `de_activo`)
   X5_piloto.py           # Piloto de X5: soportes semanales guardados + grilla de A, factor_B, pérdida máxima y tope de OA sobre X4
@@ -263,6 +264,9 @@ python scripts/X1_trading.py
 # Revisar los datos de un activo para X5 v5: corte, tramo reservado y avisos (solo lee)
 python scripts/X5V5_activos.py revisar BTCUSD
 
+# Revisar la tabla de estado `S_t` de un activo: filas, columnas por grupo y primera fila completa (solo lee)
+python scripts/X5V5_estado.py revisar BTCUSD
+
 # Una hipótesis de X5 v5 en minutos y en ticks, mes a mes (ticks desde 2026-01-01; tarda unos 20 a 120 s por mes)
 python scripts/X5V5_ticks.py comparar --activo BTCUSD --niveles grilla --n 180 --delta-h 24 --a 3
 
@@ -283,6 +287,7 @@ python scripts/X2_fundamentals.py --forzar
 ---
 
 ## Changelog
+- **2026-12-18** — feat(x5-v5): tabla de estado S_t con precios, X3 y X2 (media de 7 días, sin mirar el futuro) y el motor lee la fila anterior (A4)
 - **2026-12-18** — feat(x5-v5): motor sobre ticks con niveles que cambian y tope, y criterio del A mínimo fijado (A3, medición en curso)
 - **2026-12-17** — feat(x5-v5): motor que corre la hipótesis como política, igual al simulador y a X1 (A2)
 - **2026-12-17** — feat(x5-v5): ficha por activo, huella de los datos y revisión de BTCUSD (A1)

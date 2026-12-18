@@ -118,14 +118,23 @@ def test_la_politica_no_ve_precios_posteriores():
     assert vistos['a'][61] != vistos['b'][61]
 
 
-def test_el_estado_trae_la_fila_de_mercado_de_esa_hora():
+def test_el_estado_trae_la_fila_de_mercado_de_la_vela_anterior():
     mercado = pd.DataFrame({'rsi': [30.0, 55.0]}, index=[TS, TS + pd.Timedelta(hours=1)])
     vistos = []
     sim = motor([10000.0], lambda e: vistos.append(e.mercado), mercado=mercado)
     hora(sim, 0, 10400, 10420, 10390, 10400)
     hora(sim, 1, 10400, 10420, 10390, 10400)
     hora(sim, 2, 10400, 10420, 10390, 10400)
-    assert vistos == [{'rsi': 30.0}, {'rsi': 55.0}, None]
+    assert vistos == [None, {'rsi': 30.0}, {'rsi': 55.0}]
+
+
+def test_sin_fila_en_la_hora_anterior_toma_la_ultima_que_haya():
+    mercado = pd.DataFrame({'rsi': [30.0, 55.0]}, index=[TS, TS + pd.Timedelta(hours=3)])
+    vistos = []
+    sim = motor([10000.0], lambda e: vistos.append(e.mercado), mercado=mercado)
+    for n in range(5):
+        hora(sim, n, 10400, 10420, 10390, 10400)
+    assert vistos == [None, {'rsi': 30.0}, {'rsi': 30.0}, {'rsi': 30.0}, {'rsi': 55.0}]
 
 
 # ─── Lo que cambia ───────────────────────────────────────────────────────────────────────────────

@@ -40,7 +40,7 @@ class Estado:
     son None en la primera hora; `valor`, `balance` y `drawdown` salen del cierre anterior.
 
     `drawdown` = 1 − valor / valor_maximo, con los 3.000 iniciales dentro del máximo (0,2 = 20 % bajo el máximo).
-    `mercado`: la fila de la tabla `S_t` (X2 y X3 hasta t−1) para `ts`, si el motor recibió esa tabla."""
+    `mercado`: la fila de la tabla `S_t` (X2 y X3) de la última vela anterior a `ts`, si el motor recibió esa tabla."""
     ts: pd.Timestamp
     precio: float | None
     minimo: float | None
@@ -74,7 +74,12 @@ class Motor(r.Simulador):
                  mercado: pd.DataFrame | None = None):
         super().__init__(soportes, params, minutos)
         self.politica = politica
-        self._mercado = None if mercado is None else mercado.to_dict('index')
+        if mercado is None:
+            self._m_horas = self._m_filas = None
+        else:
+            mercado = mercado.sort_index()
+            self._m_horas = mercado.index
+            self._m_filas = mercado.to_dict('records')
         self.factor_b = params.b / params.a
         self.cambios: list = []
         self.terminado = False
@@ -88,7 +93,14 @@ class Motor(r.Simulador):
         p = self.p
         return Estado(ts, self._precio, self._minimo, self._maximo, self._valor, self.balance, self._valor_maximo,
                       1 - self._valor / self._valor_maximo, len(self.oa), len(self.oe), tuple(self.soportes), p.a,
-                      self.factor_b, p.perdida_max, None if self._mercado is None else self._mercado.get(ts))
+                      self.factor_b, p.perdida_max, self._fila_mercado(ts))
+
+    def _fila_mercado(self, ts):
+        # La fila de la vela `t` trae lo de `t` (su cierre incluido): al abrir `ts` solo se conoce la anterior.
+        if self._m_horas is None:
+            return None
+        i = self._m_horas.searchsorted(ts, side='left') - 1
+        return self._m_filas[i] if i >= 0 else None
 
     def _aplicar(self, ajuste: Ajuste | None, ts, apertura: float):
         if ajuste is None:

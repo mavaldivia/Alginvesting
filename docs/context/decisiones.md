@@ -1366,3 +1366,15 @@ Pre-registro: (1) cada configuración se compara contra la actual (`A`=3, `facto
 **Cómo se validó el motor sobre ticks:** con y sin el atajo que salta los ticks que no cambian nada sale lo mismo exacto (16 casos con niveles que cambian, tope que manda y pérdida máxima que corta; `tests/test_x5v5_ticks.py`), y con niveles fijos da lo mismo que la referencia de X5_V4 (`9_a3_ticks.py`, `SobreTicks`) en 4 días de BTCUSD con `A` = 1, 3 y 10 (mismo resultado al centavo, mismas compras y cierres). Para eso el atajo ganó dos umbrales que el de X5_V4 no tenía: el precio donde el tope de OA se activa o se suelta, y el reemplazo de niveles que la pausa de X1 deja pendiente.
 
 **Descartado:** medir en un solo recorrido continuo de 6 meses (una sola trayectoria: un caso en vez de seis y la diferencia se acumula); usar solo la hipótesis de la demo (no dice nada del orden entre hipótesis que cambian niveles).
+
+## 2026-12-18 — X5V5-A4: la fila `t` de `S_t` trae lo de `t`, el motor lee la anterior
+
+**Decisión (Mauricio):** en la tabla `S_t`, lo del instante `t` es lo del instante `t` (OHLC de la vela `t` e indicadores con su cierre). El atraso de una vela va en el proceso: el motor, al abrir `ts`, toma la última fila anterior a `ts` (`Motor._fila_mercado`), o sea la vela ya cerrada. Antes la tabla traía la fila ya desplazada.
+
+**Por qué:** la tabla queda como una descripción simple del activo, sin desfase escondido, y la regla de no mirar el futuro vive en un solo lugar (la lectura del motor), con su prueba. Con la fila anterior y no con `ts − 1 hora`, un hueco de velas (BTCUSD tiene 39 horas sin H1) no deja a la política sin estado: toma la última fila que haya.
+
+**X2:** el historial guarda fechas y no la hora de publicación (X2 corre a las 21:00, `config.X2_HORA_EJECUCION`), así que el score de un día entra en las filas del día siguiente. Cuesta como mucho un día de atraso y no deja pasar nada del futuro. `x2_antiguedad_dias` = días desde el último día que cubrió ese score (1 = publicado ayer).
+
+**Sin interpolar X2 (Mauricio preguntó, 2026-12-18):** X2 es un dato diario (en BTCUSD, 141 de 148 días entre el 2026-06-25 y el 2026-11-19); interpolar entre el día D y el D+1 pondría el score de D+1 en las horas de D. Se agregó `x2_score_media_7d`, el promedio de los días con dato entre los 7 que terminan en el último día cubierto (calendario, sin contar los días sin dato): suaviza con solo el pasado.
+
+**Descartado:** interpolar X2 entre publicaciones; guardar en la tabla la fila ya desplazada (el desfase queda dentro de los datos y cada lector debería saberlo); dejar X2 visible el mismo día (podría traer una hora posterior a la decisión).
