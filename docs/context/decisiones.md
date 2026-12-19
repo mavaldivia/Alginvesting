@@ -1378,3 +1378,16 @@ Pre-registro: (1) cada configuración se compara contra la actual (`A`=3, `facto
 **Sin interpolar X2 (Mauricio preguntó, 2026-12-18):** X2 es un dato diario (en BTCUSD, 141 de 148 días entre el 2026-06-25 y el 2026-11-19); interpolar entre el día D y el D+1 pondría el score de D+1 en las horas de D. Se agregó `x2_score_media_7d`, el promedio de los días con dato entre los 7 que terminan en el último día cubierto (calendario, sin contar los días sin dato): suaviza con solo el pasado.
 
 **Descartado:** interpolar X2 entre publicaciones; guardar en la tabla la fila ya desplazada (el desfase queda dentro de los datos y cada lector debería saberlo); dejar X2 visible el mismo día (podría traer una hora posterior a la decisión).
+
+## 2026-12-18 — X5V5-A5: la hipótesis reparte los N niveles; la grilla y el azar parejo son dos casos
+
+**Decisión (Mauricio, al empezar A5):** el ejemplo del encargo (100 a 200 con N = 101) es una grilla equidistante, pero la hipótesis debe encontrar cómo distribuir los N, siempre entre el mínimo y el máximo históricos conocidos hasta `t`. El generador no es "grilla o azar": recibe del que lo llama una `forma` (función del precio con pesos ≥ 0, donde conviene tener más niveles) y un `modo` (`regular`: los N en cuantiles parejos de la forma; `azar`: N cuantiles sorteados con semilla). `uniforme` + `regular` es la grilla; `uniforme` + `azar`, el azar parejo. Hay `tramo`, `normal` y `mezcla`, y sirve cualquier función propia; una forma que depende del precio de hoy o de la cuenta la arma la política con el `Estado`.
+
+**Cómo (implementación):** la forma se integra en 20.001 puntos y se invierte la acumulada; con `uniforme` hay una fórmula exacta (0,2 ms contra 3 ms). Los extremos del reparto quedan donde empieza y termina la forma, no en el borde del rango (con `tramo(150, 200)` los niveles van de 150 a 200). El rango se achica a los múltiplos del tick (0,01, como `normalizar_soportes`) y los niveles se redondean dentro de él, así que el ajuste no saca ninguno del rango. Si dos niveles caen en el mismo tick se guarda uno y se informa (`repetidos`).
+
+**OA dentro de N:** cada OA ocupa el lugar del nivel generado que le queda más cerca, y ese nivel no se genera (el resultado son los N, con las OA incluidas). Se prefirió a "generar N − OA niveles" porque eso deja un nivel casi pegado a cada OA y se compraría casi lo mismo en cada regeneración, que es lo que el encargo quiere evitar.
+
+**Recuento de O0 y OE:** `contar` usa `reglas_ordenes` (no repite reglas) y el motor lo guarda en `Motor.registro_niveles` cada vez que cambian los niveles, aparte de `cambios`. Los motivos de un O0: tope de OA, pausa de X1, sobre el precio y a menos de A.
+
+**Descartado:** guardar solo grilla y azar y agregar las otras formas cuando hagan falta (obligaba a cambiar el generador en cada hipótesis nueva); una forma definida en posición normalizada [0, 1] (una hipótesis como "debajo del precio de hoy" se escribe más natural en precio); sortear con estratificación (no se pidió).
+

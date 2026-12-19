@@ -30,6 +30,7 @@ import pandas as pd
 
 import reglas_ordenes as reglas
 import X4_v4_recolector as r
+import X5V5_niveles as niv
 
 RONDAS = 3  # tope de seguridad: un reemplazo y la ronda que pone el resto de los niveles
 
@@ -40,7 +41,8 @@ class Estado:
     son None en la primera hora; `valor`, `balance` y `drawdown` salen del cierre anterior.
 
     `drawdown` = 1 − valor / valor_maximo, con los 3.000 iniciales dentro del máximo (0,2 = 20 % bajo el máximo).
-    `mercado`: la fila de la tabla `S_t` (X2 y X3) de la última vela anterior a `ts`, si el motor recibió esa tabla."""
+    `mercado`: la fila de la tabla `S_t` (X2 y X3) de la última vela anterior a `ts`, si el motor recibió esa tabla.
+    `niveles_oa`: los niveles que hoy son OA; el generador de niveles los cuenta dentro de N (`X5V5_niveles.generar`)."""
     ts: pd.Timestamp
     precio: float | None
     minimo: float | None
@@ -56,6 +58,7 @@ class Estado:
     factor_b: float
     perdida_max: float
     mercado: Mapping | None = None
+    niveles_oa: tuple = ()
 
 
 @dataclass(frozen=True)
@@ -82,6 +85,7 @@ class Motor(r.Simulador):
             self._m_filas = mercado.to_dict('records')
         self.factor_b = params.b / params.a
         self.cambios: list = []
+        self.registro_niveles: list = []  # por cada cambio de niveles: cuántos quedaron en O0, OE y OA, y por qué
         self.terminado = False
         self._valor = params.capital
         self._valor_maximo = params.capital
@@ -93,7 +97,7 @@ class Motor(r.Simulador):
         p = self.p
         return Estado(ts, self._precio, self._minimo, self._maximo, self._valor, self.balance, self._valor_maximo,
                       1 - self._valor / self._valor_maximo, len(self.oa), len(self.oe), tuple(self.soportes), p.a,
-                      self.factor_b, p.perdida_max, self._fila_mercado(ts))
+                      self.factor_b, p.perdida_max, self._fila_mercado(ts), tuple(sorted(self.oa)))
 
     def _fila_mercado(self, ts):
         # La fila de la vela `t` trae lo de `t` (su cierre incluido): al abrir `ts` solo se conoce la anterior.
@@ -128,6 +132,14 @@ class Motor(r.Simulador):
         self.cambios.append({'ts': ts, **cambio})
         self._broker_en_la_apertura(ts, apertura)
         self._decidir(apertura, apertura)
+        if 'niveles' in cambio:
+            self._anotar_niveles(ts, apertura)
+
+    def _anotar_niveles(self, ts, apertura: float):
+        p = self.p
+        cupo = None if p.tope is None else self._cupo(self.valor_cuenta(apertura))
+        self.registro_niveles.append({'ts': ts, **niv.contar(self.soportes, self.oe, self.oa, apertura, p.a,
+                                                              p.min_lotaje, p.units, cupo, self._pausa(apertura))})
 
     def _broker_en_la_apertura(self, ts, apertura: float):
         """Lo que el bróker hace solo al abrir la hora, antes de que X1 reaccione: cierra los stops que quedaron sobre
