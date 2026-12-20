@@ -26,7 +26,7 @@ El sistema está organizado en 5 módulos (X0→X4):
 
 ## X5 v5: loop autónomo de hipótesis por activo (foco actual)
 
-Un loop por activo que formula una hipótesis, la prueba en todo el periodo con 3.000 USD simulados, aprende y sigue solo. Parte con BTCUSD y no envía órdenes reales. Plan en [`docs/plans/x5v5_plan.md`](docs/plans/x5v5_plan.md); ítems en [`docs/tracking/todos.md`](docs/tracking/todos.md), sección X5_V5. Estado: planificado; ya están la ficha por activo y la revisión de datos (`[X5V5-A1]`) y el motor que corre la hipótesis como política (`[X5V5-A2]`) y su referencia sobre ticks, que fijó el `A` mínimo en 3 para BTCUSD (`[X5V5-A3]`) y la tabla de estado `S_t` con precios, X3 y X2 (`[X5V5-A4]`) y el generador de niveles, donde la hipótesis reparte los N entre el mínimo y el máximo vistos (`[X5V5-A5]`) y el reloj `Δ` que decide cada cuánto se regeneran (`[X5V5-A6]`) y el formato de una hipótesis, con su revisor, su sello con huella y una guardia para la corrida (`[X5V5-B1]`), el resto sin código todavía.
+Un loop por activo que formula una hipótesis, la prueba en todo el periodo con 3.000 USD simulados, aprende y sigue solo. Parte con BTCUSD y no envía órdenes reales. Plan en [`docs/plans/x5v5_plan.md`](docs/plans/x5v5_plan.md); ítems en [`docs/tracking/todos.md`](docs/tracking/todos.md), sección X5_V5. Estado: planificado; ya están la ficha por activo y la revisión de datos (`[X5V5-A1]`) y el motor que corre la hipótesis como política (`[X5V5-A2]`) y su referencia sobre ticks, que fijó el `A` mínimo en 3 para BTCUSD (`[X5V5-A3]`) y la tabla de estado `S_t` con precios, X3 y X2 (`[X5V5-A4]`) y el generador de niveles, donde la hipótesis reparte los N entre el mínimo y el máximo vistos (`[X5V5-A5]`) y el reloj `Δ` que decide cada cuánto se regeneran (`[X5V5-A6]`) y el formato de una hipótesis, con su revisor, su sello con huella y una guardia para la corrida (`[X5V5-B1]`) y la corrida de una hipótesis sobre todo el periodo, que guarda lo necesario para reconstruirla (`[X5V5-B2]`), el resto sin código todavía.
 
 | Fase | Qué logra |
 |---|---|
@@ -147,6 +147,7 @@ scripts/
   X5V5_estado.py         # Tabla `S_t` de X5 v5 (`[X5V5-A4]`): una fila por vela H1 con precios, los indicadores de X3 (sin los de soportes) y X2 (score, media de 7 días y antigüedad, sin interpolar); la fila `t` trae lo de `t` y el motor lee la anterior; `revisar`
   X5V5_niveles.py        # Generador de niveles de X5 v5 (`[X5V5-A5]`): la hipótesis reparte los N entre el mínimo y el máximo vistos con una `forma` (función del precio: `uniforme`, `tramo`, `normal`, `mezcla` o propia) y un modo regular o al azar con semilla; siempre dentro del rango y del tick, y las OA cuentan dentro de N; `contar` dice cuántos niveles quedaron en O0, OE y OA y por qué cada O0 no pasó a OE
   X5V5_hipotesis.py      # Formato de una hipótesis de X5 v5 (`[X5V5-B1]`): archivo `X5/v5/hipotesis/{ACTIVO}/H000.py` con `HIPOTESIS` (reglas de N, A, factor_B, pérdida máxima, D y Δ con valor inicial y rango) y `politica`; `revisar` rechaza lo incompleto o fuera de los límites del activo, `sellar` anota su huella antes de correr y `vigilar` corta la corrida si la política sale de su rango
+  X5V5_correr.py         # Corrida de una hipótesis de X5 v5 (`[X5V5-B2]`): la sella, parte con 3.000 USD y sus valores iniciales y la corre en el motor sobre todas las velas; guarda en resources/x5/v5/{ACTIVO}/{H}/ `corrida.json`, `curva`, `actualizaciones` y `eventos` (Parquet), con el tramo reservado en `reservado/`; se arma aparte y se renombra al final, y los errores técnicos van en `errores/`
   X5V5_ticks.py          # Motor de X5 v5 sobre ticks (`[X5V5-A3]`): la misma hipótesis (niveles que cambian, tope de la demo, pérdida máxima) sobre el camino de ticks, con un atajo que salta los ticks que no cambian nada; `comparar` (una hipótesis, minutos contra ticks), `medir` (la familia de hipótesis por `A`) y `resumen` (criterio del `A` mínimo)
   X5_sampleo_config.py   # Parámetros configurables del sampleo: horizonte T (365 días), cantidades y rangos de los 8 parámetros C1; ETHUSD y TSLA tienen A y pérdida máxima propios (`POR_ACTIVO`, `de_activo`)
   X5_piloto.py           # Piloto de X5: soportes semanales guardados + grilla de A, factor_B, pérdida máxima y tope de OA sobre X4
@@ -270,6 +271,9 @@ python scripts/X5V5_activos.py revisar BTCUSD
 python scripts/X5V5_hipotesis.py revisar BTCUSD H000
 python scripts/X5V5_hipotesis.py sellar BTCUSD H000
 
+# Correr una hipótesis de X5 v5 sobre todo el periodo y guardarla en resources/x5/v5/BTCUSD/H000/ (BTCUSD completo: ~35 s)
+caffeinate -i python scripts/X5V5_correr.py --activo BTCUSD --hipotesis H000
+
 # Revisar la tabla de estado `S_t` de un activo: filas, columnas por grupo y primera fila completa (solo lee)
 python scripts/X5V5_estado.py revisar BTCUSD
 
@@ -293,6 +297,7 @@ python scripts/X2_fundamentals.py --forzar
 ---
 
 ## Changelog
+- **2026-12-20** — feat(x5-v5): correr una hipótesis sobre todo el periodo y guardar curva, niveles y eventos, con el reservado aparte (B2)
 - **2026-12-20** — feat(x5-v5): formato de una hipótesis con revisor, sello con huella y guardia de límites (B1)
 - **2026-12-20** — feat(x5-v5): reloj Δ del motor, cada cuánto se regeneran los niveles, con hora prevista y efectiva (A6)
 - **2026-12-20** — docs(todos): X5_V5 en dos bloques, el loop primero y lo que lo rodea después

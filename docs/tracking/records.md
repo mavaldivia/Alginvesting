@@ -3225,3 +3225,12 @@ Claude: agregó el campo `nivel_riesgo` (10) a la ficha de BTCUSD y la ruta de h
 Claude: B1 pasó a `done.md`; actualizó `todos.md` (B2 ahora indica usar `cargar`, `sellar` y `vigilar`), el plan, `CLAUDE.md`, `decisiones.md` y el grafo. Todavía no hay ninguna hipótesis escrita (H000 llega en B4).
 Mauricio: invocó `/guardar`.
 (Cierre: 2026-12-20 13:09)
+
+## SECCIÓN 401
+Mauricio: pidió `/todos`, eligió X5_V5 (main) y luego el ítem 1, `[X5V5-B2]` (correr una hipótesis y guardar todo).
+Claude: mostró los 3 próximos (B2, B3, B4; 19 pendientes), verificó que B1 estaba cerrado y leyó el motor, la hipótesis, el recolector de v4, la ficha y el plan. Siguió sin esperar tu visto bueno del formato de guardado, como había dicho que haría.
+Claude: creó `scripts/X5V5_correr.py`: sella y carga la hipótesis, parte con 3.000 USD y sus `inicial` (tope desde `nivel_riesgo`, `Reloj` desde `delta_h`) y corre la política con `vigilar`. Guarda `corrida.json`, `curva`, `actualizaciones` y `eventos` en `resources/x5/v5/{ACTIVO}/{H}/`, con el tramo reservado en `reservado/` (más `estado.json`) y `ejecucion.json` aparte. La carpeta se arma como `.{H}.corriendo` y se renombra al final; los errores técnicos van en `errores/`. Agregó `CARPETA_X5_V5` a `config.py`.
+Claude: 24 pruebas nuevas (376 en la suite): archivos idénticos entre corridas iguales, datos futuros no cambian lo decidido, un `os._exit` a la mitad no deja corrida buena, errores aparte de malos resultados. Con BTCUSD real y una hipótesis de prueba fuera del repo: 43.305 velas en 33 s y 2,6 MB, archivos idénticos en dos corridas. Esa hipótesis terminó el aprendizaje en 1.090,95 USD; queda para revisar en `[X5V5-B4]` contra una cuenta hecha a mano.
+Claude: B2 pasó a `done.md`; actualizó `todos.md`, el plan, `CLAUDE.md`, `decisiones.md` y el grafo. Todavía no hay H000 en `X5/v5/hipotesis/`.
+Mauricio: invocó `/guardar`.
+(Cierre: 2026-12-20 13:20)
