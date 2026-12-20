@@ -1401,3 +1401,11 @@ Pre-registro: (1) cada configuración se compara contra la actual (`A`=3, `facto
 
 **Descartado:** guardar solo grilla y azar y agregar las otras formas cuando hagan falta (obligaba a cambiar el generador en cada hipótesis nueva); una forma definida en posición normalizada [0, 1] (una hipótesis como "debajo del precio de hoy" se escribe más natural en precio); sortear con estratificación (no se pidió).
 
+## 2026-12-20 — X5V5-A6: el reloj `Δ` es del motor, y un `Δ` menor a una hora se rechaza
+
+**Cómo (implementación):** `Reloj` vive en `X5V5_motor.py` y es opcional (`Motor(reloj=...)`); sin él todo sigue como en A2 a A5 y `X5V5_ticks.Hipotesis` (A3) no cambia. El reloj marca `Estado.actualiza` y el motor solo acepta los `niveles` de esa hora: así una política que regenera cada hora por descuido no rompe el `Δ`, y la que lo respeta no calcula niveles de más (0,2 a 3 ms cada vez, unas 43.000 horas por corrida). La hora prevista es la anterior más `Δ` (no la efectiva más `Δ`), para que un atraso no se arrastre; si faltan velas, la actualización cae en la primera que exista y las previstas del hueco se saltan.
+
+**`Δ` menor a una hora:** se rechaza con error, no se redondea. La política decide al abrir la vela con datos hasta la anterior, así que regenerar niveles dentro de una hora exigiría decidir con precios que todavía no ve. Redondear hacia arriba haría iguales dos hipótesis con `Δ` distinto (15 minutos y 1 hora) sin avisar. El mínimo es 1 hora; un `Δ` que no es múltiplo de una hora vale (90 minutos actualiza en la primera vela desde la prevista).
+
+**Descartado:** guardar el reloj en el simulador de X4 (no lo necesita); una política que decide `Δ` en cada hora (el `Δ` nuevo solo se lee cuando la política entrega niveles, así el "cuándo se evalúa la regla" queda fijo: en cada actualización); un contador de niveles descartados fuera del reloj (nadie lo pidió).
+

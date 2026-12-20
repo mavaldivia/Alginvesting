@@ -3208,3 +3208,11 @@ Claude: mostró las dos secciones (X5_V5 con 21 pendientes y Otros con 22) y los
 Mauricio: respondió "no quites nada, solo reordena": primero los ítems que construyen el loop (bloque 1) y después el resto (bloque 2).
 Claude: reordenó `X5_V5` en `docs/tracking/todos.md`: Bloque 1 = A6, B1 a B4 y D1 a D6; Bloque 2 = paneles C, Orca E, otros activos F, prueba final G, etapa 2 M y opcional O. Nada se borró. Avisó que D2 pide C2 y D4 pide E1 (dependencias que cruzan bloques) y lo anotó en el encabezado. Guardó la regla en memoria (`feedback_todos_x5v5_solo_loop.md`). Mauricio confirmó que se entendió bien.
 (Cierre: 2026-12-20 12:44)
+
+## SECCIÓN 399
+Mauricio: pidió `/todos main` y eligió el ítem 1 de X5_V5, `[X5V5-A6]` (reloj de actualización `Δ`).
+Claude: mostró los 3 próximos (A6, B1, B2; 21 pendientes), verificó que A5 estaba cerrado y partió con la labor de Claude. Implementó `Reloj` y `Motor(reloj=...)` en `X5V5_motor.py`: los niveles solo se regeneran cuando el reloj lo marca (`Estado.actualiza`), con hora prevista y efectiva por actualización (`Motor.actualizaciones`), velas que faltan y `Δ` que no es múltiplo de una hora. Un `Δ` menor a una hora se rechaza con error (decisión de Claude, anotada en `decisiones.md`).
+Claude: 26 pruebas nuevas en `tests/test_x5v5_reloj.py` (259 en toda la suite). PA3 verificado: con niveles constantes, `Δ` de 24 horas y de 7 días dan lo mismo que sin reloj, también con BTCUSD 2024 (572,67 USD y 306 horas con minutos). Con niveles que cambian, 366 actualizaciones con 24 horas y 53 con 7 días, unos 10 a 12 s por año.
+Claude: A6 pasó a `done.md`; actualizó `todos.md` (Fase A vacía, B1 desbloqueado), `decisiones.md`, el plan, `CLAUDE.md` y el grafo.
+Mauricio: invocó `/guardar`.
+(Cierre: 2026-12-20 12:54)

@@ -20,10 +20,15 @@ Qué hace el motor cuando algo cambia:
 
 Una cuenta quemada (`ts_quemado`, que el simulador solo anotaba) se cierra ahí: las OA se cierran al cierre de esa
 vela, se cancelan las OE y la corrida termina; la curva termina en esa hora.
+
+Reloj `Δ` (`[X5V5-A6]`): con un `Reloj`, los niveles solo se regeneran cuando él lo dice; la resolución del motor (hora,
+minutos) no cambia. El reloj marca `Estado.actualiza` y solo valen los `niveles` que la política devuelve en ese momento
+(los demás se descartan). `A`, `factor_B` y `PERDIDA_MAX` siguen pudiendo cambiar cualquier hora. Sin reloj, la política
+decide cuándo cambia los niveles, como antes.
 """
 
 import math
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Callable, Mapping, Sequence
 
 import pandas as pd
@@ -42,7 +47,8 @@ class Estado:
 
     `drawdown` = 1 − valor / valor_maximo, con los 3.000 iniciales dentro del máximo (0,2 = 20 % bajo el máximo).
     `mercado`: la fila de la tabla `S_t` (X2 y X3) de la última vela anterior a `ts`, si el motor recibió esa tabla.
-    `niveles_oa`: los niveles que hoy son OA; el generador de niveles los cuenta dentro de N (`X5V5_niveles.generar`)."""
+    `niveles_oa`: los niveles que hoy son OA; el generador de niveles los cuenta dentro de N (`X5V5_niveles.generar`).
+    `actualiza`: con reloj `Δ`, esta hora toca regenerar los niveles; sin reloj es siempre False."""
     ts: pd.Timestamp
     precio: float | None
     minimo: float | None
@@ -59,24 +65,68 @@ class Estado:
     perdida_max: float
     mercado: Mapping | None = None
     niveles_oa: tuple = ()
+    actualiza: bool = False
 
 
 @dataclass(frozen=True)
 class Ajuste:
+    """`delta_h`: el `Δ` desde esta actualización en adelante; solo cuenta si el ajuste trae `niveles` y el motor tiene
+    reloj."""
     niveles: Sequence[float] | None = None
     a: float | None = None
     factor_b: float | None = None
     perdida_max: float | None = None
+    delta_h: float | None = None
 
 
 Politica = Callable[[Estado], Ajuste | None]
 
+DELTA_MINIMO_H = 1.0
+
+
+def _validar_delta(delta_h: float) -> pd.Timedelta:
+    # Una hora es la resolución de la política: regenerar dentro de una vela exigiría decidir con precios que la
+    # política aún no puede ver (solo conoce hasta la vela anterior). Un Δ menor se rechaza en vez de redondearlo.
+    if not delta_h >= DELTA_MINIMO_H:
+        raise ValueError(f'Δ = {delta_h} h: el mínimo es {DELTA_MINIMO_H:g} hora, la resolución del motor')
+    return pd.Timedelta(hours=delta_h)
+
+
+class Reloj:
+    """Cuándo se regeneran los niveles. Las horas son las del bróker, las mismas del índice de las velas.
+
+    El primer recálculo es el primer que la política logra entregar con niveles (si al principio no hay historia y
+    devuelve `None`, el reloj espera). Desde ahí la hora prevista de cada actualización es la anterior más `Δ`, sin
+    arrastrar atrasos. La efectiva es la primera vela que existe desde la prevista: si faltan velas, se actualiza en la
+    siguiente que haya y las previstas que quedaron en el hueco se saltan (cuentan como una sola actualización). `Δ`
+    puede no ser múltiplo de una hora: la efectiva es la primera vela en o después de la prevista."""
+
+    def __init__(self, delta_h: float = 24.0):
+        self.delta = _validar_delta(delta_h)
+        self.prevista: pd.Timestamp | None = None
+
+    def toca(self, ts) -> bool:
+        return self.prevista is None or ts >= self.prevista
+
+    def actualizar(self, ts, delta_h: float | None = None) -> pd.Timestamp:
+        """Anota una actualización efectiva en `ts` y devuelve su hora prevista."""
+        prevista = ts if self.prevista is None else self.prevista
+        if delta_h is not None:
+            self.delta = _validar_delta(delta_h)
+        siguiente = prevista + self.delta
+        if siguiente <= ts:
+            siguiente = prevista + ((ts - prevista) // self.delta + 1) * self.delta
+        self.prevista = siguiente
+        return prevista
+
 
 class Motor(r.Simulador):
     def __init__(self, soportes, params: r.Params, minutos: r.Minutos | None, politica: Politica | None = None,
-                 mercado: pd.DataFrame | None = None):
+                 mercado: pd.DataFrame | None = None, reloj: Reloj | None = None):
         super().__init__(soportes, params, minutos)
         self.politica = politica
+        self.reloj = reloj
+        self.actualizaciones: list = []  # con reloj: hora prevista y efectiva de cada regeneración, y si cambió algo
         if mercado is None:
             self._m_horas = self._m_filas = None
         else:
@@ -93,11 +143,11 @@ class Motor(r.Simulador):
 
     # ─── Política ─────────────────────────────────────────────────────────────
 
-    def _estado(self, ts) -> Estado:
+    def _estado(self, ts, actualiza: bool = False) -> Estado:
         p = self.p
         return Estado(ts, self._precio, self._minimo, self._maximo, self._valor, self.balance, self._valor_maximo,
                       1 - self._valor / self._valor_maximo, len(self.oa), len(self.oe), tuple(self.soportes), p.a,
-                      self.factor_b, p.perdida_max, self._fila_mercado(ts), tuple(sorted(self.oa)))
+                      self.factor_b, p.perdida_max, self._fila_mercado(ts), tuple(sorted(self.oa)), actualiza)
 
     def _fila_mercado(self, ts):
         # La fila de la vela `t` trae lo de `t` (su cierre incluido): al abrir `ts` solo se conoce la anterior.
@@ -172,9 +222,28 @@ class Motor(r.Simulador):
         if self.terminado:
             return
         if self.politica is not None:
-            self._aplicar(self.politica(self._estado(ts)), ts, apertura)
+            self._politica(ts, apertura)
         super().vela(ts, apertura, maximo, minimo, cierre, usar_minutos)
         self._cerrar_hora(ts, maximo, minimo, cierre)
+
+    def _politica(self, ts, apertura: float):
+        if self.reloj is None:
+            self._aplicar(self.politica(self._estado(ts)), ts, apertura)
+            return
+        toca = self.reloj.toca(ts)
+        ajuste = self.politica(self._estado(ts, toca))
+        if ajuste is None or ajuste.niveles is None:
+            self._aplicar(ajuste, ts, apertura)
+            return
+        if not toca:
+            self._aplicar(replace(ajuste, niveles=None), ts, apertura)
+            return
+        prevista = self.reloj.actualizar(ts, ajuste.delta_h)  # valida el Δ antes de tocar la cuenta
+        antes = self.soportes
+        self._aplicar(ajuste, ts, apertura)
+        self.actualizaciones.append({'ts_prevista': prevista, 'ts_efectiva': ts,
+                                     'delta_h': self.reloj.delta / pd.Timedelta(hours=1),
+                                     'cambio': self.soportes != antes, 'niveles': len(self.soportes)})
 
     def _cerrar_hora(self, ts, maximo: float, minimo: float, cierre: float):
         """Lo que la política verá en la hora siguiente. Se llama con la curva de `ts` ya anotada."""

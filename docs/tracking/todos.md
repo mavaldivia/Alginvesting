@@ -14,17 +14,12 @@
 
 > **Documento**: encargo de Mauricio y diseño en [`docs/plans/x5v5_plan.md`](../plans/x5v5_plan.md) (decisiones en el apartado 9, qué existe y qué falta en el 10, arquitectura en el 11, panel en el 12).
 > **Qué se busca**: un loop por activo que formule una hipótesis, la pruebe en todo el periodo con 3.000 USD, aprenda y siga solo. Mauricio lo mira desde Orca y desde un panel. Solo simulación: no envía órdenes reales. Parte con BTCUSD.
-> **Se resuelve en orden secuencial** (A1, A2, …); cada ítem lleva `[dep: ...]`. **A1 a A5 ya están hechos (en `done.md`), el resto está planificado**. Lo que ya tiene evidencia es lo heredado de X5_V4: el simulador, la receta de órdenes y su comparación con ticks.
+> **Se resuelve en orden secuencial** (A1, A2, …); cada ítem lleva `[dep: ...]`. **A1 a A6 ya están hechos (en `done.md`), el resto está planificado**. Lo que ya tiene evidencia es lo heredado de X5_V4: el simulador, la receta de órdenes y su comparación con ticks.
 > **Decisiones (Mauricio, 2026-12-17)**: panel en una página privada de claude.ai; se reserva el último 10 % (el loop aprende hasta el 2026-06-18 y el tramo reservado parte el 2026-06-19); criterio provisorio = valor final y peor caída, el definitivo se define en `[X5V5-D5]`; datos: cada corrida usa los que haya hasta la última vela y, si se actualizan, la siguiente toma los nuevos.
 > **Pruebas de aceptación**: PA1 a PA5 son los cinco puntos del apartado 8 del encargo, en orden.
-> **Dos bloques (2026-12-20, Mauricio)**: los ítems tienen que apuntar a construir el loop. El Bloque 1 son los que lo construyen directo (A6, B1 a B4, D1 a D6) y va primero; el Bloque 2 es lo que lo rodea (panel, Orca, otros activos, prueba final, etapa 2 y opcional) y va después. Nada se quitó, solo cambió el orden. Dos `[dep: ...]` cruzan de un bloque al otro: `[X5V5-D2]` pide `[X5V5-C2]` y `[X5V5-D4]` pide `[X5V5-E1]`.
+> **Dos bloques (2026-12-20, Mauricio)**: los ítems tienen que apuntar a construir el loop. El Bloque 1 son los que lo construyen directo (B1 a B4, D1 a D6) y va primero; el Bloque 2 es lo que lo rodea (panel, Orca, otros activos, prueba final, etapa 2 y opcional) y va después. Nada se quitó, solo cambió el orden. Dos `[dep: ...]` cruzan de un bloque al otro: `[X5V5-D2]` pide `[X5V5-C2]` y `[X5V5-D4]` pide `[X5V5-E1]`.
 
 **Bloque 1 — Construir el loop** (lo que apunta directo a la estrategia; va primero)
-
-**Fase A — Motor y datos**
-
-- [ ] [NW] **[X5V5-A6] Reloj de actualización `Δ`**: cada cuánto se regeneran los niveles, separado de la resolución del motor. Parte en 24 horas desde el primer recálculo válido, en hora del bróker; si falta la vela, se actualiza en la primera que exista. N nuevo rige recién al regenerar. Se guarda la hora prevista y la efectiva. Se verifica (PA3): con `Δ` de 24 horas y de 7 días el motor decide igual cuándo bajar a minutos, y con niveles constantes el resultado es idéntico. (I:8 C:3 H:8 → 2.67) [dep: X5V5-A5]
-  - Claude: implementar y probar; dejar resuelto qué pasa con un `Δ` menor a una hora.
 
 **Fase B — Una corrida completa**
 

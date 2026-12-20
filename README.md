@@ -26,7 +26,7 @@ El sistema está organizado en 5 módulos (X0→X4):
 
 ## X5 v5: loop autónomo de hipótesis por activo (foco actual)
 
-Un loop por activo que formula una hipótesis, la prueba en todo el periodo con 3.000 USD simulados, aprende y sigue solo. Parte con BTCUSD y no envía órdenes reales. Plan en [`docs/plans/x5v5_plan.md`](docs/plans/x5v5_plan.md); ítems en [`docs/tracking/todos.md`](docs/tracking/todos.md), sección X5_V5. Estado: planificado; ya están la ficha por activo y la revisión de datos (`[X5V5-A1]`) y el motor que corre la hipótesis como política (`[X5V5-A2]`) y su referencia sobre ticks, que fijó el `A` mínimo en 3 para BTCUSD (`[X5V5-A3]`) y la tabla de estado `S_t` con precios, X3 y X2 (`[X5V5-A4]`) y el generador de niveles, donde la hipótesis reparte los N entre el mínimo y el máximo vistos (`[X5V5-A5]`), el resto sin código todavía.
+Un loop por activo que formula una hipótesis, la prueba en todo el periodo con 3.000 USD simulados, aprende y sigue solo. Parte con BTCUSD y no envía órdenes reales. Plan en [`docs/plans/x5v5_plan.md`](docs/plans/x5v5_plan.md); ítems en [`docs/tracking/todos.md`](docs/tracking/todos.md), sección X5_V5. Estado: planificado; ya están la ficha por activo y la revisión de datos (`[X5V5-A1]`) y el motor que corre la hipótesis como política (`[X5V5-A2]`) y su referencia sobre ticks, que fijó el `A` mínimo en 3 para BTCUSD (`[X5V5-A3]`) y la tabla de estado `S_t` con precios, X3 y X2 (`[X5V5-A4]`) y el generador de niveles, donde la hipótesis reparte los N entre el mínimo y el máximo vistos (`[X5V5-A5]`) y el reloj `Δ` que decide cada cuánto se regeneran (`[X5V5-A6]`), el resto sin código todavía.
 
 | Fase | Qué logra |
 |---|---|
@@ -143,7 +143,7 @@ scripts/
   X5V4_separacion.py     # Separación por tiempo de las tablas de X5 v4: examen final con `t` desde `X5V4_FECHA_INTOCABLE` (se usa una sola vez) y el resto en bloques de tiempo para validar, sin hueco entre partes; escribe `entrenamiento/separacion.parquet`
   X5V4_objetivo.py       # Función biobjetivo de X5 v4: no quemar la cuenta (P(quemar), colchón) y ganar lo más posible (media); `evaluar`, `frontera` y `elegir`
   X5V5_activos.py        # Ficha por activo de X5 v5 (inicio, reserva desde 2026-06-19, 24/7 o por sesión, spread, umbral de aviso), huella de los datos (`aprendizaje` y `total`) y `revisar` (corte, tramo reservado, vacíos, duplicados y horas sin minutos)
-  X5V5_motor.py          # Motor de X5 v5: el simulador de v4 con la hipótesis como política (niveles, A, factor_B y pérdida máxima como funciones del tiempo y del estado, solo con datos hasta la vela anterior); reemplaza las OE con la receta de X1 incluida su pausa y cierra la cuenta si se quema
+  X5V5_motor.py          # Motor de X5 v5: el simulador de v4 con la hipótesis como política (niveles, A, factor_B y pérdida máxima como funciones del tiempo y del estado, solo con datos hasta la vela anterior); reemplaza las OE con la receta de X1 incluida su pausa y cierra la cuenta si se quema; con `reloj=Reloj(delta_h)` los niveles solo se regeneran cada `Δ` horas del bróker (mínimo 1 hora) y guarda la hora prevista y la efectiva de cada actualización
   X5V5_estado.py         # Tabla `S_t` de X5 v5 (`[X5V5-A4]`): una fila por vela H1 con precios, los indicadores de X3 (sin los de soportes) y X2 (score, media de 7 días y antigüedad, sin interpolar); la fila `t` trae lo de `t` y el motor lee la anterior; `revisar`
   X5V5_niveles.py        # Generador de niveles de X5 v5 (`[X5V5-A5]`): la hipótesis reparte los N entre el mínimo y el máximo vistos con una `forma` (función del precio: `uniforme`, `tramo`, `normal`, `mezcla` o propia) y un modo regular o al azar con semilla; siempre dentro del rango y del tick, y las OA cuentan dentro de N; `contar` dice cuántos niveles quedaron en O0, OE y OA y por qué cada O0 no pasó a OE
   X5V5_ticks.py          # Motor de X5 v5 sobre ticks (`[X5V5-A3]`): la misma hipótesis (niveles que cambian, tope de la demo, pérdida máxima) sobre el camino de ticks, con un atajo que salta los ticks que no cambian nada; `comparar` (una hipótesis, minutos contra ticks), `medir` (la familia de hipótesis por `A`) y `resumen` (criterio del `A` mínimo)
@@ -288,6 +288,7 @@ python scripts/X2_fundamentals.py --forzar
 ---
 
 ## Changelog
+- **2026-12-20** — feat(x5-v5): reloj Δ del motor, cada cuánto se regeneran los niveles, con hora prevista y efectiva (A6)
 - **2026-12-20** — docs(todos): X5_V5 en dos bloques, el loop primero y lo que lo rodea después
 - **2026-12-20** — feat(x5-v5): A mínimo de 3 medido contra ticks y regla hora > minuto > ticks donde faltan ticks (A3)
 - **2026-12-18** — feat(x5-v5): generador de niveles donde la hipótesis reparte los N y las OA cuentan dentro de N (A5)
