@@ -161,7 +161,7 @@ Referencia de tamaño (no es H_0, porque la grilla usó el mínimo y el máximo 
 | Estado | `scripts/X5V5_estado.py` | Tabla `S_t`: precios, X3, X2 con su antigüedad. El estado de la cuenta lo agrega el motor en cada decisión. |
 | Niveles | `scripts/X5V5_niveles.py` | Generadores `D`: grilla, uniforme al azar y los que vayan apareciendo. |
 | Motor | `scripts/X5V5_motor.py` | Extiende `Simulador` (sin copiarlo) con el reloj `Δ` y la política de la hipótesis: en cada hora de decisión la llama con el estado y aplica lo que devuelve. |
-| Hipótesis | `X5/v5/hipotesis/{ACTIVO}/H000.py` | Reglas de `G_fast`, `D` y `Δ`, mecanismo esperado y cómo comprobarlo. Se guarda en git antes de correr. |
+| Hipótesis | `X5/v5/hipotesis/{ACTIVO}/H000.py` y `scripts/X5V5_hipotesis.py` | Reglas de `G_fast`, `D` y `Δ`, mecanismo esperado y cómo comprobarlo (`[X5V5-B1]`, 2026-12-20). El archivo trae `HIPOTESIS` (lo declarado, con valor inicial y rango de `N`, `A`, `factor_B`, `PERDIDA_MAX` y `Δ`) y `politica(estado)`. `revisar` rechaza lo incompleto o fuera de los límites del activo, `sellar` anota su huella en `sellos.json` antes de la primera corrida y `vigilar` corta la corrida si la política sale de su rango. Se guarda en git antes de correr. |
 | Corrida | `scripts/X5V5_correr.py` | `python scripts/X5V5_correr.py --activo BTCUSD --hipotesis H000`. Guarda en `resources/x5/v5/{ACTIVO}/H000/`. |
 | Memoria | `scripts/X5V5_memoria.py` | Historial, mejor hipótesis, lecciones y punto de reanudación, por activo. |
 | Panel | `X5/v5/panel/` y `scripts/X5V5_panel.py` | La página y el script que le prepara los datos de cada corrida. |

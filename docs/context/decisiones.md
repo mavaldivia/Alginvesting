@@ -1409,3 +1409,15 @@ Pre-registro: (1) cada configuración se compara contra la actual (`A`=3, `facto
 
 **Descartado:** guardar el reloj en el simulador de X4 (no lo necesita); una política que decide `Δ` en cada hora (el `Δ` nuevo solo se lee cuando la política entrega niveles, así el "cuándo se evalúa la regla" queda fijo: en cada actualización); un contador de niveles descartados fuera del reloj (nadie lo pidió).
 
+
+## 2026-12-20 — X5V5-B1: una hipótesis es un `.py` con su declaración, y un sello con huella la congela
+
+**Cómo (implementación):** `X5V5_hipotesis.py`. El archivo trae `HIPOTESIS` (un diccionario de literales) y `politica`. La política tiene que ser código porque `N`, `A`, `factor_B`, `PERDIDA_MAX`, `D` y `Δ` son funciones del tiempo y del estado; la declaración es lo que el revisor puede leer sin correr nada: texto de cada regla, valor inicial (con él se arma la cuenta y el `Reloj`) y rango que promete no salir. Con una constante el rango es (x, x). Los límites del activo no se repiten: `A` desde `a_minimo` de la ficha (así el loop no llega al `A` donde el motor promete plata que no existe) y el resto de `X5_sampleo_config` (los de X5_V4); `Δ` desde una hora, la resolución del motor.
+
+**Nivel de riesgo:** nuevo campo `nivel_riesgo` en la ficha (10 en BTCUSD). `MAX_OA` sale de ahí con `cupo_oa` y la hipótesis lo declara pero no lo cambia. No se lee de `config.NIVEL_RIESGO` porque Mauricio lo sube por pasos en la demo y eso movería las hipótesis ya corridas.
+
+**Huella y sello:** el sello (`sellos.json` junto a las hipótesis, en git) se escribe antes de la primera corrida y el revisor avisa si el archivo cambió. La huella se calcula sobre los mismos bytes que se ejecutan (se compila el texto, no se importa el archivo), así un cambio del mismo largo en el mismo segundo no pasa por un `__pycache__` viejo. Una idea nueva va en otra hipótesis; el id no se reusa.
+
+**Guardia:** el rango declarado solo sirve si se cumple, así que `vigilar` corta la corrida (`FueraDeLimites`) si la política devuelve `A`, `factor_B`, `PERDIDA_MAX` o `Δ` fuera de él, o niveles en otra cantidad que `N` o fuera del mínimo y máximo vistos hasta esa hora. Corta en vez de recortar el valor: si se corrigiera en silencio, el resultado no sería el de la hipótesis escrita.
+
+**Descartado:** un archivo de datos (JSON o YAML) con la política descrita por campos (no alcanza para "una regla sobre la caída de la cuenta o X3"); correr la política con estados de prueba dentro del revisor (falla por razones del estado inventado y no cubre las ramas que importan; para eso está la guardia en la corrida); límites de `Δ` por arriba (el encargo no los pide).

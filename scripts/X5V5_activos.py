@@ -41,6 +41,7 @@ class Ficha:
     opera: str               # '24/7' o 'sesion'
     spread_compra_usd: float # costo estimado de comprar, en USD de precio por compra (solo para la estimación de costo)
     umbral_aviso_usd: float  # mejora del valor final sobre la mejor vigente que justifica un aviso (`[X5V5-D3]`)
+    nivel_riesgo: int        # `NIVEL_RIESGO` fijo de todas las hipótesis del activo (0 a 100, como en config.py); `MAX_OA` sale de él
 
 
 FICHAS = {
@@ -60,6 +61,8 @@ FICHAS = {
         spread_compra_usd=4.48,
         # Provisorio: 10 % de los 3.000 USD iniciales. Se ajusta con las primeras corridas.
         umbral_aviso_usd=300.0,
+        # Tope 0,85 (verde), el de la demo hoy. Propio del loop: subirlo en la demo (config.py) no lo mueve.
+        nivel_riesgo=10,
     ),
 }
 

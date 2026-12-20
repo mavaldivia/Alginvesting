@@ -3216,3 +3216,12 @@ Claude: 26 pruebas nuevas en `tests/test_x5v5_reloj.py` (259 en toda la suite). 
 Claude: A6 pasó a `done.md`; actualizó `todos.md` (Fase A vacía, B1 desbloqueado), `decisiones.md`, el plan, `CLAUDE.md` y el grafo.
 Mauricio: invocó `/guardar`.
 (Cierre: 2026-12-20 12:54)
+
+## SECCIÓN 400
+Mauricio: pidió `/todos`, eligió X5_V5 (main) y luego el ítem 1, `[X5V5-B1]` (formato de una hipótesis).
+Claude: mostró los 3 próximos (B1, B2, B3; 20 pendientes), verificó que A6 estaba cerrado y leyó el plan, la ficha, el motor y el generador de niveles. Siguió el plan (`H000.py` con declaración y política) sin presentar alternativas, porque el formato ya estaba decidido ahí.
+Claude: creó `scripts/X5V5_hipotesis.py`: `HIPOTESIS` (id, activo, `compara_con`, cambio, mecanismo, comprobación, `nivel_riesgo` y reglas `n`, `a`, `factor_b`, `perdida_max`, `delta_h`, `d` con valor inicial y rango) más `politica(estado)`. `revisar` rechaza lo incompleto, claves que no existen (`max_oa` incluida) y rangos fuera de los límites del activo (`A` desde `a_minimo` = 3). `sellar` guarda la huella en `sellos.json` antes de correr y `vigilar` corta la corrida si la política sale de su rango. La huella sale de los mismos bytes que se ejecutan, sin pasar por `__pycache__`.
+Claude: agregó el campo `nivel_riesgo` (10) a la ficha de BTCUSD y la ruta de hipótesis a `config.py`. 93 pruebas nuevas en `tests/test_x5v5_hipotesis.py`, 352 en toda la suite; una hipótesis válida corre en el motor con reloj y guardia, y una cambiada después de sellar se detecta.
+Claude: B1 pasó a `done.md`; actualizó `todos.md` (B2 ahora indica usar `cargar`, `sellar` y `vigilar`), el plan, `CLAUDE.md`, `decisiones.md` y el grafo. Todavía no hay ninguna hipótesis escrita (H000 llega en B4).
+Mauricio: invocó `/guardar`.
+(Cierre: 2026-12-20 13:09)

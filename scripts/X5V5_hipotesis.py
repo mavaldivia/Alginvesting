@@ -1,0 +1,397 @@
+"""
+X5V5_hipotesis.py
+
+Formato de una hipótesis de X5 v5 (`[X5V5-B1]`), su revisor y su sello.
+
+Una hipótesis es un archivo `X5/v5/hipotesis/{ACTIVO}/H000.py` con dos cosas:
+
+  - `HIPOTESIS`: lo que se declara antes de correr (un diccionario con solo literales).
+  - `politica(estado) -> Ajuste | None`: la política que corre el motor (`X5V5_motor.Politica`). `N`, `A`, `factor_B`,
+    `PERDIDA_MAX`, `D` y `Δ` son funciones del tiempo y del estado; una constante es el caso más simple.
+
+    HIPOTESIS = {
+        'id': 'H001',                      # igual al nombre del archivo
+        'activo': 'BTCUSD',                # igual a la carpeta
+        'compara_con': 'H000',             # contra cuál se compara; None solo en H000 (la referencia)
+        'cambio': 'Δ de 7 días en vez de 24 horas; lo demás igual a H000.',
+        'mecanismo': 'Regenerar menos seguido deja más OE esperando y se reemplazan menos veces.',
+        'comprobacion': 'Menos actualizaciones con cambio y menos compras repetidas, sin peor caída.',
+        'nivel_riesgo': 10,                # el de la ficha del activo; de él sale `MAX_OA` (`cupo_oa`), no se elige
+        'reglas': {
+            'n':           {'regla': 'Siempre 180', 'inicial': 180, 'rango': (180, 180)},
+            'a':           {'regla': 'Siempre 3 USD', 'inicial': 3.0, 'rango': (3.0, 3.0)},
+            'factor_b':    {'regla': 'Siempre 0,5', 'inicial': 0.5, 'rango': (0.5, 0.5)},
+            'perdida_max': {'regla': 'Siempre 250 USD', 'inicial': 250.0, 'rango': (250.0, 250.0)},
+            'delta_h':     {'regla': 'Cada 7 días', 'inicial': 168.0, 'rango': (168.0, 168.0)},
+            'd':           {'regla': 'Grilla equidistante entre el mínimo y el máximo vistos', 'azar': False,
+                            'semilla': None},
+        },
+    }
+
+`rango` es lo que la hipótesis promete no salir de ahí (en `n`, la cantidad de niveles que entrega); con una constante
+es (x, x). `inicial` es el valor con que parte la cuenta. El revisor (`revisar`) rechaza una hipótesis a la que le falta
+algo, que trae una clave que no existe, cuyos rangos se salen de los límites del activo o cuyo texto está vacío.
+`vigilar` envuelve la política y corta la corrida si en algún momento devuelve algo fuera de su rango.
+
+Los límites del activo salen de su ficha (`X5V5_activos`) y de los rangos de `X5_sampleo_config` (los mismos de X5_V4):
+`N`, `A` (desde `a_minimo` de la ficha), `factor_B`, `PERDIDA_MAX` y `Δ` (desde una hora, la resolución del motor).
+
+Sello: `sellar` anota la huella del archivo en `sellos.json` de la carpeta del activo antes de la primera corrida. Desde
+ahí, si el archivo cambia, el revisor lo avisa; una idea nueva va en otra hipótesis. La huella es del contenido (con
+fin de línea normalizado) y se calcula sobre los mismos bytes que se ejecutan.
+
+Uso:
+    python scripts/X5V5_hipotesis.py revisar BTCUSD H000
+    python scripts/X5V5_hipotesis.py sellar BTCUSD H000
+"""
+
+import argparse
+import hashlib
+import inspect
+import json
+import math
+import os
+import re
+import sys
+import types
+from dataclasses import dataclass
+from datetime import datetime, timezone
+from pathlib import Path
+
+import numpy as np
+
+import config as gc
+import X5_sampleo_config as muestreo
+import X5V5_activos as activos
+import X5V5_niveles as niv
+from X5V5_motor import DELTA_MINIMO_H, Politica
+
+CLAVES = ('id', 'activo', 'compara_con', 'cambio', 'mecanismo', 'comprobacion', 'nivel_riesgo', 'reglas')
+NUMERICAS = ('n', 'a', 'factor_b', 'perdida_max', 'delta_h')
+CLAVES_NUMERICA = ('regla', 'inicial', 'rango')
+CLAVES_D = ('regla', 'azar', 'semilla')
+ID = re.compile(r'^H(\d{3})$')
+MIN_TEXTO = 10    # caracteres: deja fuera un texto vacío o un "ok"
+
+
+class HipotesisInvalida(ValueError):
+    def __init__(self, problemas: list):
+        self.problemas = problemas
+        super().__init__('; '.join(problemas))
+
+
+class FueraDeLimites(ValueError):
+    """La política devolvió algo fuera del rango que la hipótesis declaró."""
+
+
+@dataclass(frozen=True)
+class Limites:
+    n: tuple
+    a: tuple
+    factor_b: tuple
+    perdida_max: tuple
+    delta_h: tuple
+    nivel_riesgo: int
+
+
+@dataclass(frozen=True)
+class Cargada:
+    activo: str
+    id: str
+    declaracion: dict
+    politica: Politica
+    huella: str
+    ruta: Path
+
+
+def limites_de(activo: str) -> Limites:
+    ficha = activos.ficha_de(activo)
+    c = muestreo.de_activo(activo)
+    return Limites(n=tuple(c['N_RANGO']), a=(max(c['A_RANGO'][0], ficha.a_minimo), c['A_RANGO'][1]),
+                   factor_b=tuple(c['FACTOR_B_RANGO']), perdida_max=tuple(c['PERDIDA_MAX_RANGO']),
+                   delta_h=(DELTA_MINIMO_H, math.inf), nivel_riesgo=ficha.nivel_riesgo)
+
+
+def ruta_de(activo: str, id_: str, carpeta: Path = gc.CARPETA_X5_V5_HIPOTESIS) -> Path:
+    return carpeta / activo / f'{id_}.py'
+
+
+# ─── Huella y sello ──────────────────────────────────────────────────────────
+
+def _huella(fuente: bytes) -> str:
+    return hashlib.sha256(fuente.replace(b'\r\n', b'\n')).hexdigest()[:16]
+
+
+def _ruta_sellos(activo: str, carpeta: Path) -> Path:
+    return carpeta / activo / 'sellos.json'
+
+
+def leer_sellos(activo: str, carpeta: Path = gc.CARPETA_X5_V5_HIPOTESIS) -> dict:
+    ruta = _ruta_sellos(activo, carpeta)
+    return json.loads(ruta.read_text(encoding='utf-8')) if ruta.exists() else {}
+
+
+def sellar(activo: str, id_: str, carpeta: Path = gc.CARPETA_X5_V5_HIPOTESIS) -> dict:
+    """Anota la huella de la hipótesis antes de su primera corrida. Si ya estaba sellada con la misma huella no hace
+    nada; si el archivo cambió desde el sello, o no pasa la revisión, falla con `HipotesisInvalida`."""
+    cargada = cargar(activo, id_, carpeta)
+    sellos = leer_sellos(activo, carpeta)
+    if id_ in sellos:
+        return sellos[id_]
+    sellos[id_] = {'huella': cargada.huella, 'sellada': datetime.now(timezone.utc).isoformat(timespec='seconds')}
+    ruta = _ruta_sellos(activo, carpeta)
+    tmp = ruta.with_suffix('.json.tmp')
+    tmp.write_text(json.dumps(sellos, indent=2, sort_keys=True) + '\n', encoding='utf-8')
+    os.replace(tmp, ruta)
+    return sellos[id_]
+
+
+# ─── Revisor ─────────────────────────────────────────────────────────────────
+
+def _es_numero(x) -> bool:
+    return isinstance(x, (int, float)) and not isinstance(x, bool) and math.isfinite(x)
+
+
+def _es_entero(x) -> bool:
+    return isinstance(x, int) and not isinstance(x, bool)
+
+
+def _texto(valor, nombre: str, problemas: list):
+    if not isinstance(valor, str) or len(valor.strip()) < MIN_TEXTO:
+        problemas.append(f'{nombre}: texto de al menos {MIN_TEXTO} caracteres')
+
+
+def _claves(d: dict, esperadas: tuple, nombre: str, problemas: list):
+    for k in esperadas:
+        if k not in d:
+            problemas.append(f'{nombre}: falta `{k}`')
+    for k in d:
+        if k in esperadas:
+            continue
+        if k == 'max_oa':
+            problemas.append(f'{nombre}: `max_oa` no se elige, sale de `cupo_oa` con el `nivel_riesgo` de la ficha')
+        else:
+            problemas.append(f'{nombre}: clave desconocida `{k}`')
+
+
+def _revisar_numerica(nombre: str, r, limite: tuple, problemas: list):
+    donde = f'reglas.{nombre}'
+    if not isinstance(r, dict):
+        problemas.append(f'{donde}: debe ser un diccionario')
+        return
+    _claves(r, CLAVES_NUMERICA, donde, problemas)
+    if 'regla' in r:
+        _texto(r['regla'], f'{donde}.regla', problemas)
+    rango = r.get('rango')
+    if 'rango' in r:
+        if not (isinstance(rango, (tuple, list)) and len(rango) == 2 and all(_es_numero(x) for x in rango)):
+            problemas.append(f'{donde}.rango: debe ser (mínimo, máximo) con números finitos')
+            rango = None
+        elif rango[0] > rango[1]:
+            problemas.append(f'{donde}.rango: el mínimo {rango[0]} es mayor que el máximo {rango[1]}')
+            rango = None
+    inicial = r.get('inicial')
+    if 'inicial' in r and not _es_numero(inicial):
+        problemas.append(f'{donde}.inicial: debe ser un número finito')
+        inicial = None
+    if nombre == 'n':
+        for etiqueta, x in (('inicial', inicial), ('rango', None if rango is None else rango[0]),
+                            ('rango', None if rango is None else rango[1])):
+            if x is not None and not _es_entero(x):
+                problemas.append(f'{donde}.{etiqueta}: la cantidad de niveles es un entero ({x})')
+    if rango is not None:
+        if inicial is not None and not rango[0] <= inicial <= rango[1]:
+            problemas.append(f'{donde}.inicial: {inicial} está fuera de su rango {tuple(rango)}')
+        if rango[0] < limite[0] or rango[1] > limite[1]:
+            tope = 'sin tope' if math.isinf(limite[1]) else limite[1]
+            problemas.append(f'{donde}.rango: {tuple(rango)} sale del límite del activo (mínimo {limite[0]}, máximo {tope})')
+
+
+def _revisar_d(r, problemas: list):
+    if not isinstance(r, dict):
+        problemas.append('reglas.d: debe ser un diccionario')
+        return
+    _claves(r, CLAVES_D, 'reglas.d', problemas)
+    if 'regla' in r:
+        _texto(r['regla'], 'reglas.d.regla', problemas)
+    azar, semilla = r.get('azar'), r.get('semilla')
+    if 'azar' in r and not isinstance(azar, bool):
+        problemas.append('reglas.d.azar: debe ser True o False')
+    if 'semilla' in r and semilla is not None and not _es_entero(semilla):
+        problemas.append('reglas.d.semilla: debe ser un entero o None')
+    if azar is True and not _es_entero(semilla):
+        problemas.append("reglas.d.semilla: con `azar` True hace falta una semilla entera (la misma semilla, los mismos niveles)")
+
+
+def _revisar_declaracion(d, activo: str, id_: str, carpeta: Path) -> list:
+    if not isinstance(d, dict):
+        return ['HIPOTESIS: debe ser un diccionario']
+    problemas = []
+    _claves(d, CLAVES, 'HIPOTESIS', problemas)
+    limites = limites_de(activo)
+
+    if 'id' in d and d['id'] != id_:
+        problemas.append(f'id: {d["id"]!r} no coincide con el nombre del archivo ({id_})')
+    if 'activo' in d and d['activo'] != activo:
+        problemas.append(f'activo: {d["activo"]!r} no coincide con la carpeta ({activo})')
+    if 'compara_con' in d:
+        _revisar_compara_con(d['compara_con'], activo, id_, carpeta, problemas)
+    for k in ('cambio', 'mecanismo', 'comprobacion'):
+        if k in d:
+            _texto(d[k], k, problemas)
+    if 'nivel_riesgo' in d and (not _es_entero(d['nivel_riesgo']) or d['nivel_riesgo'] != limites.nivel_riesgo):
+        problemas.append(f'nivel_riesgo: {d["nivel_riesgo"]!r}; el de la ficha de {activo} es {limites.nivel_riesgo} y no se cambia')
+
+    reglas = d.get('reglas')
+    if 'reglas' in d:
+        if not isinstance(reglas, dict):
+            problemas.append('reglas: debe ser un diccionario')
+        else:
+            _claves(reglas, NUMERICAS + ('d',), 'reglas', problemas)
+            for k in NUMERICAS:
+                if k in reglas:
+                    _revisar_numerica(k, reglas[k], getattr(limites, k), problemas)
+            if 'd' in reglas:
+                _revisar_d(reglas['d'], problemas)
+    return problemas
+
+
+def _revisar_compara_con(valor, activo: str, id_: str, carpeta: Path, problemas: list):
+    if id_ == 'H000':
+        if valor is not None:
+            problemas.append('compara_con: H000 es la referencia y no se compara con nada (None)')
+        return
+    m = ID.match(valor) if isinstance(valor, str) else None
+    if not m:
+        problemas.append('compara_con: debe ser el id de otra hipótesis del activo (por ejemplo H000)')
+    elif int(m.group(1)) >= int(ID.match(id_).group(1)):
+        problemas.append(f'compara_con: {valor} no es anterior a {id_}')
+    elif not ruta_de(activo, valor, carpeta).exists():
+        problemas.append(f'compara_con: no existe {valor} en la carpeta de {activo}')
+
+
+def _examinar(activo: str, id_: str, carpeta: Path):
+    """(problemas, Cargada | None). Se ejecuta el archivo una sola vez, sobre los mismos bytes de los que sale la huella."""
+    if not ID.match(id_):
+        return [f'id {id_!r}: debe ser H más tres dígitos (H000)'], None
+    ruta = ruta_de(activo, id_, carpeta)
+    if not ruta.exists():
+        return [f'no existe {ruta}'], None
+    fuente = ruta.read_bytes()
+    huella = _huella(fuente)
+    modulo = types.ModuleType(f'hipotesis_{activo}_{id_}')
+    modulo.__file__ = str(ruta)
+    try:
+        exec(compile(fuente, str(ruta), 'exec'), modulo.__dict__)
+    except Exception as e:
+        return [f'no se pudo ejecutar el archivo: {type(e).__name__}: {e}'], None
+
+    problemas = []
+    if not hasattr(modulo, 'HIPOTESIS'):
+        problemas.append('falta `HIPOTESIS`')
+    else:
+        problemas += _revisar_declaracion(modulo.HIPOTESIS, activo, id_, carpeta)
+    politica = getattr(modulo, 'politica', None)
+    if not callable(politica):
+        problemas.append('falta la función `politica(estado)`')
+    else:
+        try:
+            inspect.signature(politica).bind(None)
+        except TypeError:
+            problemas.append('`politica` debe recibir un solo argumento: el estado')
+
+    sello = leer_sellos(activo, carpeta).get(id_)
+    if sello and sello['huella'] != huella:
+        problemas.append(f'la hipótesis cambió después de sellarla (sellada {sello["sellada"]}, huella {sello["huella"]}, '
+                         f'hoy {huella}); una idea nueva va en otra hipótesis')
+    if problemas:
+        return problemas, None
+    return [], Cargada(activo, id_, modulo.HIPOTESIS, politica, huella, ruta)
+
+
+def revisar(activo: str, id_: str, carpeta: Path = gc.CARPETA_X5_V5_HIPOTESIS) -> list:
+    """Lo que está mal en la hipótesis, una línea por problema. Lista vacía: lista para correr."""
+    return _examinar(activo, id_, carpeta)[0]
+
+
+def cargar(activo: str, id_: str, carpeta: Path = gc.CARPETA_X5_V5_HIPOTESIS) -> Cargada:
+    problemas, cargada = _examinar(activo, id_, carpeta)
+    if problemas:
+        raise HipotesisInvalida(problemas)
+    return cargada
+
+
+# ─── Guardia en la corrida ───────────────────────────────────────────────────
+
+def _en_rango(v: float, rango: tuple) -> bool:
+    return rango[0] <= v <= rango[1] or math.isclose(v, rango[0], rel_tol=1e-9) or math.isclose(v, rango[1], rel_tol=1e-9)
+
+
+def vigilar(politica: Politica, declaracion: dict) -> Politica:
+    """La misma política, pero corta con `FueraDeLimites` si devuelve algo fuera de lo que declaró: `a`, `factor_b`,
+    `perdida_max` y `delta_h` dentro de su rango, y niveles en cantidad `n` y entre el mínimo y el máximo vistos."""
+    reglas = declaracion['reglas']
+
+    def vigilada(e):
+        ajuste = politica(e)
+        if ajuste is None:
+            return None
+        for nombre in ('a', 'factor_b', 'perdida_max', 'delta_h'):
+            v = getattr(ajuste, nombre)
+            if v is not None and not (_es_numero(v) and _en_rango(v, reglas[nombre]['rango'])):
+                raise FueraDeLimites(f'{e.ts}: {nombre} = {v!r} fuera de su rango declarado {tuple(reglas[nombre]["rango"])}')
+        if ajuste.niveles is not None:
+            _vigilar_niveles(e, np.asarray(ajuste.niveles, dtype=float), reglas['n']['rango'])
+        return ajuste
+
+    return vigilada
+
+
+def _vigilar_niveles(e, niveles: np.ndarray, rango_n: tuple):
+    if not np.all(np.isfinite(niveles)):
+        raise FueraDeLimites(f'{e.ts}: niveles con valores no finitos')
+    if not rango_n[0] <= len(niveles) <= rango_n[1]:
+        raise FueraDeLimites(f'{e.ts}: {len(niveles)} niveles fuera de su rango declarado {tuple(rango_n)}')
+    if e.minimo is None or e.maximo is None:
+        raise FueraDeLimites(f'{e.ts}: niveles sin historia (no hay mínimo ni máximo vistos); la primera hora se deja en None')
+    if niveles.min() < e.minimo - niv.TICK / 2 or niveles.max() > e.maximo + niv.TICK / 2:
+        raise FueraDeLimites(f'{e.ts}: niveles entre {niveles.min():.2f} y {niveles.max():.2f}, fuera del mínimo y máximo '
+                             f'vistos ({e.minimo:.2f} a {e.maximo:.2f})')
+
+
+# ─── Línea de comandos ───────────────────────────────────────────────────────
+
+def main(argv=None) -> int:
+    parser = argparse.ArgumentParser(description='Hipótesis de X5 v5: revisión y sello')
+    sub = parser.add_subparsers(dest='orden', required=True)
+    for nombre, ayuda in (('revisar', 'qué le falta o le sobra a la hipótesis'),
+                          ('sellar', 'anota su huella antes de la primera corrida')):
+        s = sub.add_parser(nombre, help=ayuda)
+        s.add_argument('activo')
+        s.add_argument('hipotesis', help='por ejemplo H000')
+    args = parser.parse_args(argv)
+    try:
+        if args.orden == 'revisar':
+            problemas = revisar(args.activo, args.hipotesis)
+            if problemas:
+                print(f'{args.activo} {args.hipotesis}: {len(problemas)} problemas')
+                for p in problemas:
+                    print(f'  - {p}')
+                return 1
+            print(f'{args.activo} {args.hipotesis}: lista para correr')
+        else:
+            sello = sellar(args.activo, args.hipotesis)
+            print(f'{args.activo} {args.hipotesis}: sellada {sello["sellada"]} (huella {sello["huella"]})')
+    except KeyError as e:
+        print(f'Error: {e.args[0]}', file=sys.stderr)
+        return 1
+    except HipotesisInvalida as e:
+        print(f'{args.activo} {args.hipotesis}: {len(e.problemas)} problemas', file=sys.stderr)
+        for p in e.problemas:
+            print(f'  - {p}', file=sys.stderr)
+        return 1
+    return 0
+
+
+if __name__ == '__main__':
+    sys.exit(main())

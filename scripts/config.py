@@ -33,6 +33,7 @@ CARPETA_LOGS = BASE_DIR / 'resources' / 'x0' / 'logs'
 CARPETA_LOGS_X1 = BASE_DIR / 'resources' / 'x1' / 'logs'
 CARPETA_FUNDAMENTALS = BASE_DIR / 'resources' / 'x2'
 CARPETA_X5_V4 = BASE_DIR / 'resources' / 'x5' / 'v4'    # una subcarpeta por (activo, semilla): X5V4_recolectar.py
+CARPETA_X5_V5_HIPOTESIS = BASE_DIR / 'X5' / 'v5' / 'hipotesis'    # {ACTIVO}/H000.py y sellos.json; en git: X5V5_hipotesis.py
 X5V4_FECHA_INTOCABLE = '2026-04-01'   # `[X5V4-B4]`: iteraciones con `t` desde aquí son el examen final (se usa una sola vez); no se mueve al actualizar la historia
 X5V4_BLOQUES_VALIDACION = 3           # `[X5V4-B4]`: bloques de tiempo (por `t`) del entrenamiento para la validación cruzada
 
