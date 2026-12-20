@@ -3276,3 +3276,12 @@ Claude: midió con una hipótesis de prueba en el scratchpad (sin tocar el proye
 Claude: suite completa en verde (458 pruebas, 1 omitida). Cerró B5: corrigió la estimación en `decisiones.md`, lo movió a `done.md`, lo sacó de `todos.md` y dejó una nota en `[X5V5-D3]` (el máximo de iteraciones por día depende de cuántas corridas pide cada hipótesis). `[X5V5-D1]` queda sin dependencias abiertas.
 Mauricio: pidió `/guardar`.
 (Cierre: 2026-12-20 16:42)
+
+## SECCIÓN 407
+Mauricio: invocó /todos, eligió la sección X5_V5 (main) y después el ítem 1, `[X5V5-D1]` Memoria del activo.
+Claude: mostró los 3 próximos (D1, D2, D3), verificó que B3 y B5 estaban cerradas en `done.md` y dejó las labores del ítem (solo labor de Claude). Leyó `X5V5_metricas.py`, `X5V5_correr.py`, el plan y los resultados de X5_V4 (P1, Q3, P3) antes de diseñar.
+Claude: creó `scripts/X5V5_memoria.py`: un `memoria.json` por activo (escritura entera con `os.replace`), historial con todas las hipótesis y sus métricas (sin abrir `reservado/`), mejor re-evaluada con el criterio vigente, errores técnicos aparte, lecciones que parten con las tres de X5_V4 y punto de reanudación. Los pasos `formulada`, `corrida` y `analizada` se confirman por lo que existe en disco, y `reanudar` reconcilia memoria y disco. Comandos: estado, `analizar`, `leccion`, `recalcular`.
+Claude: creó `tests/test_x5v5_memoria.py` (33 pruebas, PA4): corrida peor no cambia la mejor, empate lo gana la más antigua, una quemada no compite, muerte en cada uno de los 6 puntos de la iteración y en cada una de las 7 escrituras, `SIGKILL` real a mitad de escribir y una corrida real sin abrir `reservado/`. Los tres primeros fallos fueron del montaje de las pruebas y se corrigieron. Suite completa: 491 pasan, 1 omitida.
+Claude: corrió el comando sobre BTCUSD real, importó H000 (1.090,95 USD, peor caída 88,9 %, igual que B4) y anotó su análisis con lo que ya decía el plan; lo siguiente es formular H001. Pasó D1 de `todos.md` a `done.md`, y actualizó `CLAUDE.md`, el apartado 11 del plan, `decisiones.md` y el grafo. flake8 no está instalado en `revenAI`, así que no se revisó el estilo con él.
+Mauricio: invocó /guardar.
+(Cierre: 2026-12-20 16:53)

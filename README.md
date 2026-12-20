@@ -150,6 +150,7 @@ scripts/
   X5V5_correr.py         # Corrida de una hipótesis de X5 v5 (`[X5V5-B2]`): la sella, parte con 3.000 USD y sus valores iniciales y la corre en el motor sobre todas las velas; guarda en resources/x5/v5/{ACTIVO}/{H}/ `corrida.json`, `curva`, `actualizaciones` y `eventos` (Parquet), con el tramo reservado en `reservado/`; se arma aparte y se renombra al final, y los errores técnicos van en `errores/`; con variantes corre todas las combinaciones en paralelo (`--procesos`), retoma si se corta, y guarda `corridas.parquet`, `analisis.json` y la corrida completa de una sola; con niveles al azar cada combinación corre `ent(5.000 / combinaciones)` semillas y su puntaje es el promedio
   X5V5_graficos.py       # Gráficos de cada componente por hipótesis (`[X5V5-B3]`): uno por componente de `COMPONENTES` (hoy valor de la cuenta y caída desde el máximo), un plano por cada par con la frontera y la mejor marcadas y `componentes.csv` (con el puntaje); `--hipotesis` elige cuáles; solo tramo de aprendizaje
   X5V5_metricas.py       # Métricas de cada hipótesis de X5 v5 (`[X5V5-B3]`), leídas de lo guardado sin abrir `reservado/`: valor final, peor caída y cuánto duró, resultado por año, máximo de OA, compras, costo de spread y nivel de riesgo; criterio con versión (v2, el de hoy: puntaje `w1 · ln(valor final / capital) − w2 · peor caída`, con los pesos en la ficha del activo, y la mejor es la de mayor puntaje; v1 biobjetivo: las mejores son la frontera de valor final y peor caída; v0: mayor valor final sin quemar la cuenta); con variantes, el puntaje de la hipótesis es el promedio de su combinación ganadora
+  X5V5_memoria.py        # Memoria de cada activo en X5 v5 (`[X5V5-D1]`): `resources/x5/v5/{ACTIVO}/memoria.json` con todas las hipótesis (también las malas) y sus métricas, la mejor según el criterio vigente, los errores técnicos aparte y las lecciones (parten con las de X5_V4); `reanudar` deja la memoria al día con el disco y dice si toca formular, correr o analizar, y un corte en cualquier paso retoma desde el último confirmado
   X5V5_ticks.py          # Motor de X5 v5 sobre ticks (`[X5V5-A3]`): la misma hipótesis (niveles que cambian, tope de la demo, pérdida máxima) sobre el camino de ticks, con un atajo que salta los ticks que no cambian nada; `comparar` (una hipótesis, minutos contra ticks), `medir` (la familia de hipótesis por `A`) y `resumen` (criterio del `A` mínimo)
   X5_sampleo_config.py   # Parámetros configurables del sampleo: horizonte T (365 días), cantidades y rangos de los 8 parámetros C1; ETHUSD y TSLA tienen A y pérdida máxima propios (`POR_ACTIVO`, `de_activo`)
   X5_piloto.py           # Piloto de X5: soportes semanales guardados + grilla de A, factor_B, pérdida máxima y tope de OA sobre X4
@@ -282,6 +283,12 @@ caffeinate -i python scripts/X5V5_correr.py --activo BTCUSD --hipotesis H001 --p
 caffeinate -i python scripts/X5V5_metricas.py --activo BTCUSD --criterio 1
 caffeinate -i python scripts/X5V5_graficos.py --activo BTCUSD   # gráficos por componente en resources/x5/v5/BTCUSD/graficos/
 
+# Memoria del activo: estado, mejor, lecciones y qué sigue (deja la memoria al día con lo que haya en disco)
+python scripts/X5V5_memoria.py --activo BTCUSD
+python scripts/X5V5_memoria.py --activo BTCUSD analizar H001 --que-paso "..." --aprendizaje "..." --sigue "..."
+python scripts/X5V5_memoria.py --activo BTCUSD leccion "..." --origen H001
+python scripts/X5V5_memoria.py --activo BTCUSD recalcular --criterio 2   # vuelve a decidir la mejor sin repetir corridas
+
 # Revisar la tabla de estado `S_t` de un activo: filas, columnas por grupo y primera fila completa (solo lee)
 python scripts/X5V5_estado.py revisar BTCUSD
 
@@ -305,6 +312,7 @@ python scripts/X2_fundamentals.py --forzar
 ---
 
 ## Changelog
+- **2026-12-20** — feat(x5-v5): memoria por activo con historial, mejor, lecciones de X5_V4 y reanudación tras un corte (D1)
 - **2026-12-20** — feat(x5-v5): H_0 de BTCUSD corrida y puntaje por hipótesis (criterio v2), con hipótesis con variantes anotada como B5 (B4)
 - **2026-12-20** — feat(x5-v5): criterio v1 biobjetivo, componentes de la métrica por separado y gráficos por componente con la frontera
 - **2026-12-20** — feat(x5-v5): métricas de cada hipótesis y criterio v0 de mejor, con frontera de valor final y peor caída (B3)

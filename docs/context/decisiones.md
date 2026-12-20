@@ -1487,3 +1487,18 @@ Pre-registro: (1) cada configuración se compara contra la actual (`A`=3, `facto
 - Además del efecto de cada decisión (puntaje promedio por opción) se guarda cuánto se mueve el puntaje por semilla dentro de cada combinación. Con eso la memoria (`[X5V5-D1]`) y el loop (`[X5V5-D3]`) formulan la hipótesis siguiente; B5 no la formula.
 
 **Costo máximo (medido el 2026-12-20, corrige la estimación de 6 horas):** 5.000 corridas son unas 46 horas en un núcleo y unas 14 en los 8 núcleos del Mac. El Mac es un M1 con 4 núcleos de rendimiento y 4 de eficiencia, así que 8 procesos rinden unas 3,2 veces una sola corrida, no 8: una tanda de 8 corridas demora ~82 s (una sola, 33 s) y cada corrida sale en ~10 s efectivos. 500 corridas son ~1,4 horas y 100 corridas ~17 minutos, más ~27 s fijos de carga de datos y de rehacer la ganadora entera. Una hipótesis grande la corre Mauricio en otro terminal. El máximo de iteraciones por día de `[X5V5-D3]` depende de cuántas corridas pide cada hipótesis.
+
+## 2026-12-20 — X5V5-D1: la memoria del activo se reconcilia con el disco y se escribe entera
+
+**Qué se eligió (Claude, decisión de implementación):**
+- Un `memoria.json` por activo en `resources/x5/v5/{ACTIVO}/`, fuera de git como lo demás de `resources/`. Se escribe siempre entero, a un archivo temporal y con `os.replace`: un corte (probado con un `SIGKILL` real) deja la versión anterior completa. Si el archivo no se puede leer, no se reemplaza solo (`MemoriaCorrupta`): se perdería lo anotado.
+- Los pasos de una iteración no son un contador que el loop avanza a mano. Cada paso queda confirmado por lo que existe en disco: el archivo `H00k.py` que pasa la revisión (`formulada`), la carpeta con `corrida.json` que `X5V5_correr` renombra recién al terminar (`corrida`) y el análisis anotado (`analizada`). `reanudar` mira la memoria y el disco y anota lo que falte. Así, si el proceso muere entre dos pasos el disco manda, y si muere a mitad de uno ese paso se repite; no hay un estado intermedio que pueda quedar desfasado.
+- Una sola hipótesis abierta (sin analizar) por activo. Formular otra antes de analizar la abierta da `IteracionAbierta`; un archivo de hipótesis sin anotar con otra abierta solo se avisa.
+- La mejor no se guarda como un dato suelto que se actualiza: cada vez se vuelve a evaluar todo el historial con el criterio vigente (`mt.evaluar`). Por eso una corrida peor no la mueve, un empate lo gana la más antigua y una quemada no compite. Se anota cada cambio de mejor (`mejores`) y la memoria guarda con qué versión del criterio decide; `recalcular` lo cambia sin repetir corridas.
+- Los errores técnicos van en `errores`, aparte de las hipótesis, y solo suman a `fallas` de la hipótesis que falló; no tienen puntaje.
+- De cada corrida con variantes se guarda además el efecto por decisión y cuánto pesa la semilla (`analisis.json`), que es lo que `[X5V5-D2]` y `[X5V5-D3]` necesitan para formular la siguiente.
+- La memoria nunca abre `reservado/`: solo usa `X5V5_metricas.de_corrida`, que lee el tramo de aprendizaje.
+
+**Qué se descartó:** guardar el "paso actual" como campo aparte (se desfasa si el proceso muere entre escribir el archivo y anotar el paso) y un archivo de memoria compartido entre activos (un fallo en uno no debe tocar a los otros).
+
+**Lecciones con las que parte** (de X5_V4): el estado del mercado no ayudó (`P1`), bajar el tope cuando la cuenta cae protege pero cuesta 24 a 131 USD de ganancia media (`Q3`) y la quema empieza sobre tope 1,0 (`P3`). H_0 de BTCUSD quedó analizada con lo que ya estaba en el plan (1.091 USD, peor caída 88,9 %, gana en 2023 a 2025 y pierde en 2022 y 2026).
