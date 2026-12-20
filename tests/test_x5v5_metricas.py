@@ -141,19 +141,19 @@ HIPOTESIS = {'H000': hip(3500, .30), 'H001': hip(3400, .10), 'H002': hip(3600, .
 
 
 def test_criterio_v0_elige_el_mayor_valor_final_sin_quemar_y_muestra_la_frontera():
-    ev = mt.evaluar(HIPOTESIS)
+    ev = mt.evaluar(HIPOTESIS, 0)
     assert ev.version == 0 and ev.mejor == 'H002', 'H004 vale más pero se quemó'
     assert ev.frontera == ['H001', 'H000', 'H002'], 'H003 pierde contra H001 en las dos medidas'
     assert ev.quemadas == ['H004']
 
 
 def test_la_mejor_siempre_esta_en_la_frontera_y_a_igual_valor_gana_la_de_menos_caida():
-    ev = mt.evaluar({**HIPOTESIS, 'H005': hip(3600, .40)})
+    ev = mt.evaluar({**HIPOTESIS, 'H005': hip(3600, .40)}, 0)
     assert ev.mejor == 'H005' and ev.mejor in ev.frontera and 'H002' not in ev.frontera
 
 
 def test_si_todas_se_quemaron_no_hay_mejor():
-    ev = mt.evaluar({'H000': hip(0, 1.0, True), 'H001': hip(-50, 1.0, True)})
+    ev = mt.evaluar({'H000': hip(0, 1.0, True), 'H001': hip(-50, 1.0, True)}, 0)
     assert ev.mejor is None and ev.frontera == [] and ev.quemadas == ['H000', 'H001']
 
 
@@ -161,10 +161,34 @@ def test_cambiar_el_criterio_recalcula_lo_guardado_sin_repetir_corridas(monkeypa
     def menos_caida(tabla):
         vivas = tabla[~tabla['quemada']]
         return vivas['peor_caida'].idxmin(), []
-    monkeypatch.setitem(mt.CRITERIOS, 1, menos_caida)
+    monkeypatch.setitem(mt.CRITERIOS, 9, menos_caida)
     assert mt.evaluar(HIPOTESIS, 0).mejor == 'H002'
-    ev = mt.evaluar(HIPOTESIS, 1)
-    assert ev.version == 1 and ev.mejor == 'H001'
+    ev = mt.evaluar(HIPOTESIS, 9)
+    assert ev.version == 9 and ev.mejor == 'H001'
+
+
+def test_criterio_v1_es_biobjetivo_y_es_el_de_hoy():
+    assert mt.VERSION_CRITERIO == 1
+    ev = mt.evaluar(HIPOTESIS)
+    assert ev.version == 1 and ev.mejor is None, 'no hay una sola mejor'
+    assert ev.frontera == ['H001', 'H000', 'H002'] and ev.quemadas == ['H004']
+
+
+def test_en_v1_una_caida_muy_mala_cuenta_aunque_la_cuenta_no_se_queme():
+    # H002 termina en 3.600 pero pasó por una caída de 50 %: sigue en la frontera solo porque nadie más llega a ese valor
+    ev = mt.evaluar({**HIPOTESIS, 'H005': hip(3700, .15)})
+    assert ev.frontera == ['H001', 'H005'], 'H005 gana más con menos caída que H000 y H002'
+
+
+def test_en_v1_una_hipotesis_peor_no_cambia_la_frontera_y_una_mejor_entra():
+    base = mt.evaluar(HIPOTESIS).frontera
+    assert mt.evaluar({**HIPOTESIS, 'H005': hip(3300, .40)}).frontera == base, 'peor en las dos medidas que H000'
+    assert 'H005' in mt.evaluar({**HIPOTESIS, 'H005': hip(3550, .25)}).frontera
+
+
+def test_si_todas_se_quemaron_en_v1_tampoco_hay_frontera():
+    ev = mt.evaluar({'H000': hip(0, 1.0, True)})
+    assert ev.mejor is None and ev.frontera == [] and ev.quemadas == ['H000']
 
 
 # ─── Con una corrida de verdad ───────────────────────────────────────────────────────────────────
@@ -209,15 +233,17 @@ def test_el_historial_junta_las_corridas_completas_y_deja_fuera_lo_que_se_esta_a
     assert list(h) == ['H000']
     assert mt.historial('ETHUSD', salida) == {}
     ev = mt.evaluar(h)
-    assert ev.mejor == 'H000' and ev.frontera == ['H000']
+    assert ev.frontera == ['H000'] and mt.evaluar(h, 0).mejor == 'H000'
 
 
-def test_la_linea_de_comandos_muestra_la_tabla_y_dice_cual_es_la_mejor(hipotesis, tmp_path, capsys):
+def test_la_linea_de_comandos_muestra_la_tabla_y_la_frontera(hipotesis, tmp_path, capsys):
     salida = tmp_path / 'salida'
     correr(hipotesis, salida)
     assert mt.main(['--activo', 'BTCUSD', '--destino', str(salida)]) == 0
     texto = capsys.readouterr().out
-    assert 'criterio v0' in texto and 'H000' in texto and 'mejor' in texto
+    assert 'criterio v1' in texto and 'H000' in texto and 'frontera' in texto
+    assert mt.main(['--activo', 'BTCUSD', '--criterio', '0', '--destino', str(salida)]) == 0
+    assert 'criterio v0' in capsys.readouterr().out
     assert mt.main(['--activo', 'ETHUSD', '--destino', str(salida)]) == 0
     assert 'no hay corridas' in capsys.readouterr().out
     assert mt.main(['--criterio', '7', '--destino', str(salida)]) == 1

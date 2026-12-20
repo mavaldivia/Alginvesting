@@ -3,7 +3,7 @@ X5V5_metricas.py
 
 Métricas de cada hipótesis y criterio provisorio de "mejor" de X5 v5 (`[X5V5-B3]`).
 
-    caffeinate -i python scripts/X5V5_metricas.py --activo BTCUSD [--criterio 0]
+    caffeinate -i python scripts/X5V5_metricas.py --activo BTCUSD [--criterio 1]
 
 Las métricas salen de lo que `X5V5_correr` dejó guardado (`curva.parquet`, `eventos.parquet` y `corrida.json`), solo del
 tramo de aprendizaje: la carpeta `reservado/` no se abre aquí. `calcular` no lee nada: recibe las tablas, así que sirve
@@ -23,10 +23,17 @@ Por hipótesis:
     perdería si todas las OA del momento llegaran a su `PERDIDA_MAX` (el tope de OA es el límite de esa fracción).
   - `quemada`: el valor de la cuenta llegó a 0 o menos.
 
-Criterio (con versión): el v0 da por mejor la hipótesis de mayor `valor_final` entre las que no se quemaron, y junto con
-ella muestra la frontera: las que ninguna otra supera a la vez en valor final y peor caída (`frontera` de
-`X5V4_objetivo`). Cambiar de criterio es agregar una versión a `CRITERIOS` y volver a evaluar: las métricas se leen de
-lo guardado, no hay que repetir ninguna corrida.
+Componentes del criterio (`COMPONENTES`): hoy dos, `valor_final` (más es mejor) y `peor_caida` (menos es mejor). Cada uno
+se mide por hipótesis y por separado, y lleva la serie en el tiempo que se grafica (`X5V5_graficos.py`). Sumar un
+componente es una entrada nueva en `COMPONENTES` y su clave en `calcular`: el criterio v1 y los gráficos lo toman solos.
+No hay ponderadores todavía: primero se miran los componentes por separado.
+
+Criterio (con versión). El v1 (el de hoy) es biobjetivo: no hay una sola mejor, las mejores son las de la frontera, las
+que ninguna otra supera a la vez en valor final y en peor caída (`frontera` de `X5V4_objetivo`). Una caída muy mala
+cuenta aunque la cuenta no se queme. Una hipótesis nueva mejora si entra a la frontera; una peor que alguna no la cambia.
+El v0 da por mejor la de mayor `valor_final` entre las que no se quemaron (la caída solo desempata) y muestra la frontera.
+Cambiar de criterio es agregar una versión a `CRITERIOS` y volver a evaluar: las métricas se leen de lo guardado, no hay
+que repetir ninguna corrida.
 """
 
 import argparse
@@ -43,7 +50,7 @@ import X5V4_objetivo as objetivo
 import X5V5_activos as activos
 
 CAPITAL = 3000.0
-VERSION_CRITERIO = 0
+VERSION_CRITERIO = 1
 ZONAS = ((14, 'verde'), (21, 'amarilla'), (100, 'roja'))  # hasta qué `NIVEL_RIESGO` llega cada zona (tabla de config.py)
 
 
@@ -51,9 +58,13 @@ def zona(nivel_riesgo: int) -> str:
     return next(nombre for tope, nombre in ZONAS if nivel_riesgo <= tope)
 
 
-def _peor_caida(ts: pd.Series, valor: np.ndarray, capital: float) -> dict:
+def _caida(valor: np.ndarray, capital: float) -> tuple:
     maximo = np.maximum.accumulate(np.maximum(valor, capital))
-    caida = 1 - valor / maximo
+    return maximo, 1 - valor / maximo
+
+
+def _peor_caida(ts: pd.Series, valor: np.ndarray, capital: float) -> dict:
+    maximo, caida = _caida(valor, capital)
     k = int(np.argmax(caida))
     if caida[k] <= 0:
         return {'peor_caida': 0.0, 'peor_caida_usd': 0.0, 'caida_pico': None, 'caida_minimo': None, 'caida_fin': None,
@@ -67,6 +78,28 @@ def _peor_caida(ts: pd.Series, valor: np.ndarray, capital: float) -> dict:
     return {'peor_caida': float(caida[k]), 'peor_caida_usd': float(pico - valor[k]), 'caida_pico': ts.iloc[i_pico],
             'caida_minimo': ts.iloc[k], 'caida_fin': ts.iloc[i_fin] if i_fin is not None else None,
             'caida_dias': round((fin - ts.iloc[i_pico]) / pd.Timedelta(days=1), 2), 'recuperada': i_fin is not None}
+
+
+class Componente(NamedTuple):
+    etiqueta: str
+    unidad: str
+    sentido: str     # 'max': más es mejor; 'min': menos es mejor
+    serie: object    # (curva, capital) -> pd.Series con ts de índice: el componente en el tiempo (la que se grafica)
+    referencia: object = None   # capital -> valor de la línea de referencia del gráfico, si tiene
+
+
+def _serie_valor(curva: pd.DataFrame, capital: float) -> pd.Series:
+    return curva.set_index('ts')['valor'].astype(float)
+
+
+def _serie_caida(curva: pd.DataFrame, capital: float) -> pd.Series:
+    return pd.Series(_caida(curva['valor'].to_numpy(float), capital)[1], index=curva['ts'])
+
+
+COMPONENTES = {
+    'valor_final': Componente('Valor de la cuenta', 'USD', 'max', _serie_valor, lambda capital: capital),
+    'peor_caida': Componente('Caída desde el máximo', 'fracción', 'min', _serie_caida),
+}
 
 
 def calcular(curva: pd.DataFrame, eventos: pd.DataFrame, *, nivel_riesgo: int, spread_compra_usd: float,
@@ -103,19 +136,23 @@ def de_corrida(carpeta: Path) -> dict:
         capital=corrida['partida']['capital'], quemada=corrida['ts_quemado'] is not None)
 
 
-def historial(activo: str, destino: Path = gc.CARPETA_X5_V5) -> dict:
-    """{hipótesis: métricas} de todas las corridas completas del activo (las que se están armando no cuentan)."""
+def corridas(activo: str, destino: Path = gc.CARPETA_X5_V5) -> list:
+    """Carpetas de las corridas completas del activo (las que se están armando no cuentan)."""
     raiz = Path(destino) / activo
-    corridas = sorted(p for p in raiz.iterdir() if p.is_dir() and not p.name.startswith('.') and (p / 'corrida.json').exists()) \
+    return sorted(p for p in raiz.iterdir() if p.is_dir() and not p.name.startswith('.') and (p / 'corrida.json').exists()) \
         if raiz.exists() else []
-    return {p.name: de_corrida(p) for p in corridas}
+
+
+def historial(activo: str, destino: Path = gc.CARPETA_X5_V5) -> dict:
+    """{hipótesis: métricas} de todas las corridas completas del activo."""
+    return {p.name: de_corrida(p) for p in corridas(activo, destino)}
 
 
 # ─── Criterio ────────────────────────────────────────────────────────────────────────────────────
 
 class Evaluacion(NamedTuple):
     version: int
-    mejor: str | None        # None si ninguna hipótesis sobrevivió
+    mejor: str | None        # None si ninguna sobrevivió o si el criterio es biobjetivo (v1: las mejores son la frontera)
     frontera: list           # de menos a más caída
     quemadas: list           # no compiten
 
@@ -129,14 +166,31 @@ def criterio_v0(tabla: pd.DataFrame) -> tuple:
     return mejor, list(objetivo.frontera(vivas, riesgo='peor_caida', ganancia='valor_final').index)
 
 
-CRITERIOS = {0: criterio_v0}
+def frontera_n(tabla: pd.DataFrame) -> list:
+    """Hipótesis que ninguna otra supera en todos los `COMPONENTES` a la vez (y mejor en alguno). Con dos componentes da lo
+    mismo que `X5V4_objetivo.frontera`. Dos con los mismos valores: queda la primera. De menos a más valor en el primero."""
+    signo = pd.Series({c: 1.0 if k.sentido == 'max' else -1.0 for c, k in COMPONENTES.items()})
+    p = (tabla[list(COMPONENTES)].astype(float) * signo).sort_index()
+    p = p[~p.duplicated(keep='first')]
+    queda = [h for h in p.index if not any((p.loc[o] >= p.loc[h]).all() and (p.loc[o] > p.loc[h]).any() for o in p.index if o != h)]
+    return list(p.loc[queda].sort_values(list(p.columns), kind='stable').index)
+
+
+def criterio_v1(tabla: pd.DataFrame) -> tuple:
+    """Biobjetivo (los `COMPONENTES`): sin una sola mejor; las mejores son la frontera entre las no quemadas."""
+    vivas = tabla[~tabla['quemada']]
+    return (None, frontera_n(vivas)) if not vivas.empty else (None, [])
+
+
+CRITERIOS = {0: criterio_v0, 1: criterio_v1}
 
 
 def evaluar(metricas: dict, version: int = VERSION_CRITERIO) -> Evaluacion:
     """Aplica el criterio `version` a {hipótesis: métricas}. Con otra versión se recalcula sin repetir corridas."""
-    tabla = pd.DataFrame({h: {c: m[c] for c in ('valor_final', 'peor_caida', 'quemada')} for h, m in metricas.items()}).T
+    columnas = [*COMPONENTES, 'quemada']
+    tabla = pd.DataFrame({h: {c: m[c] for c in columnas} for h, m in metricas.items()}).T
     tabla['quemada'] = tabla['quemada'].astype(bool)
-    tabla[['valor_final', 'peor_caida']] = tabla[['valor_final', 'peor_caida']].astype(float)
+    tabla[list(COMPONENTES)] = tabla[list(COMPONENTES)].astype(float)
     mejor, frontera = CRITERIOS[version](tabla)
     return Evaluacion(version, mejor, frontera, sorted(tabla.index[tabla['quemada']]))
 
@@ -171,6 +225,8 @@ def main(argv=None) -> int:
     ev = evaluar(metricas, args.criterio)
     print(f'{args.activo}, criterio v{ev.version}, solo tramo de aprendizaje (hasta {max(m["hasta"] for m in metricas.values())})')
     print(_tabla(metricas, ev))
+    if ev.mejor is None and ev.frontera:
+        print('Las mejores son las de la frontera: ninguna otra tiene a la vez más valor final y menos caída.')
     return 0
 
 
