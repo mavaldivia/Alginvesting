@@ -211,7 +211,7 @@ def test_el_nivel_de_riesgo_es_el_de_la_ficha(carpeta, nivel):
 def test_con_azar_hace_falta_semilla(carpeta):
     escribir(carpeta, declaracion=variante(d__azar=True))
     assert any('reglas.d.semilla' in p for p in problemas(carpeta))
-    escribir(carpeta, declaracion=variante(d__azar=True, d__semilla=7), politica=POLITICA_P)
+    escribir(carpeta, declaracion=variante(d__azar=True, d__semilla=7, d__semillas=3), politica=POLITICA_P)
     assert problemas(carpeta) == []
 
 
@@ -450,24 +450,59 @@ def test_las_combinaciones_son_el_producto_de_las_opciones_y_sin_azar_corren_una
     assert all(c.valores.semilla is None for c in plan)
 
 
-@pytest.mark.parametrize('combinaciones, semillas', [(1, 5000), (6, 833), (12, 416), (300, 16), (500, 10)])
-def test_con_azar_las_semillas_son_la_parte_entera_de_5000_sobre_las_combinaciones(combinaciones, semillas):
+@pytest.mark.parametrize('combinaciones, semillas', [(1, 3), (1, 5000), (6, 20), (12, 416), (500, 10)])
+def test_con_azar_las_semillas_las_elige_la_hipotesis(combinaciones, semillas):
     d = copy.deepcopy(DECLARACION)
-    d['reglas']['d'].update(azar=True, semilla=100)
+    d['reglas']['d'].update(azar=True, semilla=100, semillas=semillas)
     d['reglas']['d']['opciones'] = [f'forma{i}' for i in range(combinaciones)]
     assert h.n_combinaciones(d) == combinaciones and h.semillas_por_combinacion(d) == semillas
     assert len(h.plan_de(d)) == combinaciones * semillas <= 5000
 
 
+def test_profundidad_y_amplitud_son_dos_formas_de_repartir_las_corridas(carpeta):
+    profunda = variante(d__azar=True, d__semilla=1, d__semillas=40)           # 1 combinación x 40 semillas
+    escribir(carpeta, declaracion=profunda, politica=POLITICA_P)
+    assert problemas(carpeta) == [] and len(h.plan_de(profunda)) == 40
+    ancha = con_opciones(a=(3.0, 4.0, 5.0, 6.0), perdida_max=(200.0, 250.0, 300.0))  # 12 combinaciones x 2 semillas
+    ancha['reglas']['d'].update(azar=True, semilla=1, semillas=2)
+    escribir(carpeta, declaracion=ancha, politica=POLITICA_P)
+    assert problemas(carpeta) == [] and len(h.plan_de(ancha)) == 24
+
+
+def test_con_azar_hay_que_elegir_las_semillas_y_sin_azar_no_se_piden(carpeta):
+    escribir(carpeta, declaracion=variante(d__azar=True, d__semilla=7), politica=POLITICA_P)
+    assert any('reglas.d.semillas' in p and 'elegir' in p for p in problemas(carpeta))
+    escribir(carpeta, declaracion=variante(d__semillas=5))
+    assert any('reglas.d.semillas' in p and 'quita' in p for p in problemas(carpeta))
+    escribir(carpeta, declaracion=variante(d__semillas=1))
+    assert problemas(carpeta) == []
+
+
+@pytest.mark.parametrize('semillas', [0, -3, 2.5, True, '10'])
+def test_las_semillas_son_un_entero_desde_1(carpeta, semillas):
+    escribir(carpeta, declaracion=variante(d__azar=True, d__semilla=7, d__semillas=semillas), politica=POLITICA_P)
+    assert any('reglas.d.semillas' in p for p in problemas(carpeta))
+
+
+def test_combinaciones_por_semillas_no_pasan_de_5000(carpeta):
+    d = con_opciones(a=(3.0, 4.0))
+    d['reglas']['d'].update(azar=True, semilla=1, semillas=2501)
+    escribir(carpeta, declaracion=d, politica=POLITICA_P)
+    assert any('2 combinaciones x 2501 semillas = 5002 corridas' in p and 'máximo es 5000' in p for p in problemas(carpeta))
+    d['reglas']['d']['semillas'] = 2500
+    escribir(carpeta, declaracion=d, politica=POLITICA_P)
+    assert problemas(carpeta) == []
+
+
 def test_las_semillas_son_la_base_mas_su_numero_y_cada_combinacion_repite_las_mismas():
     d = con_opciones(a=(3.0, 4.0, 5.0))
-    d['reglas']['d'].update(azar=True, semilla=10)
+    d['reglas']['d'].update(azar=True, semilla=10, semillas=7)
     plan = h.plan_de(d)
-    assert len(plan) == 3 * 1666
+    assert len(plan) == 3 * 7
     primera = [c.valores.semilla for c in plan if c.combinacion == 0]
-    assert primera == list(range(10, 10 + 1666))
+    assert primera == list(range(10, 17))
     assert [c.valores.semilla for c in plan if c.combinacion == 2] == primera
-    assert [c.j for c in plan if c.combinacion == 1] == list(range(1666))
+    assert [c.j for c in plan if c.combinacion == 1] == list(range(7))
 
 
 def test_una_hipotesis_con_opciones_pasa_y_cuenta_sus_corridas(carpeta):
@@ -483,8 +518,8 @@ def test_con_variantes_la_politica_tiene_que_recibir_la_combinacion(carpeta):
 
 
 def test_con_azar_y_una_sola_combinacion_tambien_son_muchas_corridas(carpeta):
-    escribir(carpeta, declaracion=variante(d__azar=True, d__semilla=7))
-    assert any('5000 corridas' in p for p in problemas(carpeta))
+    escribir(carpeta, declaracion=variante(d__azar=True, d__semilla=7, d__semillas=20))
+    assert any('20 corridas' in p for p in problemas(carpeta))
 
 
 def test_501_combinaciones_se_rechazan_y_500_pasan(carpeta):

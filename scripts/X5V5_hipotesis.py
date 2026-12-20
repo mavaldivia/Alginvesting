@@ -24,7 +24,7 @@ Una hipótesis es un archivo `X5/v5/hipotesis/{ACTIVO}/H000.py` con dos cosas:
             'perdida_max': {'regla': 'Siempre 250 USD', 'inicial': 250.0, 'rango': (250.0, 250.0)},
             'delta_h':     {'regla': 'Cada 7 días', 'inicial': 168.0, 'rango': (168.0, 168.0)},
             'd':           {'regla': 'Grilla equidistante entre el mínimo y el máximo vistos', 'azar': False,
-                            'semilla': None},
+                            'semilla': None},     # con `azar` True: 'semilla': 100, 'semillas': 20 (combinaciones x semillas, hasta 5.000)
         },
     }
 
@@ -33,9 +33,11 @@ es (x, x). `inicial` es el valor con que parte la cuenta.
 
 Variantes (`[X5V5-B5]`): cada decisión puede traer `opciones` (una lista; `inicial` es una de ellas y todas caen dentro del
 `rango`), y `d` una lista de nombres de distribución. Se corre cada combinación entre decisiones, hasta 500, y la
-hipótesis queda con la de mayor puntaje. Con niveles al azar (`d.azar`) cada combinación se corre con
-`ent(5.000 / combinaciones)` semillas (`d.semilla` es la primera, las otras son la siguiente, la siguiente...) y su puntaje
-es el promedio; sin azar corre una sola vez. Con más de una corrida la política recibe también la combinación:
+hipótesis queda con la de mayor puntaje. Con niveles al azar (`d.azar`) la hipótesis elige cuántas semillas corre cada
+combinación (`d.semillas`; `d.semilla` es la primera, las otras son la siguiente, la siguiente...) y su puntaje es el
+promedio; sin azar corre una sola vez. Elegir es repartir entre profundidad (pocas combinaciones, muchas semillas: cuánto
+pesa la suerte) y amplitud (muchas combinaciones, pocas semillas: cuántas ideas distintas). El tope es combinaciones por
+semillas <= 5.000 corridas; no es una meta, una hipótesis que valida algo rápido corre pocas. Con más de una corrida la política recibe también la combinación:
 `politica(e, p)`, con `p.n`, `p.a`, `p.factor_b`, `p.perdida_max`, `p.delta_h`, `p.d` y `p.semilla`. Con una sola
 corrida puede seguir siendo `politica(e)`, como H000. El revisor (`revisar`) rechaza una hipótesis a la que le falta
 algo, que trae una clave que no existe, cuyos rangos se salen de los límites del activo o cuyo texto está vacío.
@@ -85,7 +87,7 @@ DECISIONES = NUMERICAS + ('d',)
 ID = re.compile(r'^H(\d{3})$')
 MIN_TEXTO = 10    # caracteres: deja fuera un texto vacío o un "ok"
 MAX_COMBINACIONES = 500   # `[X5V5-B5]`: combinaciones entre decisiones por hipótesis
-MAX_CORRIDAS = 5000       # y corridas en total (combinaciones por semillas)
+MAX_CORRIDAS = 5000       # tope de corridas en total (combinaciones por semillas); no es una meta: cada hipótesis elige cuántas
 
 
 class HipotesisInvalida(ValueError):
@@ -166,10 +168,9 @@ def n_combinaciones(declaracion: dict) -> int:
 
 
 def semillas_por_combinacion(declaracion: dict) -> int:
-    """`ent(MAX_CORRIDAS / combinaciones)` con niveles al azar; 1 sin azar, porque ahí la semilla no cambia nada."""
-    if not declaracion['reglas']['d']['azar']:
-        return 1
-    return max(1, MAX_CORRIDAS // n_combinaciones(declaracion))
+    """Las que elige la hipótesis (`d.semillas`) con niveles al azar; 1 sin azar, porque ahí la semilla no cambia nada."""
+    d = declaracion['reglas']['d']
+    return d.get('semillas', 1) if d['azar'] else 1
 
 
 def plan_de(declaracion: dict) -> list:
@@ -326,7 +327,7 @@ def _revisar_d(r, problemas: list):
     if not isinstance(r, dict):
         problemas.append('reglas.d: debe ser un diccionario')
         return
-    _claves(r, CLAVES_D, 'reglas.d', problemas, opcionales=('opciones',))
+    _claves(r, CLAVES_D, 'reglas.d', problemas, opcionales=('opciones', 'semillas'))
     if 'regla' in r:
         _texto(r['regla'], 'reglas.d.regla', problemas)
     if 'opciones' in r:
@@ -343,6 +344,14 @@ def _revisar_d(r, problemas: list):
         problemas.append('reglas.d.semilla: debe ser un entero o None')
     if azar is True and not _es_entero(semilla):
         problemas.append("reglas.d.semilla: con `azar` True hace falta una semilla entera (la misma semilla, los mismos niveles)")
+    semillas = r.get('semillas')
+    if azar is True and 'semillas' not in r:
+        problemas.append('reglas.d.semillas: con `azar` True hay que elegir cuántas semillas corre cada combinación '
+                         f'(un entero desde 1; combinaciones por semillas, hasta {MAX_CORRIDAS})')
+    elif 'semillas' in r and (not _es_entero(semillas) or semillas < 1):
+        problemas.append('reglas.d.semillas: debe ser un entero desde 1')
+    elif 'semillas' in r and azar is not True and semillas != 1:
+        problemas.append('reglas.d.semillas: sin `azar` la semilla no cambia nada y la corrida es una sola; quita `semillas`')
 
 
 def _revisar_declaracion(d, activo: str, id_: str, carpeta: Path) -> list:
@@ -379,6 +388,9 @@ def _revisar_declaracion(d, activo: str, id_: str, carpeta: Path) -> list:
                 total = n_combinaciones(d)
                 if total > MAX_COMBINACIONES:
                     problemas.append(f'reglas: {total} combinaciones entre las opciones; el máximo es {MAX_COMBINACIONES}')
+                elif total * semillas_por_combinacion(d) > MAX_CORRIDAS:
+                    problemas.append(f'reglas: {total} combinaciones x {semillas_por_combinacion(d)} semillas = '
+                                     f'{total * semillas_por_combinacion(d)} corridas; el máximo es {MAX_CORRIDAS}')
     return problemas
 
 

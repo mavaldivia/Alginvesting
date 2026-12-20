@@ -272,9 +272,8 @@ def test_dos_corridas_iguales_dan_archivos_iguales(hipotesis, tmp_path):
         assert a[nombre] == b[nombre], nombre
 
 
-def test_con_azar_y_semilla_fija_dan_lo_mismo_y_con_otra_semilla_no(tmp_path, monkeypatch):
-    # Con azar la hipótesis corre varias semillas (`[X5V5-B5]`): se baja el total a 2 para que la prueba sea corta.
-    monkeypatch.setattr(h, 'MAX_CORRIDAS', 2)
+def test_con_azar_y_semilla_fija_dan_lo_mismo_y_con_otra_semilla_no(tmp_path):
+    # Con azar la hipótesis elige cuántas semillas corre (`[X5V5-B5]`): 2 para que la prueba sea corta.
     politica = '''
 import X5V5_niveles as niv
 from X5V5_motor import Ajuste
@@ -289,7 +288,7 @@ def politica(e, p):
     for semilla in (1, 1, 2):
         carpeta = tmp_path / f'hip{semilla}{len(resultados)}'
         (carpeta / 'BTCUSD').mkdir(parents=True)
-        d = declaracion(d={'regla': 'Uniforme al azar entre el mínimo y el máximo vistos', 'azar': True, 'semilla': semilla})
+        d = declaracion(d={'regla': 'Uniforme al azar entre el mínimo y el máximo vistos', 'azar': True, 'semilla': semilla, 'semillas': 2})
         escribir(carpeta, declaracion=d, politica=politica)
         final = correr(carpeta, tmp_path / f'out{semilla}{len(resultados)}')
         assert json.loads((final / 'corrida.json').read_text())['semillas'] == {'d': semilla}

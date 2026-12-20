@@ -1529,3 +1529,23 @@ Pre-registro: (1) cada configuración se compara contra la actual (`A`=3, `facto
 **Qué se descartó:** una sola sesión que publique todo (obligaría a la sesión que formula hipótesis a leer `reservado/`); publicar el reservado automático con cada corrida (gasta una llamada por corrida y le quita a Mauricio la decisión de cuándo mirarlo); y un color propio para todo lo reservado, porque se pierde a qué hipótesis pertenece cada línea.
 
 **Riesgo que queda, anotado en la página:** mirar la curva reservada para decidir qué hipótesis probar le quita su valor como validación. Si pasa, hay que anotarlo en la memoria del activo.
+
+## 2026-12-20 — X5V5-D2: la hipótesis elige cuántas semillas corre (profundidad o amplitud)
+
+**Mauricio:** el modelo del loop tiene que estar "vivo". Si una hipótesis genera demasiadas corridas, el ciclo se demora; si solo necesita validar algo rápido, conviene que corra pocas. No hace falta llegar a 5.000 si no se justifica. Hay hipótesis que querrán validar en profundidad (pocas configuraciones, muchas semillas) y otras en amplitud (muchas configuraciones distintas, pocas semillas).
+
+**Qué cambia (reemplaza `ent(5.000 / combinaciones)` de `[X5V5-B5]`):** con `d.azar` True la hipótesis declara `d.semillas` (entero desde 1) y cada combinación corre esa cantidad de semillas (`d.semilla`, `d.semilla + 1`, ...). El revisor rechaza si no la declara, si no es un entero desde 1, si la trae sin `azar` (con una grilla la semilla no cambia nada) o si combinaciones por semillas pasan de 5.000. Siguen los 500 combinaciones como máximo. H000 y H001 no cambian (sin azar, sus huellas son las mismas).
+
+**Por qué:** con la fórmula anterior una hipótesis con una sola combinación y azar corría 5.000 semillas (unas 14 h en el Mac) aunque con 20 bastara para ver cuánto pesa la suerte, y el loop quedaba bloqueado horas por una pregunta que se responde en minutos.
+
+**Qué se descartó:** dejar la fórmula como valor por defecto cuando falta `semillas` (la hipótesis no estaría decidiendo y volvería a 14 h sin querer); y un tope más bajo que 5.000 (el tope sigue siendo la protección y la hipótesis elige hacia abajo).
+
+## 2026-12-20 — X5V5-C3: confiabilidad estadística de la ganadora, solo para leer
+
+**Mauricio (a propuesta de Claude):** después de una hipótesis en amplitud, otra puede profundizar algunas de sus combinaciones, y hace falta un KPI de confiabilidad estadística, de 0 a 100 %, que diga si se corrieron suficientes iteraciones como para concluir que el comportamiento de la combinación está relativamente bien medido. Se ve en el panel para la ganadora de cada hipótesis, con su promedio y su desviación, y con las fórmulas de lo que se muestre (promedio, desviación, error, confiabilidad) escritas en el panel.
+
+**Qué se decidió:** el KPI se lee y no decide. Promedio, desviación y error estándar (desviación / raíz de las semillas) del puntaje de las semillas de la combinación ganadora, y confiabilidad = probabilidad de que el promedio real esté a menos de `tol` del medido (Student con n − 1 grados de libertad; `tol` en la ficha, propuesta 0,10 de puntaje, unos 10 % del valor final). Con H002: 20 semillas, promedio -1,151, desviación 0,62, error 0,14, confiabilidad 52 %; el 95 % pide unas 150 semillas. La mejor sigue saliendo del puntaje v2. Cada hipótesis tiene su propio promedio y no se juntan semillas entre hipótesis (cada una tiene su código y su sello). Una hipótesis sin azar corre una vez y dice que no hay desviación.
+
+**Confirmado por Mauricio** (2026-12-20): la definición de confiabilidad y `tol` = 0,10 de puntaje.
+
+**Qué se descartó por ahora:** elegir la mejor por el promedio menos 2 errores (versión 3 del criterio): empujaría a profundizar solo, pero es un cambio de criterio y las hipótesis sin azar (H000, H001) no tienen error. Se evalúa en `[X5V5-D5]` con las primeras 20 hipótesis. También se descartó medir la confiabilidad como error relativo al promedio (1,96 · EE / promedio): con el puntaje, que cruza el cero, no es estable.

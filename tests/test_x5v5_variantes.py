@@ -75,10 +75,9 @@ def test_en_paralelo_da_lo_mismo_que_en_serie(hipotesis, tmp_path):
     pd.testing.assert_frame_equal(uno, dos)
 
 
-def test_con_azar_cada_combinacion_corre_todas_las_semillas_y_se_promedian(hipotesis, tmp_path, monkeypatch):
-    monkeypatch.setattr(c.hip, 'MAX_CORRIDAS', 12)    # 6 combinaciones x 2 semillas
-    d = decl_con(a=(3.0, 4.0), perdida_max=(200.0, 250.0, 300.0))
-    d['reglas']['d'].update(azar=True, semilla=5)
+def test_con_azar_cada_combinacion_corre_todas_las_semillas_y_se_promedian(hipotesis, tmp_path):
+    d = decl_con(a=(3.0, 4.0), perdida_max=(200.0, 250.0, 300.0))        # 6 combinaciones
+    d['reglas']['d'].update(azar=True, semilla=5, semillas=2)
     escribir(hipotesis, declaracion=d, politica=POLITICA_P.replace('oa=e.niveles_oa', "modo='azar', semilla=p.semilla, oa=e.niveles_oa"))
     final = correr(hipotesis, tmp_path / 'salida')
     filas = pd.read_parquet(final / 'corridas.parquet')
