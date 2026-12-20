@@ -3268,3 +3268,11 @@ Mauricio: eligió la opción 3: máximo 500 combinaciones, `ent(5.000 / total_co
 Claude: dejó la decisión en `decisiones.md`, `x5v5_plan.md` y el ítem B5. Implementó el formato (`opciones`, plan de corridas, tope de 500, política `politica(e, p)`) en `X5V5_hipotesis.py`. En `X5V5_correr.py` corre todas las corridas en paralelo con retoma y guarda `corridas.parquet`, `analisis.json` y la corrida completa de una sola. En `X5V5_metricas.py` el puntaje de la hipótesis es el promedio de la combinación ganadora. Pruebas nuevas en `tests/test_x5v5_variantes.py` y suite completa en verde (458 pasaron, 1 saltada).
 Claude: B5 queda pendiente en el TO DO porque falta medir el tiempo de una hipótesis grande con datos reales. Aviso: con azar y una sola combinación salen 5.000 semillas.
 (Cierre: 2026-12-20 16:31)
+
+## SECCIÓN 406
+Mauricio: pidió `/todos main` y luego eligió el ítem 1, `[X5V5-B5]` (hipótesis con variantes).
+Claude: mostró los 3 próximos de X5_V5 (B5, D1, D2; 17 pendientes) y avisó que D2 sigue bloqueado por `[X5V5-C2]` del Bloque 2. Verificó que `[X5V5-B4]` estaba cerrado y mostró las labores de B5: solo faltaba medir el tiempo de una hipótesis grande con datos reales.
+Claude: midió con una hipótesis de prueba en el scratchpad (sin tocar el proyecto) sobre BTCUSD real y 8 procesos: 8 corridas en 109 s y 16 en 191 s, o sea ~82 s por tanda de 8 (una sola corrida, 33 s) y ~27 s fijos. El Mac es un M1 con 4 núcleos de rendimiento y 4 de eficiencia, así que el paralelo rinde ~3,2 veces, no 8: 5.000 corridas son ~14 h (la estimación era 6 h), 500 son ~1,4 h y 100 ~17 min. El sello de la hipótesis rechazó un cambio posterior, como debe.
+Claude: suite completa en verde (458 pruebas, 1 omitida). Cerró B5: corrigió la estimación en `decisiones.md`, lo movió a `done.md`, lo sacó de `todos.md` y dejó una nota en `[X5V5-D3]` (el máximo de iteraciones por día depende de cuántas corridas pide cada hipótesis). `[X5V5-D1]` queda sin dependencias abiertas.
+Mauricio: pidió `/guardar`.
+(Cierre: 2026-12-20 16:42)

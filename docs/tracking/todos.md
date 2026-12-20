@@ -14,23 +14,12 @@
 
 > **Documento**: encargo de Mauricio y diseño en [`docs/plans/x5v5_plan.md`](../plans/x5v5_plan.md) (decisiones en el apartado 9, qué existe y qué falta en el 10, arquitectura en el 11, panel en el 12).
 > **Qué se busca**: un loop por activo que formule una hipótesis, la pruebe en todo el periodo con 3.000 USD, aprenda y siga solo. Mauricio lo mira desde Orca y desde un panel. Solo simulación: no envía órdenes reales. Parte con BTCUSD.
-> **Se resuelve en orden secuencial** (A1, A2, …); cada ítem lleva `[dep: ...]`. **A1 a A6 y B1 a B4 ya están hechos (en `done.md`), el resto está planificado**. Lo que ya tiene evidencia es lo heredado de X5_V4: el simulador, la receta de órdenes y su comparación con ticks.
+> **Se resuelve en orden secuencial** (A1, A2, …); cada ítem lleva `[dep: ...]`. **A1 a A6 y B1 a B5 ya están hechos (en `done.md`), el resto está planificado**. Lo que ya tiene evidencia es lo heredado de X5_V4: el simulador, la receta de órdenes y su comparación con ticks.
 > **Decisiones (Mauricio, 2026-12-17)**: panel en una página privada de claude.ai; se reserva el último 10 % (el loop aprende hasta el 2026-06-18 y el tramo reservado parte el 2026-06-19); criterio provisorio = un puntaje por hipótesis (v2, desde el 2026-12-20): `w1 · ln(valor final / 3.000) − w2 · peor caída`, con `w1` = `w2` = 1 en la ficha; la mejor es la de mayor puntaje y la frontera queda para leer; el definitivo se confirma en `[X5V5-D5]`; datos: cada corrida usa los que haya hasta la última vela y, si se actualizan, la siguiente toma los nuevos.
 > **Pruebas de aceptación**: PA1 a PA5 son los cinco puntos del apartado 8 del encargo, en orden.
-> **Dos bloques (2026-12-20, Mauricio)**: los ítems tienen que apuntar a construir el loop. El Bloque 1 son los que lo construyen directo (B2 a B4, D1 a D6) y va primero; el Bloque 2 es lo que lo rodea (panel, Orca, otros activos, prueba final, etapa 2 y opcional) y va después. Nada se quitó, solo cambió el orden. Dos `[dep: ...]` cruzan de un bloque al otro: `[X5V5-D2]` pide `[X5V5-C2]` y `[X5V5-D4]` pide `[X5V5-E1]`.
+> **Dos bloques (2026-12-20, Mauricio)**: los ítems tienen que apuntar a construir el loop. El Bloque 1 son los que lo construyen directo (D1 a D6) y va primero; el Bloque 2 es lo que lo rodea (panel, Orca, otros activos, prueba final, etapa 2 y opcional) y va después. Nada se quitó, solo cambió el orden. Dos `[dep: ...]` cruzan de un bloque al otro: `[X5V5-D2]` pide `[X5V5-C2]` y `[X5V5-D4]` pide `[X5V5-E1]`.
 
 **Bloque 1 — Construir el loop** (lo que apunta directo a la estrategia; va primero)
-
-**Fase B — Una corrida completa**
-
-- [ ] [NW] **[X5V5-B5] Hipótesis con variantes** (idea de Mauricio, 2026-12-20): una hipótesis declara varias opciones por decisión (`A`, `factor_B`, `PERDIDA_MAX`, `N`, distribución de `N`, `Δ`, ...), por ejemplo `A`: V1, V2, V3. Se corre un backtesting por cada combinación entre decisiones y la hipótesis queda con la de mayor puntaje; con una sola opción por decisión y sin azar es H_0 tal cual. **Tope (Mauricio, 2026-12-20): 500 combinaciones por hipótesis y 5.000 corridas en total.** Con niveles al azar cada combinación se corre con `ent(5.000 / total_combinaciones)` semillas y su puntaje es el promedio; sin azar corre una sola vez. El revisor rechaza las que pasan de 500. Se verifica: H_0 da lo mismo que en `[X5V5-B4]`; una hipótesis de 2 × 3 combinaciones con azar corre 6 × 833 y sin azar corre 6; una de 501 se rechaza antes de correr. (I:9 C:4 H:9 → 2.25) [dep: X5V5-B4]
-  - Claude, en 5 pasos:
-    1. Formato (`[X5V5-B1]`): cada decisión acepta una lista de opciones; con una sola funciona como hoy y H_0 no se toca. El revisor cuenta el producto de las listas, rechaza lo que pase de 500 y calcula las semillas por combinación.
-    2. Corrida (`[X5V5-B2]`): una orden corre las corridas (combinación y semilla) en paralelo, con estado por corrida para retomar si se corta. Una hipótesis grande (a 33 s cada corrida, 5.000 son unas 46 horas en un núcleo y unas 6 en los 8 del Mac) la corre Mauricio en otro terminal.
-    3. Qué se guarda: una tabla con una fila por corrida (opciones, semilla, puntaje, valor final, caída y resultado por año) y la corrida completa de una sola: la de la combinación ganadora cuyo puntaje queda más cerca de su promedio. Las otras se pueden rehacer porque la corrida es determinista. Guardar completas las 5.000 serían unos 13 GB.
-    4. Métricas (`[X5V5-B3]`): el puntaje de una combinación es el promedio de sus semillas (una cuenta quemada puntúa con el piso) y el de la hipótesis es el de su mejor combinación.
-    5. Conclusiones para la hipótesis siguiente: puntaje promedio por opción de cada decisión (qué decisión mueve el resultado), cuánto se mueve el puntaje solo por la semilla y las mejores combinaciones, en `analisis.json` de la carpeta de la hipótesis. Formular la hipótesis siguiente con eso es de `[X5V5-D1]` y `[X5V5-D3]`. Medir cuánto demora una de 5.000 corridas con los núcleos del Mac.
-  - Estado (2026-12-20): pasos 1 a 5 implementados y probados (`tests/test_x5v5_variantes.py`, suite completa OK); queda solo medir el tiempo de una hipótesis grande con datos reales, y de ahí cerrar el ítem.
 
 **Fase D — Loop autónomo en BTCUSD**
 
@@ -41,6 +30,7 @@
 - [ ] [NW] **[X5V5-D3] Loop que sigue solo**: skill del proyecto `x5v5-loop` con una iteración completa: leer la memoria, formular H_(k+1), guardarla, correrla, analizarla, actualizar panel y memoria, y seguir. Incluye resumen para celular cada cierta cantidad de corridas, aviso por nueva mejor o salto importante (umbral en la ficha), pausa y reorientación solo con una instrucción explícita, y un máximo de iteraciones por día para cuidar el uso del plan de Claude. Se verifica: cinco iteraciones seguidas sin intervención, con un reporte sin leer en medio. (I:10 C:4 H:10 → 2.50) [dep: X5V5-D2]
   - Claude: escribir la skill, probarla y dejar el resumen en `resources/x5/v5/{ACTIVO}/resumen.md`.
   - Mauricio: decir cada cuántas corridas quieres resumen y cuántas iteraciones por día aceptas (propuesta: cada 5 y hasta 20).
+  - Ojo (medido en `[X5V5-B5]`): una hipótesis de 5.000 corridas ocupa el Mac unas 14 h y una de 500 corridas, 1,4 h; el máximo de iteraciones por día tiene que contar las corridas que pide cada hipótesis.
 - [ ] [NW] **[X5V5-D4] Dejarlo correr en BTCUSD**: al menos 20 hipótesis. Queda un informe corto: qué mejoró, qué no, qué ideas se repiten y si la mejor se sostiene contra ticks (`[X5V5-A3]`). Se verifica: ninguna corrida perdida y cada una se puede reconstruir desde lo guardado. (I:10 C:2 H:8 → 4.47) [dep: X5V5-D3, X5V5-E1]
   - Claude: supervisar que no se trabe y escribir el informe.
   - Mauricio: dar la partida y dejar el Mac prendido.
