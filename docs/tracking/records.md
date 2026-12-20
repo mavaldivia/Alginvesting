@@ -3285,3 +3285,8 @@ Claude: creó `tests/test_x5v5_memoria.py` (33 pruebas, PA4): corrida peor no ca
 Claude: corrió el comando sobre BTCUSD real, importó H000 (1.090,95 USD, peor caída 88,9 %, igual que B4) y anotó su análisis con lo que ya decía el plan; lo siguiente es formular H001. Pasó D1 de `todos.md` a `done.md`, y actualizó `CLAUDE.md`, el apartado 11 del plan, `decisiones.md` y el grafo. flake8 no está instalado en `revenAI`, así que no se revisó el estilo con él.
 Mauricio: invocó /guardar.
 (Cierre: 2026-12-20 16:53)
+
+## SECCIÓN 408
+Claude: con la sección 407 ya registrada, `update-push` actualizó el README (línea de `X5V5_memoria.py` en la estructura de scripts, comandos de la memoria en la sección de uso y entrada de changelog), commiteó los 9 archivos por nombre y subió a `master` (commit `2ad88dc`, `feat(x5-v5): memoria por activo con historial, mejor, lecciones de X5_V4 y reanudación tras un corte (D1)`). Quedaron fuera `.claude/`, `X5/X5V4.pdf` y `graphify-out/`, que ya estaban sin seguimiento antes de la sesión.
+Mauricio: volvió a invocar /guardar. No había cambios nuevos, solo este registro.
+(Cierre: 2026-12-20 16:55)

@@ -312,6 +312,7 @@ python scripts/X2_fundamentals.py --forzar
 ---
 
 ## Changelog
+- **2026-12-20** — docs(records): registra la sesión de la memoria del activo (D1)
 - **2026-12-20** — feat(x5-v5): memoria por activo con historial, mejor, lecciones de X5_V4 y reanudación tras un corte (D1)
 - **2026-12-20** — feat(x5-v5): H_0 de BTCUSD corrida y puntaje por hipótesis (criterio v2), con hipótesis con variantes anotada como B5 (B4)
 - **2026-12-20** — feat(x5-v5): criterio v1 biobjetivo, componentes de la métrica por separado y gráficos por componente con la frontera
