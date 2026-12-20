@@ -33,11 +33,16 @@ aparte de los malos resultados, que son corridas completas.
 import argparse
 import hashlib
 import json
+import math
+import multiprocessing
+import os
 import platform
 import shutil
 import sys
 import time
 import traceback
+from concurrent.futures import ProcessPoolExecutor, as_completed
+from dataclasses import asdict
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -49,6 +54,7 @@ import X5V4_recolectar as recolector
 import X5V5_activos as activos
 import X5V5_estado as estado
 import X5V5_hipotesis as hip
+import X5V5_metricas as met
 import X5V5_motor as motor
 
 CURVA = ['ts', 'saldo', 'valor', 'flotante', 'caida', 'n_oa', 'n_oe', 'precio', 'exposicion_usd', 'a', 'factor_b',
@@ -137,6 +143,194 @@ def partir(tabla: pd.DataFrame, columna: str, corte: pd.Timestamp) -> tuple:
     return tabla[antes].reset_index(drop=True), tabla[~antes].reset_index(drop=True)
 
 
+# ─── Variantes: todas las corridas de la hipótesis (`[X5V5-B5]`) ──────────────────────────────────
+
+_CTX: dict = {}   # lo que heredan los procesos de la pool (fork): hipótesis, plan, datos, corte y carpeta de corridas
+
+
+def _armar(cargada: hip.Cargada, valores: hip.Combinacion, datos: tuple) -> tuple:
+    """(Grabador listo para correr, parámetros, declaración con los valores de esta corrida)."""
+    _, minutos, mercado = datos
+    decl = hip.fijar(cargada.declaracion, valores)
+    reglas = decl['reglas']
+    params = r.construir_params(cargada.activo, reglas['a']['inicial'], reglas['factor_b']['inicial'],
+                                reglas['perdida_max']['inicial'], tope_de(decl['nivel_riesgo']))
+    sim = Grabador([], params, minutos, hip.vigilar(hip.politica_de(cargada, valores), decl), mercado,
+                   motor.Reloj(reglas['delta_h']['inicial']))
+    return sim, params, decl
+
+
+def _tablas(sim: Grabador, res: dict, corte: pd.Timestamp) -> tuple:
+    """({tabla: lo anterior al corte}, {tabla: el resto})."""
+    tablas = {'curva': tabla_curva(sim.horas), 'actualizaciones': tabla_actualizaciones(sim),
+              'eventos': tabla_eventos(res['operaciones'], sim.L)}
+    aprendizaje, reservado = {}, {}
+    for nombre, columna in TABLAS.items():
+        aprendizaje[nombre], reservado[nombre] = partir(tablas[nombre], columna, corte)
+    return aprendizaje, reservado
+
+
+def _metricas(activo: str, aprendizaje: dict, res: dict, corte: pd.Timestamp, params, decl: dict) -> dict:
+    """Las mismas métricas que `X5V5_metricas.de_corrida` saca de lo guardado: solo el tramo de aprendizaje."""
+    quemada = res['ts_quemado'] is not None and res['ts_quemado'] < corte
+    return met.de_tablas(activo, aprendizaje['curva'], aprendizaje['eventos'], capital=params.capital,
+                         nivel_riesgo=decl['nivel_riesgo'], quemada=quemada)
+
+
+def _ruta_corrida(runs: Path, indice: int) -> Path:
+    return runs / f'{indice:05d}.json'
+
+
+def _una(indice: int) -> None:
+    """Corre una corrida del plan y deja sus métricas de aprendizaje en un archivo (así una corrida cortada retoma)."""
+    c = _CTX['plan'][indice]
+    cargada, datos, corte = _CTX['cargada'], _CTX['datos'], _CTX['corte']
+    sim, params, decl = _armar(cargada, c.valores, datos)
+    res = sim.correr(datos[0])
+    aprendizaje, _ = _tablas(sim, res, corte)
+    m = _metricas(cargada.activo, aprendizaje, res, corte, params, decl)
+    fila = {'indice': c.indice, 'combinacion': c.combinacion, 'j': c.j, **asdict(c.valores),
+            'puntaje': m['puntaje'], 'valor_final': m['valor_final'], 'resultado': m['resultado'],
+            'peor_caida': m['peor_caida'], 'compras': m['compras'], 'max_oa': m['max_oa'], 'quemada': m['quemada'],
+            'por_anio': {str(a): x for a, x in m['por_anio'].items()}}
+    ruta = _ruta_corrida(_CTX['runs'], indice)
+    tmp = ruta.with_suffix('.tmp')
+    tmp.write_text(_json(fila), encoding='utf-8')
+    os.replace(tmp, ruta)
+
+
+def _correr_plan(tmp: Path, cargada: hip.Cargada, plan: list, datos: tuple, corte: pd.Timestamp, procesos: int) -> pd.DataFrame:
+    """Corre las corridas que faltan (en paralelo si `procesos` > 1) y devuelve una fila por corrida."""
+    runs = tmp / 'runs'
+    runs.mkdir(exist_ok=True)
+    _CTX.update(cargada=cargada, plan=plan, datos=datos, corte=corte, runs=runs)
+    pendientes = [c.indice for c in plan if not _ruta_corrida(runs, c.indice).exists()]
+    hechas_antes = len(plan) - len(pendientes)
+    decl = cargada.declaracion
+    print(f'{cargada.activo} {cargada.id}: {len(plan)} corridas ({hip.n_combinaciones(decl)} combinaciones x '
+          f'{hip.semillas_por_combinacion(decl)} semillas); ya hechas {hechas_antes}; procesos {procesos}', flush=True)
+
+    t0 = ultimo = time.time()
+    hechas = 0
+
+    def avanzar():
+        nonlocal hechas, ultimo
+        hechas += 1
+        ahora = time.time()
+        if hechas == len(pendientes) or ahora - ultimo >= 10:
+            ultimo = ahora
+            faltan = (ahora - t0) / hechas * (len(pendientes) - hechas)
+            print(f'  {hechas_antes + hechas}/{len(plan)} corridas, faltan unos {faltan / 60:.0f} min', flush=True)
+
+    if procesos <= 1 or len(pendientes) <= 1:
+        for i in pendientes:
+            _una(i)
+            avanzar()
+    else:
+        with ProcessPoolExecutor(max_workers=min(procesos, len(pendientes)),
+                                 mp_context=multiprocessing.get_context('fork')) as pool:
+            futuros = [pool.submit(_una, i) for i in pendientes]
+            try:
+                for f in as_completed(futuros):
+                    f.result()
+                    avanzar()
+            except BaseException:
+                for f in futuros:
+                    f.cancel()
+                raise
+    return _leer_corridas(runs, plan)
+
+
+def _leer_corridas(runs: Path, plan: list) -> pd.DataFrame:
+    filas = [json.loads(_ruta_corrida(runs, c.indice).read_text(encoding='utf-8')) for c in plan]
+    por_anio = [f.pop('por_anio') for f in filas]
+    df = pd.DataFrame(filas)
+    for a in sorted({a for d in por_anio for a in d}, key=int):
+        df[f'res_{a}'] = [d.get(a, float('nan')) for d in por_anio]
+    return df.astype({'indice': 'int64', 'combinacion': 'int64', 'j': 'int64', 'n': 'float64', 'a': 'float64',
+                      'factor_b': 'float64', 'perdida_max': 'float64', 'delta_h': 'float64', 'd': 'string',
+                      'semilla': 'Int64', 'compras': 'int64', 'max_oa': 'int64', 'quemada': 'bool'})
+
+
+def _python(x):
+    """Un valor de pandas o numpy como valor de Python (para el JSON); NA pasa a None."""
+    if x is None or x is pd.NA or (isinstance(x, float) and math.isnan(x)):
+        return None
+    return x.item() if hasattr(x, 'item') else x
+
+
+def analizar(corridas: pd.DataFrame, declaracion: dict) -> dict:
+    """Las conclusiones de una hipótesis con variantes: cuál combinación gana (por el promedio de sus semillas), qué
+    decisión mueve el resultado (puntaje promedio por opción) y cuánto se mueve el puntaje solo por la semilla. Usa solo
+    el tramo de aprendizaje."""
+    decisiones = list(hip.DECISIONES)
+    k = hip.semillas_por_combinacion(declaracion)
+    por = corridas.groupby('combinacion')
+    comb = por[decisiones].first()
+    comb['puntaje_promedio'] = por['puntaje'].mean()
+    comb['puntaje_desvio'] = por['puntaje'].std(ddof=1).fillna(0.0) if k > 1 else 0.0
+    comb['quemadas'] = por['quemada'].mean()
+    comb['valor_final_promedio'] = por['valor_final'].mean()
+    comb['peor_caida_promedio'] = por['peor_caida'].mean()
+
+    def opciones_de(i):
+        return {d: _python(comb.loc[i, d]) for d in decisiones}
+
+    def ficha(i):
+        return {'combinacion': int(i), 'opciones': opciones_de(i),
+                **{c: float(comb.loc[i, c]) for c in ('puntaje_promedio', 'puntaje_desvio', 'quemadas',
+                                                      'valor_final_promedio', 'peor_caida_promedio')}}
+
+    g = int(comb['puntaje_promedio'].idxmax())
+    de_g = corridas[corridas['combinacion'] == g]
+    media = float(comb.loc[g, 'puntaje_promedio'])
+    guardada = de_g.loc[(de_g['puntaje'] - media).abs().idxmin()]
+
+    media_total = float(corridas['puntaje'].mean())
+    efecto = {}
+    for d, opciones in hip.opciones_de(declaracion).items():
+        if len(opciones) < 2:
+            continue
+        filas = []
+        for o in opciones:
+            en_corridas = corridas[d] == o
+            en_comb = comb[d] == o
+            filas.append({'opcion': o, 'puntaje_promedio': float(corridas.loc[en_corridas, 'puntaje'].mean()),
+                          'diferencia_con_el_promedio': float(corridas.loc[en_corridas, 'puntaje'].mean() - media_total),
+                          'mejor_combinacion': float(comb.loc[en_comb, 'puntaje_promedio'].max()),
+                          'corridas': int(en_corridas.sum()), 'quemadas': float(corridas.loc[en_corridas, 'quemada'].mean())})
+        efecto[d] = filas
+
+    semilla = None
+    if k > 1:
+        dentro = float(por['puntaje'].var(ddof=0).mean())
+        total = float(corridas['puntaje'].var(ddof=0))
+        semilla = {'desvio_dentro_de_una_combinacion': math.sqrt(dentro),
+                   'parte_de_la_varianza': dentro / total if total > 0 else 0.0}
+
+    return {
+        'corridas': int(len(corridas)), 'combinaciones': int(len(comb)), 'semillas_por_combinacion': k,
+        'puntaje_promedio_de_todas': media_total,
+        'ganadora': {**ficha(g), 'corrida_guardada': int(guardada['indice']), 'semilla_guardada': _python(guardada['semilla']),
+                     'puntaje_guardada': float(guardada['puntaje'])},
+        'efecto_por_decision': efecto,
+        'semilla': semilla,
+        'mejores': [ficha(i) for i in comb['puntaje_promedio'].sort_values(ascending=False, kind='stable').index[:10]],
+    }
+
+
+def resumen_analisis(a: dict) -> str:
+    g = a['ganadora']
+    lineas = [f'Ganadora (combinación {g["combinacion"]}): ' + ', '.join(f'{d}={o}' for d, o in g['opciones'].items() if o is not None)
+              + f' -> puntaje {g["puntaje_promedio"]:.3f} (desvío entre semillas {g["puntaje_desvio"]:.3f}, '
+              f'{g["quemadas"]:.0%} quemadas)']
+    for d, filas in a['efecto_por_decision'].items():
+        lineas.append(f'  {d}: ' + ' | '.join(f'{f["opcion"]} -> {f["puntaje_promedio"]:.3f}' for f in filas))
+    if a['semilla']:
+        lineas.append(f'  la semilla explica el {a["semilla"]["parte_de_la_varianza"]:.0%} de la varianza del puntaje')
+    return '\n'.join(lineas)
+
+
 # ─── Corrida ─────────────────────────────────────────────────────────────────────────────────────
 
 def _json(obj) -> str:
@@ -163,13 +357,37 @@ def _anotar_error(carpeta_activo: Path, id_: str, e: Exception, ts_simulado, ver
     return ruta
 
 
+def _preparar_carpeta(tmp: Path, huella_plan: dict | None):
+    """Carpeta de trabajo limpia. Con variantes, si había una de la misma hipótesis, datos y código se conservan las
+    corridas hechas y la corrida retoma desde ahí."""
+    ruta = tmp / 'plan.json'
+    if huella_plan is not None and ruta.exists() and json.loads(ruta.read_text(encoding='utf-8')) == json.loads(_json(huella_plan)):
+        for p in tmp.iterdir():
+            if p.name not in ('runs', 'plan.json'):
+                shutil.rmtree(p) if p.is_dir() else p.unlink()
+    else:
+        if tmp.exists():
+            shutil.rmtree(tmp)
+        tmp.mkdir(parents=True)
+        if huella_plan is not None:
+            ruta.write_text(_json(huella_plan), encoding='utf-8')
+    (tmp / 'reservado').mkdir(exist_ok=True)
+
+
 def correr(activo: str, id_: str, destino: Path = gc.CARPETA_X5_V5, carpeta_hipotesis: Path = gc.CARPETA_X5_V5_HIPOTESIS,
-           datos: tuple | None = None, huella: dict | None = None, version: str | None = None) -> Path:
+           datos: tuple | None = None, huella: dict | None = None, version: str | None = None,
+           procesos: int = 1) -> Path:
     """Corre la hipótesis y devuelve la carpeta de la corrida. `datos` = (velas H1, `Minutos`, tabla `S_t`); `huella`
-    y `version` se calculan si no se pasan (se pasan solo en las pruebas)."""
+    y `version` se calculan si no se pasan (se pasan solo en las pruebas).
+
+    Con variantes (más de una corrida: combinaciones, o niveles al azar con varias semillas) se corren todas, en
+    `procesos` procesos, y la carpeta guarda la corrida completa de una sola (la de la combinación ganadora cuyo puntaje
+    queda más cerca de su promedio) más `corridas.parquet` y `analisis.json`. Si se corta, la siguiente retoma."""
     ficha = activos.ficha_de(activo)
     hip.sellar(activo, id_, carpeta_hipotesis)
     cargada = hip.cargar(activo, id_, carpeta_hipotesis)
+    plan = hip.plan_de(cargada.declaracion)
+    multi = len(plan) > 1
 
     carpeta_activo = Path(destino) / activo
     final = carpeta_activo / id_
@@ -177,9 +395,6 @@ def correr(activo: str, id_: str, destino: Path = gc.CARPETA_X5_V5, carpeta_hipo
         print(f'{activo} {id_}: ya está corrida en {final}; no se repite.', flush=True)
         return final
     tmp = carpeta_activo / f'.{id_}.corriendo'
-    if tmp.exists():
-        shutil.rmtree(tmp)
-    (tmp / 'reservado').mkdir(parents=True)
 
     version = version or recolector.version_codigo()
     sim = None
@@ -188,23 +403,38 @@ def correr(activo: str, id_: str, destino: Path = gc.CARPETA_X5_V5, carpeta_hipo
     try:
         huella = huella if huella is not None else activos.huella_datos(activo)
         velas, minutos, mercado = datos if datos is not None else _cargar(activo, ficha.inicio)
-
-        decl = cargada.declaracion
-        reglas = decl['reglas']
-        params = r.construir_params(activo, reglas['a']['inicial'], reglas['factor_b']['inicial'],
-                                    reglas['perdida_max']['inicial'], tope_de(decl['nivel_riesgo']))
-        sim = Grabador([], params, minutos, hip.vigilar(cargada.politica, decl), mercado,
-                       motor.Reloj(reglas['delta_h']['inicial']))
-        res = sim.correr(velas)
+        datos = (velas, minutos, mercado)
+        _preparar_carpeta(tmp, {'huella_hipotesis': cargada.huella, 'datos': huella, 'version_codigo': version,
+                                'corridas': len(plan)} if multi else None)
 
         corte = pd.Timestamp(ficha.reservado_desde)
-        tablas = {'curva': tabla_curva(sim.horas), 'actualizaciones': tabla_actualizaciones(sim),
-                  'eventos': tabla_eventos(res['operaciones'], sim.L)}
-        aprendizaje = {}
-        for nombre, columna in TABLAS.items():
-            aprendizaje[nombre], reservado = partir(tablas[nombre], columna, corte)
+        analisis = corridas = None
+        if multi:
+            corridas = _correr_plan(tmp, cargada, plan, datos, corte, procesos)
+            analisis = analizar(corridas, cargada.declaracion)
+        elegida = plan[analisis['ganadora']['corrida_guardada']] if multi else plan[0]
+
+        sim, params, decl = _armar(cargada, elegida.valores, datos)
+        res = sim.correr(velas)
+        aprendizaje, reservado = _tablas(sim, res, corte)
+        for nombre in TABLAS:
             aprendizaje[nombre].to_parquet(tmp / f'{nombre}.parquet', index=False)
-            reservado.to_parquet(tmp / 'reservado' / f'{nombre}.parquet', index=False)
+            reservado[nombre].to_parquet(tmp / 'reservado' / f'{nombre}.parquet', index=False)
+
+        variantes = None
+        if multi:
+            puntaje = _metricas(activo, aprendizaje, res, corte, params, decl)['puntaje']
+            if abs(puntaje - analisis['ganadora']['puntaje_guardada']) > 1e-9:
+                raise RuntimeError(f'la corrida guardada da puntaje {puntaje} y en la tanda dio '
+                                   f'{analisis["ganadora"]["puntaje_guardada"]}: la corrida no es determinista')
+            corridas.to_parquet(tmp / 'corridas.parquet', index=False)
+            (tmp / 'analisis.json').write_text(_json(analisis), encoding='utf-8')
+            g = analisis['ganadora']
+            variantes = {'corridas': analisis['corridas'], 'combinaciones': analisis['combinaciones'],
+                         'semillas_por_combinacion': analisis['semillas_por_combinacion'],
+                         'combinacion_ganadora': g['combinacion'], 'opciones': g['opciones'],
+                         'semilla_guardada': g['semilla_guardada'], 'puntaje_promedio': g['puntaje_promedio'],
+                         'puntaje_desvio': g['puntaje_desvio'], 'puntaje_guardada': g['puntaje_guardada']}
 
         quemada = res['ts_quemado']
         (tmp / 'reservado' / 'estado.json').write_text(_json({
@@ -212,33 +442,48 @@ def correr(activo: str, id_: str, destino: Path = gc.CARPETA_X5_V5, carpeta_hipo
             'max_oa': res['max_oa'], 'tope_activado': res['tope_activado'], 'ts_quemado': quemada,
             'velas': int((velas.index >= corte).sum())}), encoding='utf-8')
 
-        archivos = {str(p.relative_to(tmp)): _huella_archivo(p) for p in sorted(tmp.rglob('*')) if p.is_file()}
-        (tmp / 'corrida.json').write_text(_json({
-            'activo': activo, 'hipotesis': id_, 'declaracion': decl, 'huella_hipotesis': cargada.huella,
+        reglas = decl['reglas']
+        archivos = {str(p.relative_to(tmp)): _huella_archivo(p) for p in sorted(tmp.rglob('*'))
+                    if p.is_file() and p.relative_to(tmp).parts[0] not in ('runs', 'plan.json')}
+        manifiesto = {
+            'activo': activo, 'hipotesis': id_, 'declaracion': cargada.declaracion, 'huella_hipotesis': cargada.huella,
             'sello': hip.leer_sellos(activo, carpeta_hipotesis)[id_],
             'partida': {'capital': params.capital, 'a': params.a, 'factor_b': reglas['factor_b']['inicial'],
                         'perdida_max': params.perdida_max, 'nivel_riesgo': decl['nivel_riesgo'], 'tope': params.tope,
                         'delta_h': reglas['delta_h']['inicial']},
-            'semillas': {'d': reglas['d']['semilla']},
+            'semillas': {'d': elegida.valores.semilla if multi else reglas['d']['semilla']},
             'version_codigo': version, 'datos': huella, 'reservado_desde': ficha.reservado_desde,
             'velas': {'aprendizaje': int((velas.index < corte).sum()), 'reservado': int((velas.index >= corte).sum()),
                       'simuladas': len(sim.horas), 'con_minutos': res['velas_con_minutos'],
                       'sin_m1': res['velas_sin_m1']},
             'ts_quemado': quemada if quemada is not None and quemada < corte else None,
-            'archivos': archivos}), encoding='utf-8')
+            'archivos': archivos}
+        if variantes:
+            manifiesto['variantes'] = variantes
+        (tmp / 'corrida.json').write_text(_json(manifiesto), encoding='utf-8')
         (tmp / 'ejecucion.json').write_text(_json({
             'inicio': inicio.isoformat(timespec='seconds'), 'segundos': round(time.time() - t0, 1),
-            'python': platform.python_version(), 'pandas': pd.__version__}), encoding='utf-8')
+            'python': platform.python_version(), 'pandas': pd.__version__,
+            **({'procesos': procesos, 'corridas': len(plan)} if multi else {})}), encoding='utf-8')
+        if multi:
+            shutil.rmtree(tmp / 'runs')
+            (tmp / 'plan.json').unlink()
         tmp.rename(final)
     except BaseException as e:
-        shutil.rmtree(tmp, ignore_errors=True)
+        # Con variantes se conservan las corridas hechas para retomar; sin ellas una corrida cortada no deja nada.
+        if not (multi and (tmp / 'runs').exists()):
+            shutil.rmtree(tmp, ignore_errors=True)
         if isinstance(e, Exception):
             _anotar_error(carpeta_activo, id_, e, sim.horas[-1][0] if sim is not None and sim.horas else None, version)
         raise
 
     curva = aprendizaje['curva']
     resumen = f'valor {curva["valor"].iloc[-1]:,.2f} al {curva["ts"].iloc[-1]}' if len(curva) else 'sin velas de aprendizaje'
-    print(f'{activo} {id_}: lista en {time.time() - t0:.0f} s, {len(sim.horas)} velas; aprendizaje: {resumen}. '
+    if multi:
+        print(resumen_analisis(analisis), flush=True)
+    print(f'{activo} {id_}: lista en {time.time() - t0:.0f} s, {len(plan)} corridas; aprendizaje de la guardada: {resumen}. '
+          f'Guardada en {final}' if multi else
+          f'{activo} {id_}: lista en {time.time() - t0:.0f} s, {len(sim.horas)} velas; aprendizaje: {resumen}. '
           f'Guardada en {final}', flush=True)
     return final
 
@@ -248,9 +493,11 @@ def main(argv=None) -> int:
     ap.add_argument('--activo', default='BTCUSD')
     ap.add_argument('--hipotesis', required=True, help='por ejemplo H000')
     ap.add_argument('--destino', type=Path, default=gc.CARPETA_X5_V5)
+    ap.add_argument('--procesos', type=int, default=os.cpu_count() or 1,
+                    help='procesos en paralelo cuando la hipótesis tiene variantes (por defecto, los núcleos del equipo)')
     args = ap.parse_args(argv)
     try:
-        correr(args.activo, args.hipotesis, args.destino)
+        correr(args.activo, args.hipotesis, args.destino, procesos=args.procesos)
     except KeyError as e:
         print(f'Error: {e.args[0]}', file=sys.stderr)
         return 1

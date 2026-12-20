@@ -272,17 +272,18 @@ def test_dos_corridas_iguales_dan_archivos_iguales(hipotesis, tmp_path):
         assert a[nombre] == b[nombre], nombre
 
 
-def test_con_azar_y_semilla_fija_dan_lo_mismo_y_con_otra_semilla_no(tmp_path):
+def test_con_azar_y_semilla_fija_dan_lo_mismo_y_con_otra_semilla_no(tmp_path, monkeypatch):
+    # Con azar la hipótesis corre varias semillas (`[X5V5-B5]`): se baja el total a 2 para que la prueba sea corta.
+    monkeypatch.setattr(h, 'MAX_CORRIDAS', 2)
     politica = '''
 import X5V5_niveles as niv
 from X5V5_motor import Ajuste
 
 
-def politica(e):
+def politica(e, p):
     if not e.actualiza or e.minimo is None:
         return None
-    d = HIPOTESIS['reglas']['d']
-    return Ajuste(niveles=niv.generar(40, e.minimo, e.maximo, modo='azar', semilla=d['semilla'], oa=e.niveles_oa).niveles)
+    return Ajuste(niveles=niv.generar(40, e.minimo, e.maximo, modo='azar', semilla=p.semilla, oa=e.niveles_oa).niveles)
 '''
     resultados = {}
     for semilla in (1, 1, 2):
@@ -292,6 +293,7 @@ def politica(e):
         escribir(carpeta, declaracion=d, politica=politica)
         final = correr(carpeta, tmp_path / f'out{semilla}{len(resultados)}')
         assert json.loads((final / 'corrida.json').read_text())['semillas'] == {'d': semilla}
+        assert list(leer(final, 'corridas')['semilla']) == [semilla, semilla + 1]
         resultados[len(resultados)] = leer(final, 'actualizaciones')['niveles'].map(lambda x: None if x is None else tuple(x))
     assert resultados[0].equals(resultados[1])
     assert not resultados[0].equals(resultados[2])

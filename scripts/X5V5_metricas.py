@@ -149,17 +149,28 @@ def calcular(curva: pd.DataFrame, eventos: pd.DataFrame, *, nivel_riesgo: int, s
     }
 
 
+def de_tablas(activo: str, curva: pd.DataFrame, eventos: pd.DataFrame, *, capital: float, nivel_riesgo: int,
+              quemada: bool) -> dict:
+    """`calcular` con lo que depende del activo (spread, unidades, lotes y pesos de su ficha)."""
+    ficha = activos.ficha_de(activo)
+    return calcular(
+        curva, eventos, nivel_riesgo=nivel_riesgo, spread_compra_usd=ficha.spread_compra_usd,
+        unidades_por_oa=gc.LOTAJES[activo] * gc.UNITS[activo], perdida_por_oa=gc.LOTAJES[activo] / gc.MIN_LOTAJES[activo],
+        capital=capital, quemada=quemada, peso_valor=ficha.peso_valor, peso_caida=ficha.peso_caida)
+
+
 def de_corrida(carpeta: Path) -> dict:
-    """Métricas de una corrida guardada, solo del tramo de aprendizaje."""
+    """Métricas de una corrida guardada, solo del tramo de aprendizaje. Si la hipótesis tenía variantes (`[X5V5-B5]`),
+    la corrida guardada es una sola de la combinación ganadora y el `puntaje` es el promedio de sus semillas."""
     carpeta = Path(carpeta)
     corrida = json.loads((carpeta / 'corrida.json').read_text(encoding='utf-8'))
-    activo = corrida['activo']
-    return calcular(
-        pd.read_parquet(carpeta / 'curva.parquet'), pd.read_parquet(carpeta / 'eventos.parquet'),
-        nivel_riesgo=corrida['partida']['nivel_riesgo'], spread_compra_usd=activos.ficha_de(activo).spread_compra_usd,
-        unidades_por_oa=gc.LOTAJES[activo] * gc.UNITS[activo], perdida_por_oa=gc.LOTAJES[activo] / gc.MIN_LOTAJES[activo],
-        capital=corrida['partida']['capital'], quemada=corrida['ts_quemado'] is not None,
-        peso_valor=activos.ficha_de(activo).peso_valor, peso_caida=activos.ficha_de(activo).peso_caida)
+    m = de_tablas(
+        corrida['activo'], pd.read_parquet(carpeta / 'curva.parquet'), pd.read_parquet(carpeta / 'eventos.parquet'),
+        capital=corrida['partida']['capital'], nivel_riesgo=corrida['partida']['nivel_riesgo'],
+        quemada=corrida['ts_quemado'] is not None)
+    if 'variantes' in corrida:
+        m['puntaje'] = corrida['variantes']['puntaje_promedio']
+    return m
 
 
 def corridas(activo: str, destino: Path = gc.CARPETA_X5_V5) -> list:

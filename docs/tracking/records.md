@@ -3260,3 +3260,11 @@ Claude: implementó el criterio v2 en `X5V5_metricas.py`: `puntaje = w1 · ln(va
 Mauricio: propuso que una hipótesis pueda probar varias combinaciones por decisión (`A`, `factor_b`, `N`, `Δ`, ...), correr todas y quedarse con la mejor, con tope de combinaciones; lo subió de 500 a 5.000 por hipótesis. Preguntó si B5 había quedado anotado con los 5 pasos.
 Claude: confirmó la idea, advirtió el costo (5.000 combinaciones son unas 46 horas en un núcleo, unas 6 en los 8 del Mac, y unos 13 GB si se guardaran completas) y propuso guardar una fila por combinación y la corrida completa solo de la ganadora. Creó `[X5V5-B5]` en el TO DO y, al preguntar Mauricio, vio que le faltaban los 5 pasos y los agregó; D1 pasó a depender de B5. Quedó pendiente que Mauricio confirme partir con B5.
 (Cierre: 2026-12-20 15:46)
+
+## SECCIÓN 405
+Mauricio: eligió X5_V5 en `/todos` y pidió avanzar con B5 (hipótesis con variantes). Preguntó si el ítem estaba subdividido en 5 pasos, y después dijo que no entendía bien la pregunta sobre la semilla.
+Claude: mostró los 5 pasos y las dependencias (B4 hecho). Explicó con números que la única parte aleatoria es el reparto de niveles al azar y que la pregunta era si la semilla compite como una opción más. Dio tres formas de tratarla.
+Mauricio: eligió la opción 3: máximo 500 combinaciones, `ent(5.000 / total_combinaciones)` semillas por combinación, máximo 5.000 corridas en total, y obtener conclusiones de todas las ejecuciones para generar la hipótesis siguiente. Confirmó mis dos criterios ("eso es").
+Claude: dejó la decisión en `decisiones.md`, `x5v5_plan.md` y el ítem B5. Implementó el formato (`opciones`, plan de corridas, tope de 500, política `politica(e, p)`) en `X5V5_hipotesis.py`. En `X5V5_correr.py` corre todas las corridas en paralelo con retoma y guarda `corridas.parquet`, `analisis.json` y la corrida completa de una sola. En `X5V5_metricas.py` el puntaje de la hipótesis es el promedio de la combinación ganadora. Pruebas nuevas en `tests/test_x5v5_variantes.py` y suite completa en verde (458 pasaron, 1 saltada).
+Claude: B5 queda pendiente en el TO DO porque falta medir el tiempo de una hipótesis grande con datos reales. Aviso: con azar y una sola combinación salen 5.000 semillas.
+(Cierre: 2026-12-20 16:31)

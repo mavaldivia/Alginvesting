@@ -29,7 +29,15 @@ Una hipótesis es un archivo `X5/v5/hipotesis/{ACTIVO}/H000.py` con dos cosas:
     }
 
 `rango` es lo que la hipótesis promete no salir de ahí (en `n`, la cantidad de niveles que entrega); con una constante
-es (x, x). `inicial` es el valor con que parte la cuenta. El revisor (`revisar`) rechaza una hipótesis a la que le falta
+es (x, x). `inicial` es el valor con que parte la cuenta.
+
+Variantes (`[X5V5-B5]`): cada decisión puede traer `opciones` (una lista; `inicial` es una de ellas y todas caen dentro del
+`rango`), y `d` una lista de nombres de distribución. Se corre cada combinación entre decisiones, hasta 500, y la
+hipótesis queda con la de mayor puntaje. Con niveles al azar (`d.azar`) cada combinación se corre con
+`ent(5.000 / combinaciones)` semillas (`d.semilla` es la primera, las otras son la siguiente, la siguiente...) y su puntaje
+es el promedio; sin azar corre una sola vez. Con más de una corrida la política recibe también la combinación:
+`politica(e, p)`, con `p.n`, `p.a`, `p.factor_b`, `p.perdida_max`, `p.delta_h`, `p.d` y `p.semilla`. Con una sola
+corrida puede seguir siendo `politica(e)`, como H000. El revisor (`revisar`) rechaza una hipótesis a la que le falta
 algo, que trae una clave que no existe, cuyos rangos se salen de los límites del activo o cuyo texto está vacío.
 `vigilar` envuelve la política y corta la corrida si en algún momento devuelve algo fuera de su rango.
 
@@ -46,8 +54,10 @@ Uso:
 """
 
 import argparse
+import copy
 import hashlib
 import inspect
+import itertools
 import json
 import math
 import os
@@ -57,6 +67,7 @@ import types
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
+from typing import NamedTuple
 
 import numpy as np
 
@@ -70,8 +81,11 @@ CLAVES = ('id', 'activo', 'compara_con', 'cambio', 'mecanismo', 'comprobacion', 
 NUMERICAS = ('n', 'a', 'factor_b', 'perdida_max', 'delta_h')
 CLAVES_NUMERICA = ('regla', 'inicial', 'rango')
 CLAVES_D = ('regla', 'azar', 'semilla')
+DECISIONES = NUMERICAS + ('d',)
 ID = re.compile(r'^H(\d{3})$')
 MIN_TEXTO = 10    # caracteres: deja fuera un texto vacío o un "ok"
+MAX_COMBINACIONES = 500   # `[X5V5-B5]`: combinaciones entre decisiones por hipótesis
+MAX_CORRIDAS = 5000       # y corridas en total (combinaciones por semillas)
 
 
 class HipotesisInvalida(ValueError):
@@ -102,6 +116,27 @@ class Cargada:
     politica: Politica
     huella: str
     ruta: Path
+    recibe_combinacion: bool = False   # la política es `politica(e, p)` y no `politica(e)`
+
+
+@dataclass(frozen=True)
+class Combinacion:
+    """Una elección de opciones, una por decisión, más la semilla de esa corrida (None sin azar). `d` es el nombre de
+    la distribución (None si la hipótesis no declara opciones de `d`)."""
+    n: float
+    a: float
+    factor_b: float
+    perdida_max: float
+    delta_h: float
+    d: str | None
+    semilla: int | None
+
+
+class Corrida(NamedTuple):
+    indice: int          # posición en el plan (combinación por semilla)
+    combinacion: int     # posición de su combinación entre las del plan
+    j: int               # número de semilla dentro de la combinación (0 sin azar)
+    valores: Combinacion
 
 
 def limites_de(activo: str) -> Limites:
@@ -114,6 +149,59 @@ def limites_de(activo: str) -> Limites:
 
 def ruta_de(activo: str, id_: str, carpeta: Path = gc.CARPETA_X5_V5_HIPOTESIS) -> Path:
     return carpeta / activo / f'{id_}.py'
+
+
+# ─── Variantes: combinaciones, semillas y corridas ───────────────────────────
+
+def opciones_de(declaracion: dict) -> dict:
+    """{decisión: lista de opciones}. Sin `opciones` la decisión tiene una sola: su valor inicial (en `d`, None)."""
+    reglas = declaracion['reglas']
+    opciones = {k: list(reglas[k].get('opciones', [reglas[k]['inicial']])) for k in NUMERICAS}
+    opciones['d'] = list(reglas['d'].get('opciones', [None]))
+    return opciones
+
+
+def n_combinaciones(declaracion: dict) -> int:
+    return math.prod(len(o) for o in opciones_de(declaracion).values())
+
+
+def semillas_por_combinacion(declaracion: dict) -> int:
+    """`ent(MAX_CORRIDAS / combinaciones)` con niveles al azar; 1 sin azar, porque ahí la semilla no cambia nada."""
+    if not declaracion['reglas']['d']['azar']:
+        return 1
+    return max(1, MAX_CORRIDAS // n_combinaciones(declaracion))
+
+
+def plan_de(declaracion: dict) -> list:
+    """Todas las corridas de la hipótesis, combinación por combinación y, dentro de cada una, semilla por semilla
+    (`d.semilla`, `d.semilla + 1`, ...). Es determinista: el mismo plan siempre en el mismo orden."""
+    opciones = opciones_de(declaracion)
+    d = declaracion['reglas']['d']
+    k = semillas_por_combinacion(declaracion)
+    plan = []
+    for ic, valores in enumerate(itertools.product(*(opciones[x] for x in DECISIONES))):
+        for j in range(k):
+            semilla = d['semilla'] + j if d['azar'] else None
+            plan.append(Corrida(len(plan), ic, j, Combinacion(*valores, semilla)))
+    return plan
+
+
+def fijar(declaracion: dict, valores: Combinacion) -> dict:
+    """La declaración con el valor de esta corrida como `inicial` de cada decisión (el `rango` no cambia: una política
+    puede mover una decisión dentro de él). Es la que se guarda como partida y la que vigila la corrida."""
+    d = copy.deepcopy(declaracion)
+    for k in NUMERICAS:
+        d['reglas'][k].pop('opciones', None)
+        d['reglas'][k]['inicial'] = getattr(valores, k)
+    d['reglas']['d'].pop('opciones', None)
+    return d
+
+
+def politica_de(cargada: 'Cargada', valores: Combinacion) -> Politica:
+    """La política de la hipótesis lista para el motor, que la llama solo con el estado."""
+    if cargada.recibe_combinacion:
+        return lambda e: cargada.politica(e, valores)
+    return cargada.politica
 
 
 # ─── Huella y sello ──────────────────────────────────────────────────────────
@@ -156,17 +244,25 @@ def _es_entero(x) -> bool:
     return isinstance(x, int) and not isinstance(x, bool)
 
 
+def _acepta(firma: inspect.Signature, n: int) -> bool:
+    try:
+        firma.bind(*[None] * n)
+        return True
+    except TypeError:
+        return False
+
+
 def _texto(valor, nombre: str, problemas: list):
     if not isinstance(valor, str) or len(valor.strip()) < MIN_TEXTO:
         problemas.append(f'{nombre}: texto de al menos {MIN_TEXTO} caracteres')
 
 
-def _claves(d: dict, esperadas: tuple, nombre: str, problemas: list):
+def _claves(d: dict, esperadas: tuple, nombre: str, problemas: list, opcionales: tuple = ()):
     for k in esperadas:
         if k not in d:
             problemas.append(f'{nombre}: falta `{k}`')
     for k in d:
-        if k in esperadas:
+        if k in esperadas or k in opcionales:
             continue
         if k == 'max_oa':
             problemas.append(f'{nombre}: `max_oa` no se elige, sale de `cupo_oa` con el `nivel_riesgo` de la ficha')
@@ -179,7 +275,7 @@ def _revisar_numerica(nombre: str, r, limite: tuple, problemas: list):
     if not isinstance(r, dict):
         problemas.append(f'{donde}: debe ser un diccionario')
         return
-    _claves(r, CLAVES_NUMERICA, donde, problemas)
+    _claves(r, CLAVES_NUMERICA, donde, problemas, opcionales=('opciones',))
     if 'regla' in r:
         _texto(r['regla'], f'{donde}.regla', problemas)
     rango = r.get('rango')
@@ -205,15 +301,41 @@ def _revisar_numerica(nombre: str, r, limite: tuple, problemas: list):
         if rango[0] < limite[0] or rango[1] > limite[1]:
             tope = 'sin tope' if math.isinf(limite[1]) else limite[1]
             problemas.append(f'{donde}.rango: {tuple(rango)} sale del límite del activo (mínimo {limite[0]}, máximo {tope})')
+    if 'opciones' in r:
+        _revisar_opciones_numericas(nombre, r['opciones'], inicial, rango, problemas)
+
+
+def _revisar_opciones_numericas(nombre: str, opciones, inicial, rango, problemas: list):
+    donde = f'reglas.{nombre}.opciones'
+    if not (isinstance(opciones, (list, tuple)) and len(opciones) > 0 and all(_es_numero(x) for x in opciones)):
+        problemas.append(f'{donde}: debe ser una lista no vacía de números finitos')
+        return
+    if len(set(opciones)) != len(opciones):
+        problemas.append(f'{donde}: hay opciones repetidas {list(opciones)}')
+    if nombre == 'n' and not all(_es_entero(x) for x in opciones):
+        problemas.append(f'{donde}: la cantidad de niveles es un entero ({list(opciones)})')
+    if inicial is not None and inicial not in opciones:
+        problemas.append(f'{donde}: `inicial` ({inicial}) debe ser una de las opciones {list(opciones)}')
+    if rango is not None:
+        for x in opciones:
+            if not rango[0] <= x <= rango[1]:
+                problemas.append(f'{donde}: la opción {x} está fuera de su rango {tuple(rango)}')
 
 
 def _revisar_d(r, problemas: list):
     if not isinstance(r, dict):
         problemas.append('reglas.d: debe ser un diccionario')
         return
-    _claves(r, CLAVES_D, 'reglas.d', problemas)
+    _claves(r, CLAVES_D, 'reglas.d', problemas, opcionales=('opciones',))
     if 'regla' in r:
         _texto(r['regla'], 'reglas.d.regla', problemas)
+    if 'opciones' in r:
+        opciones = r['opciones']
+        if not (isinstance(opciones, (list, tuple)) and len(opciones) > 0
+                and all(isinstance(x, str) and x.strip() for x in opciones)):
+            problemas.append('reglas.d.opciones: debe ser una lista no vacía de nombres (texto)')
+        elif len(set(opciones)) != len(opciones):
+            problemas.append(f'reglas.d.opciones: hay nombres repetidos {list(opciones)}')
     azar, semilla = r.get('azar'), r.get('semilla')
     if 'azar' in r and not isinstance(azar, bool):
         problemas.append('reglas.d.azar: debe ser True o False')
@@ -253,6 +375,10 @@ def _revisar_declaracion(d, activo: str, id_: str, carpeta: Path) -> list:
                     _revisar_numerica(k, reglas[k], getattr(limites, k), problemas)
             if 'd' in reglas:
                 _revisar_d(reglas['d'], problemas)
+            if not problemas:
+                total = n_combinaciones(d)
+                if total > MAX_COMBINACIONES:
+                    problemas.append(f'reglas: {total} combinaciones entre las opciones; el máximo es {MAX_COMBINACIONES}')
     return problemas
 
 
@@ -292,13 +418,20 @@ def _examinar(activo: str, id_: str, carpeta: Path):
     else:
         problemas += _revisar_declaracion(modulo.HIPOTESIS, activo, id_, carpeta)
     politica = getattr(modulo, 'politica', None)
+    recibe_combinacion = False
     if not callable(politica):
         problemas.append('falta la función `politica(estado)`')
     else:
-        try:
-            inspect.signature(politica).bind(None)
-        except TypeError:
-            problemas.append('`politica` debe recibir un solo argumento: el estado')
+        firma = inspect.signature(politica)
+        acepta = [_acepta(firma, n) for n in (1, 2)]
+        recibe_combinacion = acepta[1]
+        if not any(acepta):
+            problemas.append('`politica` debe recibir el estado (un argumento) o el estado y la combinación (dos)')
+        elif not acepta[1] and not problemas:   # sin problemas hasta aquí, la declaración sirve para armar el plan
+            corridas = len(plan_de(modulo.HIPOTESIS))
+            if corridas > 1:
+                problemas.append(f'la hipótesis tiene {corridas} corridas (variantes o azar): la política debe recibir '
+                                 'también la combinación, `politica(e, p)`')
 
     sello = leer_sellos(activo, carpeta).get(id_)
     if sello and sello['huella'] != huella:
@@ -306,7 +439,7 @@ def _examinar(activo: str, id_: str, carpeta: Path):
                          f'hoy {huella}); una idea nueva va en otra hipótesis')
     if problemas:
         return problemas, None
-    return [], Cargada(activo, id_, modulo.HIPOTESIS, politica, huella, ruta)
+    return [], Cargada(activo, id_, modulo.HIPOTESIS, politica, huella, ruta, recibe_combinacion)
 
 
 def revisar(activo: str, id_: str, carpeta: Path = gc.CARPETA_X5_V5_HIPOTESIS) -> list:
@@ -379,6 +512,10 @@ def main(argv=None) -> int:
                     print(f'  - {p}')
                 return 1
             print(f'{args.activo} {args.hipotesis}: lista para correr')
+            declaracion = cargar(args.activo, args.hipotesis).declaracion
+            corridas, combinaciones = len(plan_de(declaracion)), n_combinaciones(declaracion)
+            if corridas > 1:
+                print(f'  {combinaciones} combinaciones x {semillas_por_combinacion(declaracion)} semillas = {corridas} corridas')
         else:
             sello = sellar(args.activo, args.hipotesis)
             print(f'{args.activo} {args.hipotesis}: sellada {sello["sellada"]} (huella {sello["huella"]})')

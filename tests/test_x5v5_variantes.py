@@ -1,0 +1,143 @@
+"""
+[X5V5-B5] Hipótesis con variantes (scripts/X5V5_correr.py): se corren todas las combinaciones, la hipótesis queda con la de
+mayor puntaje promedio, el paralelo da lo mismo que el serie, una corrida cortada retoma y el análisis no mira el reservado.
+
+    conda run -n revenAI python -m pytest tests -q
+"""
+
+import json
+import multiprocessing
+import sys
+from pathlib import Path
+
+import pandas as pd
+import pytest
+
+sys.path.insert(0, str(Path(__file__).parent.parent / 'scripts'))
+
+import X5V5_correr as c  # noqa: E402
+import X5V5_metricas as met  # noqa: E402
+from test_x5v5_correr import HUELLA, declaracion, velas  # noqa: E402
+from test_x5v5_hipotesis import escribir  # noqa: E402
+
+POLITICA_P = '''
+import X5V5_niveles as niv
+from X5V5_motor import Ajuste
+
+
+def politica(e, p):
+    if not e.actualiza or e.minimo is None:
+        return None
+    return Ajuste(niveles=niv.generar(p.n, e.minimo, e.maximo, oa=e.niveles_oa).niveles)
+'''
+
+
+def decl_con(**opciones) -> dict:
+    d = declaracion()
+    for k, ops in opciones.items():
+        d['reglas'][k].update(opciones=list(ops), inicial=ops[0], rango=(min(ops), max(ops)))
+    return d
+
+
+@pytest.fixture
+def hipotesis(tmp_path):
+    carpeta = tmp_path / 'hipotesis'
+    (carpeta / 'BTCUSD').mkdir(parents=True)
+    escribir(carpeta, declaracion=decl_con(a=(3.0, 4.0), perdida_max=(200.0, 250.0, 300.0)), politica=POLITICA_P)
+    return carpeta
+
+
+def correr(hipotesis, destino, datos=None, procesos=1, version='prueba'):
+    datos = (velas(), None, None) if datos is None else datos
+    return c.correr('BTCUSD', 'H000', destino, hipotesis, datos=datos, huella=HUELLA, version=version, procesos=procesos)
+
+
+def test_corre_las_6_combinaciones_y_queda_con_la_de_mayor_puntaje(hipotesis, tmp_path):
+    final = correr(hipotesis, tmp_path / 'salida')
+    filas = pd.read_parquet(final / 'corridas.parquet')
+    assert len(filas) == 6 and filas['combinacion'].nunique() == 6
+    analisis = json.loads((final / 'analisis.json').read_text())
+    mejor = filas.loc[filas['puntaje'].idxmax()]
+    assert analisis['ganadora']['puntaje_promedio'] == pytest.approx(mejor['puntaje'])
+    assert analisis['ganadora']['opciones']['a'] == mejor['a']
+    # La corrida guardada es la de la ganadora y su puntaje es el de la hipótesis.
+    assert met.de_corrida(final)['puntaje'] == pytest.approx(mejor['puntaje'])
+    assert {p.name for p in final.iterdir()} >= {'corridas.parquet', 'analisis.json', 'corrida.json', 'curva.parquet'}
+    assert not (final / 'runs').exists() and not (final / 'plan.json').exists()
+    efecto = {f['opcion']: f['puntaje_promedio'] for f in analisis['efecto_por_decision']['a']}
+    assert efecto[3.0] == pytest.approx(filas.loc[filas['a'] == 3.0, 'puntaje'].mean())
+
+
+@pytest.mark.skipif('fork' not in multiprocessing.get_all_start_methods(), reason='la pool usa fork')
+def test_en_paralelo_da_lo_mismo_que_en_serie(hipotesis, tmp_path):
+    uno = pd.read_parquet(correr(hipotesis, tmp_path / 'uno', procesos=1) / 'corridas.parquet')
+    dos = pd.read_parquet(correr(hipotesis, tmp_path / 'dos', procesos=2) / 'corridas.parquet')
+    pd.testing.assert_frame_equal(uno, dos)
+
+
+def test_con_azar_cada_combinacion_corre_todas_las_semillas_y_se_promedian(hipotesis, tmp_path, monkeypatch):
+    monkeypatch.setattr(c.hip, 'MAX_CORRIDAS', 12)    # 6 combinaciones x 2 semillas
+    d = decl_con(a=(3.0, 4.0), perdida_max=(200.0, 250.0, 300.0))
+    d['reglas']['d'].update(azar=True, semilla=5)
+    escribir(hipotesis, declaracion=d, politica=POLITICA_P.replace('oa=e.niveles_oa', "modo='azar', semilla=p.semilla, oa=e.niveles_oa"))
+    final = correr(hipotesis, tmp_path / 'salida')
+    filas = pd.read_parquet(final / 'corridas.parquet')
+    assert len(filas) == 12 and set(filas['semilla']) == {5, 6}
+    analisis = json.loads((final / 'analisis.json').read_text())
+    por_comb = filas.groupby('combinacion')['puntaje'].mean()
+    assert analisis['ganadora']['puntaje_promedio'] == pytest.approx(por_comb.max())
+    assert met.de_corrida(final)['puntaje'] == pytest.approx(por_comb.max())
+    assert analisis['semilla'] is not None
+
+
+def test_una_corrida_cortada_retoma_sin_repetir_lo_hecho(hipotesis, tmp_path, monkeypatch):
+    destino = tmp_path / 'salida'
+    original, llamadas = c._una, []
+
+    def corta(i):
+        if len(llamadas) == 3:
+            raise KeyboardInterrupt
+        llamadas.append(i)
+        original(i)
+
+    monkeypatch.setattr(c, '_una', corta)
+    with pytest.raises(KeyboardInterrupt):
+        correr(hipotesis, destino)
+    assert not (destino / 'BTCUSD' / 'H000').exists()
+    assert len(list((destino / 'BTCUSD' / '.H000.corriendo' / 'runs').glob('*.json'))) == 3
+
+    retomadas = []
+    monkeypatch.setattr(c, '_una', lambda i: (retomadas.append(i), original(i)))
+    final = correr(hipotesis, destino)
+    assert len(retomadas) == 3
+    limpia = correr(hipotesis, tmp_path / 'limpia')
+    pd.testing.assert_frame_equal(pd.read_parquet(final / 'corridas.parquet'), pd.read_parquet(limpia / 'corridas.parquet'))
+
+
+def test_si_cambia_el_codigo_no_se_retoma(hipotesis, tmp_path, monkeypatch):
+    destino = tmp_path / 'salida'
+    original, llamadas = c._una, []
+
+    def corta(i):
+        if len(llamadas) == 2:
+            raise KeyboardInterrupt
+        llamadas.append(i)
+        original(i)
+
+    monkeypatch.setattr(c, '_una', corta)
+    with pytest.raises(KeyboardInterrupt):
+        correr(hipotesis, destino)
+    rehechas = []
+    monkeypatch.setattr(c, '_una', lambda i: (rehechas.append(i), original(i)))
+    correr(hipotesis, destino, version='otra')
+    assert len(rehechas) == 6
+
+
+def test_cambiar_el_reservado_no_cambia_las_corridas_ni_el_analisis(hipotesis, tmp_path):
+    base = velas()
+    futuro = base.copy()
+    futuro.loc[futuro.index >= pd.Timestamp('2026-06-19')] *= 1.3     # `reservado_desde` de la ficha
+    uno = correr(hipotesis, tmp_path / 'uno', datos=(base, None, None))
+    dos = correr(hipotesis, tmp_path / 'dos', datos=(futuro, None, None))
+    pd.testing.assert_frame_equal(pd.read_parquet(uno / 'corridas.parquet'), pd.read_parquet(dos / 'corridas.parquet'))
+    assert (uno / 'analisis.json').read_bytes() == (dos / 'analisis.json').read_bytes()

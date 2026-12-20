@@ -1473,3 +1473,17 @@ Pre-registro: (1) cada configuración se compara contra la actual (`A`=3, `facto
 **Abierto:** `umbral_aviso_usd` de la ficha está en USD de valor final; con un puntaje el aviso por nueva mejor o salto importante (`[X5V5-D3]`) tendría que pasar a unidades de puntaje.
 
 **Hipótesis con variantes (Mauricio):** como un backtesting demora ~33 s, una hipótesis puede declarar varias opciones por decisión (`A`, `factor_B`, `PERDIDA_MAX`, `N`, distribución de `N`, `Δ`, ...), correr todas las combinaciones (un backtesting cada una) y quedarse con la de mayor puntaje. Tope de 5.000 combinaciones por hipótesis (Mauricio lo subió desde 500 el mismo día; es por hipótesis). A 33 s cada una son unas 46 horas en un núcleo y unas 6 en los 8 del Mac, y guardar completas las 5.000 serían unos 13 GB: de cada combinación se guarda una fila y la corrida completa solo de la ganadora. Pendiente de implementar en `[X5V5-B5]`.
+
+## 2026-12-20 — X5V5-B5: el azar de los niveles se promedia con varias semillas por combinación
+
+**Mauricio (reemplaza el tope de 5.000 combinaciones de arriba):** máximo 500 combinaciones por hipótesis y máximo 5.000 corridas en total. Con niveles al azar cada combinación se corre con `ent(5.000 / total_combinaciones)` semillas: 500 combinaciones dan 10 semillas, 12 dan 416 y 1 da 5.000. El revisor rechaza las hipótesis con más de 500 combinaciones.
+
+**Por qué:** si la semilla fuera una opción más, ganaría la combinación con más suerte y el puntaje de la hipótesis quedaría inflado. Con la semilla fija había una sola suerte para todas, pero no se sabía cuánto pesa. Promediar varias semillas por combinación deja comparar combinaciones de forma justa y, de paso, mide cuánto se mueve el puntaje solo por el azar.
+
+**Criterios de Claude (confirmados por Mauricio el 2026-12-20):**
+- El puntaje de una combinación es el promedio del de sus semillas; la hipótesis queda con la de mayor promedio. Una semilla con la cuenta quemada puntúa con el piso (`PISO_VALOR`), así que castiga.
+- Si los niveles no son al azar (grilla regular), el resultado no depende de la semilla y esa combinación corre una sola vez. H_0 queda igual.
+- Se guarda una fila por corrida (combinación y semilla) y la corrida completa de una sola: la de la combinación ganadora cuyo puntaje queda más cerca del promedio de sus semillas, no la mejor, para no mostrar solo la suerte.
+- Además del efecto de cada decisión (puntaje promedio por opción) se guarda cuánto se mueve el puntaje por semilla dentro de cada combinación. Con eso la memoria (`[X5V5-D1]`) y el loop (`[X5V5-D3]`) formulan la hipótesis siguiente; B5 no la formula.
+
+**Costo máximo:** el mismo de antes, 5.000 corridas: unas 46 horas en un núcleo y unas 6 en los 8 del Mac. Una hipótesis grande la corre Mauricio en otro terminal.

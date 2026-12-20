@@ -50,6 +50,19 @@ def politica(e):
 '''
 
 
+# Con variantes o azar la política recibe también la combinación.
+POLITICA_P = '''
+import X5V5_niveles as niv
+from X5V5_motor import Ajuste
+
+
+def politica(e, p):
+    if not e.actualiza or e.minimo is None:
+        return None
+    return Ajuste(niveles=niv.generar(p.n, e.minimo, e.maximo, oa=e.niveles_oa).niveles)
+'''
+
+
 def fuente(declaracion: dict, politica: str = POLITICA) -> str:
     return f'HIPOTESIS = {declaracion!r}\n{politica}'
 
@@ -198,7 +211,7 @@ def test_el_nivel_de_riesgo_es_el_de_la_ficha(carpeta, nivel):
 def test_con_azar_hace_falta_semilla(carpeta):
     escribir(carpeta, declaracion=variante(d__azar=True))
     assert any('reglas.d.semilla' in p for p in problemas(carpeta))
-    escribir(carpeta, declaracion=variante(d__azar=True, d__semilla=7))
+    escribir(carpeta, declaracion=variante(d__azar=True, d__semilla=7), politica=POLITICA_P)
     assert problemas(carpeta) == []
 
 
@@ -239,10 +252,10 @@ def test_sin_politica(carpeta):
     assert any('falta la función `politica(estado)`' in p for p in problemas(carpeta))
 
 
-@pytest.mark.parametrize('firma', ['def politica():\n    return None', 'def politica(e, otro):\n    return None'])
-def test_la_politica_recibe_solo_el_estado(carpeta, firma):
+@pytest.mark.parametrize('firma', ['def politica():\n    return None', 'def politica(e, p, otro):\n    return None'])
+def test_la_politica_recibe_el_estado_y_a_lo_mas_la_combinacion(carpeta, firma):
     escribir(carpeta, politica=firma)
-    assert any('un solo argumento' in p for p in problemas(carpeta))
+    assert any('el estado (un argumento) o el estado y la combinación (dos)' in p for p in problemas(carpeta))
 
 
 def test_sin_declaracion(carpeta):
@@ -407,3 +420,133 @@ def test_una_hipotesis_valida_corre_en_el_motor_con_la_guardia(carpeta):
     horas = [(a['ts_efectiva'] - sim.actualizaciones[0]['ts_efectiva']) / pd.Timedelta(hours=1) for a in sim.actualizaciones]
     assert horas == [0, 24, 48]    # la hora 0 no tiene historia (la política deja None) y el reloj espera a la 1
     assert sim.actualizaciones[0]['cambio'] and sim.actualizaciones[0]['niveles'] == 40
+
+
+# ─── Variantes: `[X5V5-B5]` ──────────────────────────────────────────────────────────────────────
+
+def con_opciones(**opciones) -> dict:
+    """La declaración válida con `opciones` en las decisiones dadas (la primera es `inicial`; el rango las cubre)."""
+    d = copy.deepcopy(DECLARACION)
+    for k, ops in opciones.items():
+        d['reglas'][k]['opciones'] = list(ops)
+        d['reglas'][k]['inicial'] = ops[0]
+        d['reglas'][k]['rango'] = (min(ops), max(ops))
+    return d
+
+
+def test_h000_es_una_sola_corrida_y_el_plan_la_reproduce():
+    plan = h.plan_de(DECLARACION)
+    assert len(plan) == 1 and h.n_combinaciones(DECLARACION) == 1 and h.semillas_por_combinacion(DECLARACION) == 1
+    assert plan[0].valores == h.Combinacion(180, 3.0, 0.5, 250.0, 24.0, None, None)
+    assert (plan[0].indice, plan[0].combinacion, plan[0].j) == (0, 0, 0)
+
+
+def test_las_combinaciones_son_el_producto_de_las_opciones_y_sin_azar_corren_una_vez():
+    d = con_opciones(a=(3.0, 4.0), perdida_max=(200.0, 250.0, 300.0))
+    plan = h.plan_de(d)
+    assert h.n_combinaciones(d) == 6 and h.semillas_por_combinacion(d) == 1 and len(plan) == 6
+    assert {(c.valores.a, c.valores.perdida_max) for c in plan} == {(a, p) for a in (3.0, 4.0) for p in (200.0, 250.0, 300.0)}
+    assert [c.indice for c in plan] == list(range(6)) and [c.combinacion for c in plan] == list(range(6))
+    assert all(c.valores.semilla is None for c in plan)
+
+
+@pytest.mark.parametrize('combinaciones, semillas', [(1, 5000), (6, 833), (12, 416), (300, 16), (500, 10)])
+def test_con_azar_las_semillas_son_la_parte_entera_de_5000_sobre_las_combinaciones(combinaciones, semillas):
+    d = copy.deepcopy(DECLARACION)
+    d['reglas']['d'].update(azar=True, semilla=100)
+    d['reglas']['d']['opciones'] = [f'forma{i}' for i in range(combinaciones)]
+    assert h.n_combinaciones(d) == combinaciones and h.semillas_por_combinacion(d) == semillas
+    assert len(h.plan_de(d)) == combinaciones * semillas <= 5000
+
+
+def test_las_semillas_son_la_base_mas_su_numero_y_cada_combinacion_repite_las_mismas():
+    d = con_opciones(a=(3.0, 4.0, 5.0))
+    d['reglas']['d'].update(azar=True, semilla=10)
+    plan = h.plan_de(d)
+    assert len(plan) == 3 * 1666
+    primera = [c.valores.semilla for c in plan if c.combinacion == 0]
+    assert primera == list(range(10, 10 + 1666))
+    assert [c.valores.semilla for c in plan if c.combinacion == 2] == primera
+    assert [c.j for c in plan if c.combinacion == 1] == list(range(1666))
+
+
+def test_una_hipotesis_con_opciones_pasa_y_cuenta_sus_corridas(carpeta):
+    escribir(carpeta, declaracion=con_opciones(a=(3.0, 4.0, 5.0), factor_b=(0.3, 0.5)), politica=POLITICA_P)
+    assert problemas(carpeta) == []
+    c = h.cargar('BTCUSD', 'H000', carpeta)
+    assert c.recibe_combinacion and len(h.plan_de(c.declaracion)) == 6
+
+
+def test_con_variantes_la_politica_tiene_que_recibir_la_combinacion(carpeta):
+    escribir(carpeta, declaracion=con_opciones(a=(3.0, 4.0)))   # POLITICA de un solo argumento
+    assert any('2 corridas' in p and 'politica(e, p)' in p for p in problemas(carpeta))
+
+
+def test_con_azar_y_una_sola_combinacion_tambien_son_muchas_corridas(carpeta):
+    escribir(carpeta, declaracion=variante(d__azar=True, d__semilla=7))
+    assert any('5000 corridas' in p for p in problemas(carpeta))
+
+
+def test_501_combinaciones_se_rechazan_y_500_pasan(carpeta):
+    d = con_opciones(a=(3.0, 4.0, 5.0, 6.0, 7.0))      # 5
+    d['reglas']['d']['opciones'] = [f'f{i}' for i in range(101)]   # 5 x 101 = 505
+    escribir(carpeta, declaracion=d, politica=POLITICA_P)
+    assert any('505 combinaciones' in p and 'máximo es 500' in p for p in problemas(carpeta))
+    d['reglas']['d']['opciones'] = [f'f{i}' for i in range(100)]   # 500
+    escribir(carpeta, declaracion=d, politica=POLITICA_P)
+    assert problemas(carpeta) == []
+
+
+@pytest.mark.parametrize('cambio, texto', [
+    ({'a__opciones': []}, 'lista no vacía'),
+    ({'a__opciones': 3.0}, 'lista no vacía'),
+    ({'a__opciones': [3.0, 'x']}, 'lista no vacía'),
+    ({'a__opciones': [3.0, 3.0], 'a__rango': (3.0, 3.0)}, 'repetidas'),
+    ({'a__opciones': [4.0, 5.0], 'a__rango': (3.0, 5.0)}, '`inicial` (3.0) debe ser una de las opciones'),
+    ({'a__opciones': [3.0, 9.0], 'a__rango': (3.0, 5.0)}, 'la opción 9.0 está fuera de su rango'),
+    ({'n__opciones': [180, 150.5], 'n__rango': (150, 180)}, 'entero'),
+])
+def test_opciones_mal_formadas_se_rechazan(carpeta, cambio, texto):
+    escribir(carpeta, declaracion=variante(**cambio), politica=POLITICA_P)
+    assert any(texto in p for p in problemas(carpeta)), problemas(carpeta)
+
+
+def test_una_opcion_fuera_del_limite_del_activo_se_rechaza_por_su_rango(carpeta):
+    escribir(carpeta, declaracion=con_opciones(a=(3.0, 500.0)), politica=POLITICA_P)
+    assert any('reglas.a.rango' in p and 'sale del límite del activo' in p for p in problemas(carpeta))
+
+
+@pytest.mark.parametrize('opciones', [[], 'uniforme', ['uniforme', ''], ['uniforme', 'uniforme']])
+def test_las_opciones_de_d_son_nombres(carpeta, opciones):
+    d = variante()
+    d['reglas']['d']['opciones'] = opciones
+    escribir(carpeta, declaracion=d, politica=POLITICA_P)
+    assert any('reglas.d.opciones' in p for p in problemas(carpeta))
+
+
+def test_fijar_deja_el_valor_de_la_corrida_como_inicial_sin_tocar_el_rango_ni_la_original():
+    d = con_opciones(a=(3.0, 4.0, 5.0))
+    d['reglas']['d']['opciones'] = ['uniforme', 'normal']
+    original = copy.deepcopy(d)
+    corrida = h.plan_de(d)[5]    # a = 5.0, d = 'normal'
+    f = h.fijar(d, corrida.valores)
+    assert f['reglas']['a']['inicial'] == 5.0 and f['reglas']['a']['rango'] == (3.0, 5.0)
+    assert 'opciones' not in f['reglas']['a'] and 'opciones' not in f['reglas']['d']
+    assert d == original
+
+
+def test_la_politica_de_una_corrida_recibe_su_combinacion(carpeta):
+    escribir(carpeta, declaracion=con_opciones(n=(150, 180)), politica=POLITICA_P)
+    c = h.cargar('BTCUSD', 'H000', carpeta)
+    corrida = h.plan_de(c.declaracion)[1]
+    vistas = []
+    c2 = h.Cargada(**{**c.__dict__, 'politica': lambda e, p: vistas.append(p)})
+    h.politica_de(c2, corrida.valores)('estado')
+    assert vistas == [corrida.valores] and vistas[0].n == 180
+
+
+def test_la_politica_de_un_argumento_se_llama_solo_con_el_estado(carpeta):
+    escribir(carpeta)
+    c = h.cargar('BTCUSD', 'H000', carpeta)
+    assert not c.recibe_combinacion
+    assert h.politica_de(c, h.plan_de(c.declaracion)[0].valores) is c.politica
