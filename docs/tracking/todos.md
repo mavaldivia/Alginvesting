@@ -17,6 +17,9 @@
 > **Se resuelve en orden secuencial** (A1, A2, …); cada ítem lleva `[dep: ...]`. **A1 a A5 ya están hechos (en `done.md`), el resto está planificado**. Lo que ya tiene evidencia es lo heredado de X5_V4: el simulador, la receta de órdenes y su comparación con ticks.
 > **Decisiones (Mauricio, 2026-12-17)**: panel en una página privada de claude.ai; se reserva el último 10 % (el loop aprende hasta el 2026-06-18 y el tramo reservado parte el 2026-06-19); criterio provisorio = valor final y peor caída, el definitivo se define en `[X5V5-D5]`; datos: cada corrida usa los que haya hasta la última vela y, si se actualizan, la siguiente toma los nuevos.
 > **Pruebas de aceptación**: PA1 a PA5 son los cinco puntos del apartado 8 del encargo, en orden.
+> **Dos bloques (2026-12-20, Mauricio)**: los ítems tienen que apuntar a construir el loop. El Bloque 1 son los que lo construyen directo (A6, B1 a B4, D1 a D6) y va primero; el Bloque 2 es lo que lo rodea (panel, Orca, otros activos, prueba final, etapa 2 y opcional) y va después. Nada se quitó, solo cambió el orden. Dos `[dep: ...]` cruzan de un bloque al otro: `[X5V5-D2]` pide `[X5V5-C2]` y `[X5V5-D4]` pide `[X5V5-E1]`.
+
+**Bloque 1 — Construir el loop** (lo que apunta directo a la estrategia; va primero)
 
 **Fase A — Motor y datos**
 
@@ -33,14 +36,6 @@
   - Claude: implementar con `frontera` de `X5V4_objetivo.py` y probar.
 - [ ] [NW] **[X5V5-B4] H_0 de BTCUSD**: grilla equidistante de 180 niveles entre el mínimo y el máximo conocidos, `Δ` de 24 horas y los parámetros de la demo fijos (`A` 3, `factor_B` 0,5, `PERDIDA_MAX` 250, `NIVEL_RIESGO` 10). `[X5V5-A3]` fijó el `A` mínimo en 3 (el de la demo), así que no hace falta otra versión de H_0. Queda la primera corrida completa. Se verifica: sin errores, curva de todo el periodo y métricas que calzan con una cuenta hecha a mano sobre las operaciones. (I:9 C:2 H:9 → 4.50) [dep: X5V5-B3, X5V5-A3]
   - Claude: correr y explicar en qué años gana y en cuáles pierde.
-
-**Fase C — Panel**
-
-- [ ] [NW] **[X5V5-C1] Panel para el PC y el celular**: página privada en claude.ai con el valor de la cuenta en todo el periodo, una línea por hipótesis y el tramo reservado sombreado. Filtros por activo y por hipótesis. Tabla con valor final, peor caída, duración, recuperación, nivel de riesgo, máximo de OA, compras, costo y resultado por año, más la ficha de cada hipótesis (qué cambió y qué se aprendió). Se verifica con H_0 y un par de variantes de prueba: las cifras calzan con las de `[X5V5-B3]` y se lee bien en una pantalla de celular. (I:9 C:4 H:9 → 2.25) [dep: X5V5-B4]
-  - Claude: construir `X5/v5/panel/`, publicarla y pasar el link.
-  - Mauricio: abrirla en el PC y en el celular y decir qué falta o qué sobra.
-- [ ] [NW] **[X5V5-C2] Cada corrida se agrega sola al panel**: `scripts/X5V5_panel.py` prepara los datos de la corrida X cuando termina y se publican sin tocar la página. Si falla, la corrida no se pierde ni se detiene nada: se reintenta con la siguiente. Se verifica: terminar una corrida nueva la muestra en el panel sin pasos a mano, y publicar no obliga a la sesión que formula hipótesis a leer el tramo reservado. Si obliga, publica otra sesión. (I:8 C:3 H:9 → 2.83) [dep: X5V5-C1]
-  - Claude: implementar, probar con una corrida nueva y con una falla provocada.
 
 **Fase D — Loop autónomo en BTCUSD**
 
@@ -59,6 +54,16 @@
   - Mauricio: elegir el criterio y cuánta caída aceptas.
 - [ ] [NW] **[X5V5-D6] Validar la mejor en el tramo reservado**: con las reglas congeladas y anotadas, comparar la mejor contra H_0 desde el 2026-06-19, con la cuenta que venía y con una nueva de 3.000. Queda marcada en el panel como validada o no. Se usa una sola vez por candidata y queda el conteo, porque mirar muchas veces gasta el tramo. Se verifica: el registro muestra que las reglas se congelaron antes de abrirlo. (I:9 C:2 H:7 → 3.97) [dep: X5V5-D5]
   - Claude: anotar el criterio antes de abrir el tramo, correr y reportar.
+
+**Bloque 2 — Lo que rodea al loop** (panel, Orca, otros activos, prueba final, etapa 2 y opcional; va después)
+
+**Fase C — Panel**
+
+- [ ] [NW] **[X5V5-C1] Panel para el PC y el celular**: página privada en claude.ai con el valor de la cuenta en todo el periodo, una línea por hipótesis y el tramo reservado sombreado. Filtros por activo y por hipótesis. Tabla con valor final, peor caída, duración, recuperación, nivel de riesgo, máximo de OA, compras, costo y resultado por año, más la ficha de cada hipótesis (qué cambió y qué se aprendió). Se verifica con H_0 y un par de variantes de prueba: las cifras calzan con las de `[X5V5-B3]` y se lee bien en una pantalla de celular. (I:9 C:4 H:9 → 2.25) [dep: X5V5-B4]
+  - Claude: construir `X5/v5/panel/`, publicarla y pasar el link.
+  - Mauricio: abrirla en el PC y en el celular y decir qué falta o qué sobra.
+- [ ] [NW] **[X5V5-C2] Cada corrida se agrega sola al panel**: `scripts/X5V5_panel.py` prepara los datos de la corrida X cuando termina y se publican sin tocar la página. Si falla, la corrida no se pierde ni se detiene nada: se reintenta con la siguiente. Se verifica: terminar una corrida nueva la muestra en el panel sin pasos a mano, y publicar no obliga a la sesión que formula hipótesis a leer el tramo reservado. Si obliga, publica otra sesión. (I:8 C:3 H:9 → 2.83) [dep: X5V5-C1]
+  - Claude: implementar, probar con una corrida nueva y con una falla provocada.
 
 **Fase E — Orca** (E1 se puede avanzar en paralelo desde ya)
 

@@ -288,6 +288,7 @@ python scripts/X2_fundamentals.py --forzar
 ---
 
 ## Changelog
+- **2026-12-20** — docs(todos): X5_V5 en dos bloques, el loop primero y lo que lo rodea después
 - **2026-12-20** — feat(x5-v5): A mínimo de 3 medido contra ticks y regla hora > minuto > ticks donde faltan ticks (A3)
 - **2026-12-18** — feat(x5-v5): generador de niveles donde la hipótesis reparte los N y las OA cuentan dentro de N (A5)
 - **2026-12-18** — feat(x5-v5): tabla de estado S_t con precios, X3 y X2 (media de 7 días, sin mirar el futuro) y el motor lee la fila anterior (A4)
