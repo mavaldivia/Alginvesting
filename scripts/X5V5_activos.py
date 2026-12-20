@@ -42,6 +42,8 @@ class Ficha:
     spread_compra_usd: float # costo estimado de comprar, en USD de precio por compra (solo para la estimación de costo)
     umbral_aviso_usd: float  # mejora del valor final sobre la mejor vigente que justifica un aviso (`[X5V5-D3]`)
     nivel_riesgo: int        # `NIVEL_RIESGO` fijo de todas las hipótesis del activo (0 a 100, como en config.py); `MAX_OA` sale de él
+    peso_valor: float = 1.0  # `w1` del puntaje (criterio v2, `X5V5_metricas.puntaje`): peso de ln(valor final / capital)
+    peso_caida: float = 1.0  # `w2` del puntaje: peso de la peor caída de la cuenta (fracción). Cambiarlos es otra versión del criterio
 
 
 FICHAS = {
@@ -63,6 +65,9 @@ FICHAS = {
         umbral_aviso_usd=300.0,
         # Tope 0,85 (verde), el de la demo hoy. Propio del loop: subirlo en la demo (config.py) no lo mueve.
         nivel_riesgo=10,
+        # Provisorios (Mauricio, 2026-12-20): los dos pesan igual. Puntaje de H_0 = ln(0,364) − 0,889 = −1,90.
+        peso_valor=1.0,
+        peso_caida=1.0,
     ),
 }
 

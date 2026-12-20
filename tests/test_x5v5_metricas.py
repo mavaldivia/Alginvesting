@@ -1,5 +1,5 @@
 """
-[X5V5-B3] Métricas y criterio provisorio (scripts/X5V5_metricas.py).
+[X5V5-B3] Métricas y criterio provisorio (scripts/X5V5_metricas.py); el puntaje (criterio v2) es de `[X5V5-D5]` adelantado.
 
 Curvas inventadas con el resultado hecho a mano, el criterio v0 con hipótesis inventadas, y una corrida sintética de
 verdad (la de las pruebas de `[X5V5-B2]`) para ver que las métricas calzan con lo guardado y que no se abre el reservado.
@@ -7,7 +7,9 @@ verdad (la de las pruebas de `[X5V5-B2]`) para ver que las métricas calzan con 
     conda run -n revenAI python -m pytest tests -q
 """
 
+import math
 import sys
+from dataclasses import replace
 from pathlib import Path
 
 import numpy as np
@@ -16,6 +18,7 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).parent.parent / 'scripts'))
 
+import X5V5_activos as activos  # noqa: E402
 import X5V5_metricas as mt  # noqa: E402
 from test_x5v5_correr import correr, hipotesis, leer, motor_de_referencia  # noqa: E402,F401
 
@@ -167,27 +170,95 @@ def test_cambiar_el_criterio_recalcula_lo_guardado_sin_repetir_corridas(monkeypa
     assert ev.version == 9 and ev.mejor == 'H001'
 
 
-def test_criterio_v1_es_biobjetivo_y_es_el_de_hoy():
-    assert mt.VERSION_CRITERIO == 1
-    ev = mt.evaluar(HIPOTESIS)
+def test_criterio_v1_es_biobjetivo():
+    ev = mt.evaluar(HIPOTESIS, 1)
     assert ev.version == 1 and ev.mejor is None, 'no hay una sola mejor'
     assert ev.frontera == ['H001', 'H000', 'H002'] and ev.quemadas == ['H004']
 
 
 def test_en_v1_una_caida_muy_mala_cuenta_aunque_la_cuenta_no_se_queme():
     # H002 termina en 3.600 pero pasó por una caída de 50 %: sigue en la frontera solo porque nadie más llega a ese valor
-    ev = mt.evaluar({**HIPOTESIS, 'H005': hip(3700, .15)})
+    ev = mt.evaluar({**HIPOTESIS, 'H005': hip(3700, .15)}, 1)
     assert ev.frontera == ['H001', 'H005'], 'H005 gana más con menos caída que H000 y H002'
 
 
 def test_en_v1_una_hipotesis_peor_no_cambia_la_frontera_y_una_mejor_entra():
-    base = mt.evaluar(HIPOTESIS).frontera
-    assert mt.evaluar({**HIPOTESIS, 'H005': hip(3300, .40)}).frontera == base, 'peor en las dos medidas que H000'
-    assert 'H005' in mt.evaluar({**HIPOTESIS, 'H005': hip(3550, .25)}).frontera
+    base = mt.evaluar(HIPOTESIS, 1).frontera
+    assert mt.evaluar({**HIPOTESIS, 'H005': hip(3300, .40)}, 1).frontera == base, 'peor en las dos medidas que H000'
+    assert 'H005' in mt.evaluar({**HIPOTESIS, 'H005': hip(3550, .25)}, 1).frontera
 
 
 def test_si_todas_se_quemaron_en_v1_tampoco_hay_frontera():
-    ev = mt.evaluar({'H000': hip(0, 1.0, True)})
+    ev = mt.evaluar({'H000': hip(0, 1.0, True)}, 1)
+    assert ev.mejor is None and ev.frontera == [] and ev.quemadas == ['H000']
+
+
+# ─── Puntaje (criterio v2) ───────────────────────────────────────────────────────────────────────
+
+def hip2(valor_final, peor_caida, quemada=False, **pesos) -> dict:
+    return {**hip(valor_final, peor_caida, quemada), 'puntaje': mt.puntaje(valor_final, peor_caida, **pesos)}
+
+
+def test_el_puntaje_es_el_logaritmo_del_valor_sobre_el_capital_menos_la_caida():
+    assert mt.puntaje(3000, 0.0) == 0.0, 'terminar donde partió, sin caída'
+    assert mt.puntaje(6000, 0.5) == pytest.approx(math.log(2) - 0.5)
+    assert mt.puntaje(6000, 0.0) == pytest.approx(-mt.puntaje(1500, 0.0)), 'duplicar y partir a la mitad pesan lo mismo'
+    assert mt.puntaje(1090.95, 0.8892) == pytest.approx(-1.9007, abs=1e-3), 'H_0 de BTCUSD'
+
+
+def test_los_pesos_multiplican_cada_termino():
+    assert mt.puntaje(6000, 0.5, peso_valor=2.0, peso_caida=3.0) == pytest.approx(2 * math.log(2) - 1.5)
+
+
+def test_una_cuenta_quemada_puntua_como_si_hubiera_terminado_con_el_1_por_ciento():
+    assert mt.puntaje(0, 1.0) == pytest.approx(math.log(mt.PISO_VALOR) - 1.0)
+    assert mt.puntaje(-50, 1.0) == mt.puntaje(0, 1.0)
+
+
+def test_calcular_trae_el_puntaje_con_el_capital_de_la_cuenta():
+    m = metricas(curva([3000, 3300, 2700, 3600]))
+    assert m['puntaje'] == pytest.approx(math.log(3600 / 3000) - 600 / 3300)
+    assert metricas(curva([1000, 1200]), capital=1000.0)['puntaje'] == pytest.approx(math.log(1.2))
+
+
+def test_los_pesos_de_la_ficha_llegan_al_puntaje_de_la_corrida(hipotesis, tmp_path, monkeypatch):
+    final = correr(hipotesis, tmp_path / 'salida')
+    base = mt.de_corrida(final)
+    assert base['puntaje'] == pytest.approx(mt.puntaje(base['valor_final'], base['peor_caida']))
+    monkeypatch.setitem(activos.FICHAS, 'BTCUSD', replace(activos.FICHAS['BTCUSD'], peso_valor=2.0, peso_caida=3.0))
+    otro = mt.de_corrida(final)
+    assert otro['puntaje'] == pytest.approx(mt.puntaje(otro['valor_final'], otro['peor_caida'], peso_valor=2.0, peso_caida=3.0))
+    assert otro['valor_final'] == base['valor_final'] and otro['peor_caida'] == base['peor_caida']
+
+
+def test_criterio_v2_es_el_de_hoy_y_elige_la_de_mayor_puntaje_entre_las_no_quemadas():
+    assert mt.VERSION_CRITERIO == 2
+    h = {'H000': hip2(3500, .30), 'H001': hip2(3400, .10), 'H002': hip2(3600, .50), 'H003': hip2(3300, .20),
+         'H004': hip2(9000, 1.0, quemada=True)}
+    ev = mt.evaluar(h)
+    assert ev.version == 2 and ev.mejor == 'H001', 'poco valor pero casi sin caída; H004 se quemó'
+    assert ev.frontera == ['H001', 'H000', 'H002'] and ev.quemadas == ['H004']
+    assert mt.evaluar(h, 1).mejor is None, 'el v1 sigue sin una sola mejor'
+
+
+def test_en_v2_una_caida_muy_mala_pesa_aunque_el_valor_final_sea_mayor():
+    # En la frontera del v1 las dos; con puntaje gana la de 3.400 y 10 % de caída contra la de 3.600 y 50 %.
+    ev = mt.evaluar({'H000': hip2(3600, .50), 'H001': hip2(3400, .10)})
+    assert ev.mejor == 'H001' and sorted(ev.frontera) == ['H000', 'H001']
+
+
+def test_la_mejor_en_v2_siempre_esta_en_la_frontera_y_a_igual_puntaje_gana_la_mas_antigua():
+    rng = np.random.default_rng(7)
+    for _ in range(50):
+        h = {f'H{i:03d}': hip2(float(rng.uniform(500, 9000)), float(rng.uniform(0, 0.95))) for i in range(12)}
+        ev = mt.evaluar(h)
+        assert ev.mejor in ev.frontera
+    ev = mt.evaluar({'H001': hip2(3600, .20), 'H000': hip2(3600, .20)})
+    assert ev.mejor == 'H000'
+
+
+def test_si_todas_se_quemaron_en_v2_tampoco_hay_mejor():
+    ev = mt.evaluar({'H000': hip2(0, 1.0, True)})
     assert ev.mejor is None and ev.frontera == [] and ev.quemadas == ['H000']
 
 
@@ -233,7 +304,7 @@ def test_el_historial_junta_las_corridas_completas_y_deja_fuera_lo_que_se_esta_a
     assert list(h) == ['H000']
     assert mt.historial('ETHUSD', salida) == {}
     ev = mt.evaluar(h)
-    assert ev.frontera == ['H000'] and mt.evaluar(h, 0).mejor == 'H000'
+    assert ev.mejor == 'H000' and ev.frontera == ['H000'] and mt.evaluar(h, 0).mejor == 'H000'
 
 
 def test_la_linea_de_comandos_muestra_la_tabla_y_la_frontera(hipotesis, tmp_path, capsys):
@@ -241,7 +312,7 @@ def test_la_linea_de_comandos_muestra_la_tabla_y_la_frontera(hipotesis, tmp_path
     correr(hipotesis, salida)
     assert mt.main(['--activo', 'BTCUSD', '--destino', str(salida)]) == 0
     texto = capsys.readouterr().out
-    assert 'criterio v1' in texto and 'H000' in texto and 'frontera' in texto
+    assert 'criterio v2' in texto and 'puntaje' in texto and 'H000' in texto and 'frontera' in texto and 'mejor' in texto
     assert mt.main(['--activo', 'BTCUSD', '--criterio', '0', '--destino', str(salida)]) == 0
     assert 'criterio v0' in capsys.readouterr().out
     assert mt.main(['--activo', 'ETHUSD', '--destino', str(salida)]) == 0

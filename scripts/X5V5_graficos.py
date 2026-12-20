@@ -3,7 +3,7 @@ X5V5_graficos.py
 
 Gráficos de cada componente por hipótesis, por separado (`[X5V5-B3]`, ampliado el 2026-12-20).
 
-    caffeinate -i python scripts/X5V5_graficos.py --activo BTCUSD [--criterio 1] [--hipotesis H000 H003]
+    caffeinate -i python scripts/X5V5_graficos.py --activo BTCUSD [--criterio 2] [--hipotesis H000 H003]
 
 Deja en `resources/x5/v5/{ACTIVO}/graficos/`:
   - un gráfico por componente de `X5V5_metricas.COMPONENTES` (hoy `valor_final.png` y `peor_caida.png`): una línea por
@@ -152,7 +152,7 @@ def graficar_plano(a: str, b: str, tabla: pd.DataFrame, ev: mt.Evaluacion, activ
             ax.scatter(fila[b], fila[a], marker='x', s=50, color=GRIS, zorder=3)
         else:
             ax.scatter(fila[b], fila[a], s=80, color=SERIES[0] if en_f else GRIS, edgecolor='white', linewidth=1.5, zorder=4)
-        ax.annotate(f'{h} (quemada)' if quemada else h, (fila[b], fila[a]), xytext=(7, 6), textcoords='offset points',
+        ax.annotate(f'{h} (quemada)' if quemada else f'{h} (mejor)' if h == ev.mejor else h, (fila[b], fila[a]), xytext=(7, 6), textcoords='offset points',
                     fontsize=8.5, color=TEXTO if en_f else TEXTO_2)
     _ejes(ax, _formato(kb.unidad), _formato(ka.unidad))
     ax.grid(axis='x', color=REJILLA, lw=0.7)
@@ -174,9 +174,10 @@ def graficar(activo: str, destino: Path = gc.CARPETA_X5_V5, version: int = mt.VE
         return []
     metricas = {h: mt.de_corrida(destino / activo / h) for h in curvas}
     ev = mt.evaluar(metricas, version)
-    tabla = pd.DataFrame({h: {**{c: m[c] for c in mt.COMPONENTES}, 'quemada': m['quemada']} for h, m in metricas.items()}).T
+    tabla = pd.DataFrame({h: {**{c: m[c] for c in mt.COMPONENTES}, 'quemada': m['quemada'], 'puntaje': m['puntaje']} for h, m in metricas.items()}).T
     tabla[list(mt.COMPONENTES)] = tabla[list(mt.COMPONENTES)].astype(float)
     tabla['quemada'] = tabla['quemada'].astype(bool)
+    tabla['puntaje'] = tabla['puntaje'].astype(float)
     hasta = max(m['hasta'] for m in metricas.values())
     quemadas = set(ev.quemadas)
     if solo:

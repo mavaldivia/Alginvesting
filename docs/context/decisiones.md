@@ -1447,3 +1447,29 @@ Pre-registro: (1) cada configuración se compara contra la actual (`A`=3, `facto
 **Máximo de OA:** sale de la curva, al cierre de cada hora. Se probó con los eventos (compra suma, cierre resta) y da 14 contra 10 del simulador, porque los eventos traen la hora y no el minuto: una compra y un cierre de la misma hora no se pueden ordenar. La curva nunca pasa al del simulador (se prueba) y puede quedar una OA abajo si el pico fue dentro de la hora.
 
 **Descartado:** guardar `metricas.json` en cada corrida (el manifiesto lista la huella de cada archivo y un archivo derivado que se desactualiza con cada criterio no aporta); agregar a la curva el máximo de OA por hora (cambia el formato de B2 por una diferencia de una OA); mezclar valor final y caída en un solo número (queda para `[X5V5-D5]`, con las 20 primeras hipótesis a la vista).
+
+## 2026-12-20 — X5V5-B4: H_0 de BTCUSD, la referencia del loop
+
+**Qué se eligió:** H_0 = grilla equidistante de 180 niveles entre el mínimo y el máximo vistos hasta ese momento, regenerada cada 24 horas, con `A` 3, `factor_B` 0,5, `PERDIDA_MAX` 250 y `NIVEL_RIESGO` 10 fijos (los de la demo). Archivo `X5/v5/hipotesis/BTCUSD/H000.py`, sellado antes de correr. Las OA cuentan dentro de los 180 (`X5V5_niveles.generar`).
+
+**Resultado (hasta el 2026-06-18):** 1.090,95 USD con 3.000 de partida, peor caída 88,9 % sin recuperar (7.944 el 2025-10-08 a 880 el 2026-06-05). Por año: 2022 −2.459, 2023 +565, 2024 +2.145, 2025 +373, 2026 −2.533. Los 4.514 cierres por trailing stop suman +14.455 USD y los 61 por `PERDIDA_MAX` suman −15.319: gana poco muchas veces y pierde mucho pocas veces, y las pérdidas se juntan cuando el precio baja seguido (la caída de la cuenta fue 1,3 a 2,2 veces la del precio en cada año).
+
+**Cómo se verificó:** saldo, flotante, valor y peor caída de la curva calzan con la cuenta armada a mano desde las compras y los cierres (`tests/test_x5v5_h000.py`). No se abrió `reservado/`.
+
+**Qué deja para el loop:** con `A` 3 y los parámetros de la demo la receta tal cual no se sostiene en los años de baja. Las hipótesis siguientes cambian una sola familia a la vez (C1, `N`, distribución de `N`, `Δ`) y se juzgan con valor final y peor caída juntos. La caída del precio del activo no depende de la hipótesis: sirve de contexto para leer la de la cuenta.
+
+**Descartado:** una versión de H_0 con el mínimo y el máximo de toda la historia (daba 2.574 USD y 87 %, pero usa datos que en ese momento no se conocen).
+
+## 2026-12-20 — X5V5: un puntaje por hipótesis (criterio v2) y hipótesis con variantes
+
+**Puntaje (Mauricio):** cada combinación activo-hipótesis termina con un solo número, `puntaje = w1 · ln(valor final / capital) − w2 · peor caída de la cuenta`, con `w1` = `w2` = 1 provisorios (ficha del activo). Mauricio dejó la normalización a criterio de Claude.
+
+**Por qué el logaritmo del valor final:** la cuenta crece por multiplicación (el tope de OA depende de su valor), así que duplicar y partir a la mitad deben pesar lo mismo (+0,69 y −0,69). Con el valor final en lineal no tiene techo: una hipótesis con suerte que termina en 10 veces el capital haría que la caída no importara y los pesos perderían sentido. La peor caída ya es una fracción entre 0 y 1 y queda tal cual. Un ejemplo: terminar en 3.000 sin caída da 0; duplicar con 50 % de caída da 0,19; H_0 de BTCUSD da −1,90.
+
+**Quemadas:** puntúan como si hubieran terminado con el 1 % del capital (`PISO_VALOR`, así el logaritmo existe), quedan al fondo y no compiten como mejor.
+
+**Descartado:** valor final en lineal sobre el capital (`w1 · valor / 3.000`, propuesto primero): sin techo, deja a la caída sin peso cuando una hipótesis tiene suerte. Transformar también la caída (`−ln(1 − caída)`, penaliza más las caídas profundas): no lo pidió y se puede probar como otra versión si el definitivo (`[X5V5-D5]`) lo necesita.
+
+**Abierto:** `umbral_aviso_usd` de la ficha está en USD de valor final; con un puntaje el aviso por nueva mejor o salto importante (`[X5V5-D3]`) tendría que pasar a unidades de puntaje.
+
+**Hipótesis con variantes (Mauricio):** como un backtesting demora ~33 s, una hipótesis puede declarar varias opciones por decisión (`A`, `factor_B`, `PERDIDA_MAX`, `N`, distribución de `N`, `Δ`, ...), correr todas las combinaciones (un backtesting cada una) y quedarse con la de mayor puntaje. Tope de 5.000 combinaciones por hipótesis (Mauricio lo subió desde 500 el mismo día; es por hipótesis). A 33 s cada una son unas 46 horas en un núcleo y unas 6 en los 8 del Mac, y guardar completas las 5.000 serían unos 13 GB: de cada combinación se guarda una fila y la corrida completa solo de la ganadora. Pendiente de implementar en `[X5V5-B5]`.
