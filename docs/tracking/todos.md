@@ -14,14 +14,12 @@
 
 > **Documento**: encargo de Mauricio y diseño en [`docs/plans/x5v5_plan.md`](../plans/x5v5_plan.md) (decisiones en el apartado 9, qué existe y qué falta en el 10, arquitectura en el 11, panel en el 12).
 > **Qué se busca**: un loop por activo que formule una hipótesis, la pruebe en todo el periodo con 3.000 USD, aprenda y siga solo. Mauricio lo mira desde Orca y desde un panel. Solo simulación: no envía órdenes reales. Parte con BTCUSD.
-> **Se resuelve en orden secuencial** (A1, A2, …); cada ítem lleva `[dep: ...]`. **A1, A2, A4 y A5 ya están hechos (en `done.md`), el resto está planificado**. Lo que ya tiene evidencia es lo heredado de X5_V4: el simulador, la receta de órdenes y su comparación con ticks.
+> **Se resuelve en orden secuencial** (A1, A2, …); cada ítem lleva `[dep: ...]`. **A1 a A5 ya están hechos (en `done.md`), el resto está planificado**. Lo que ya tiene evidencia es lo heredado de X5_V4: el simulador, la receta de órdenes y su comparación con ticks.
 > **Decisiones (Mauricio, 2026-12-17)**: panel en una página privada de claude.ai; se reserva el último 10 % (el loop aprende hasta el 2026-06-18 y el tramo reservado parte el 2026-06-19); criterio provisorio = valor final y peor caída, el definitivo se define en `[X5V5-D5]`; datos: cada corrida usa los que haya hasta la última vela y, si se actualizan, la siguiente toma los nuevos.
 > **Pruebas de aceptación**: PA1 a PA5 son los cinco puntos del apartado 8 del encargo, en orden.
 
 **Fase A — Motor y datos**
 
-- [ ] [NW] **[X5V5-A3] Hasta qué `A` se le puede creer al motor**: con `A` = 1 el motor gana de más unos 825 USD por caso de un mes contra ticks, con `A` = 3 unos 97 y con `A` = 10 unos 3 (`A3_resultados.md`). Un loop que busca más valor final se iría a `A` = 1 por un error del simulador. Repetir la medición con niveles que cambian y el tope de la demo, en los meses con ticks (2026-01 a 2026-06), y fijar un `A` mínimo para explorar. Queda el mínimo en la ficha y un comando que compara cualquier hipótesis contra ticks. Se verifica: sobre el mínimo, el orden entre hipótesis es el mismo con minutos que con ticks. (I:9 C:4 H:9 → 2.25) [dep: X5V5-A2]
-  - Claude: medir, fijar el mínimo y dejarlo en `decisiones.md`. Los ticks no sirven para todo el periodo (solo hay desde 2026-01-01), así que se usan de control y no dentro de la corrida.
 - [ ] [NW] **[X5V5-A6] Reloj de actualización `Δ`**: cada cuánto se regeneran los niveles, separado de la resolución del motor. Parte en 24 horas desde el primer recálculo válido, en hora del bróker; si falta la vela, se actualiza en la primera que exista. N nuevo rige recién al regenerar. Se guarda la hora prevista y la efectiva. Se verifica (PA3): con `Δ` de 24 horas y de 7 días el motor decide igual cuándo bajar a minutos, y con niveles constantes el resultado es idéntico. (I:8 C:3 H:8 → 2.67) [dep: X5V5-A5]
   - Claude: implementar y probar; dejar resuelto qué pasa con un `Δ` menor a una hora.
 
@@ -33,7 +31,7 @@
   - Claude: implementar y probar; reutilizar la escritura por partes de `X5V4_recolectar.py`.
 - [ ] [NW] **[X5V5-B3] Métricas y criterio provisorio (v0)**: por hipótesis: valor final, peor caída desde el máximo (contando los 3.000 iniciales), cuánto duró y si se recuperó o seguía abajo al corte, resultado por año, máximo de OA, compras, costo estimado por spread (en la demo, 4,48 USD de precio por compra en BTCUSD) y nivel de riesgo. Mejor provisoria: mayor valor final al 2026-06-18 sin quemar la cuenta, junto con las que ninguna otra supera en valor final y peor caída a la vez. El criterio lleva versión y cambiarlo recalcula el historial sin repetir corridas. Se verifica con curvas inventadas de resultado conocido. (I:9 C:3 H:9 → 3.00) [dep: X5V5-B2]
   - Claude: implementar con `frontera` de `X5V4_objetivo.py` y probar.
-- [ ] [NW] **[X5V5-B4] H_0 de BTCUSD**: grilla equidistante de 180 niveles entre el mínimo y el máximo conocidos, `Δ` de 24 horas y los parámetros de la demo fijos (`A` 3, `factor_B` 0,5, `PERDIDA_MAX` 250, `NIVEL_RIESGO` 10). Si `[X5V5-A3]` fija un `A` mínimo mayor que 3, se corre además H_0 con ese mínimo y esa pasa a ser la referencia. Queda la primera corrida completa. Se verifica: sin errores, curva de todo el periodo y métricas que calzan con una cuenta hecha a mano sobre las operaciones. (I:9 C:2 H:9 → 4.50) [dep: X5V5-B3, X5V5-A3]
+- [ ] [NW] **[X5V5-B4] H_0 de BTCUSD**: grilla equidistante de 180 niveles entre el mínimo y el máximo conocidos, `Δ` de 24 horas y los parámetros de la demo fijos (`A` 3, `factor_B` 0,5, `PERDIDA_MAX` 250, `NIVEL_RIESGO` 10). `[X5V5-A3]` fijó el `A` mínimo en 3 (el de la demo), así que no hace falta otra versión de H_0. Queda la primera corrida completa. Se verifica: sin errores, curva de todo el periodo y métricas que calzan con una cuenta hecha a mano sobre las operaciones. (I:9 C:2 H:9 → 4.50) [dep: X5V5-B3, X5V5-A3]
   - Claude: correr y explicar en qué años gana y en cuáles pierde.
 
 **Fase C — Panel**

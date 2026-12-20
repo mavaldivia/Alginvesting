@@ -56,6 +56,7 @@ class Minutos:
     def __init__(self, datos_m1: pd.DataFrame):
         datos = datos_m1.sort_values('DateTime').reset_index(drop=True)
         self.datos = datos[['Open', 'High', 'Low', 'Close']]
+        self.fechas = datos['DateTime'].to_numpy()  # de cada fila de `datos`; el control con ticks ubica cada minuto
         n = datos.groupby(datos['DateTime'].dt.floor('h')).size()
         fin = n.cumsum()
         self.por_hora = dict(zip(n.index, zip(fin - n, fin)))

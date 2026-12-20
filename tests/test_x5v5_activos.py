@@ -52,6 +52,10 @@ def test_ficha_de_btcusd_calza_con_el_plan():
     assert reservados / dias == pytest.approx(0.10, abs=0.001)
 
 
+def test_ficha_de_btcusd_trae_el_a_minimo_medido_contra_ticks():
+    assert a.ficha_de('BTCUSD').a_minimo == 3.0
+
+
 def test_ficha_desconocida_avisa_cuales_hay():
     with pytest.raises(KeyError, match='BTCUSD'):
         a.ficha_de('XYZ')

@@ -148,7 +148,7 @@ El panel muestra la curva completa, con el tramo reservado sombreado. Si Maurici
 
 **Dos cuidados que salen de X5_V4**
 
-1. **Con `A` chico el motor promete plata que no existe.** Contra ticks, con `A` = 1 gana de más unos 825 USD por caso de un mes; con `A` = 3, unos 97; con `A` = 10 el error es de 3. Un loop que busca más valor final se iría directo a `A` = 1. Por eso va `[X5V5-A3]` antes de explorar.
+1. **Con `A` chico el motor promete plata que no existe.** Contra ticks, con `A` = 1 gana de más unos 825 USD por caso de un mes; con `A` = 3, unos 97; con `A` = 10 el error es de 3. Un loop que busca más valor final se iría directo a `A` = 1. Por eso va `[X5V5-A3]` antes de explorar. Medido de nuevo con niveles que cambian y el tope (2026-12-18, `X5/verificaciones_v5/A3/A3_resultados.md`): el sesgo por caso es 53 USD con `A` = 1, 45 con `A` = 2, 11 con `A` = 3 y menos de 8 desde 4; el orden entre hipótesis se sostiene desde `A` = 3, que queda como `a_minimo` en la ficha.
 2. **No partimos de cero.** En BTCUSD el estado del mercado no ayudó a mover los parámetros (`P1_resultados.md`) y bajar el tope cuando la cuenta cae protegió, pero costó entre 24 y 131 USD de ganancia media (`Q_resultados.md`). La memoria del loop parte con esas lecciones.
 
 Referencia de tamaño (no es H_0, porque la grilla usó el mínimo y el máximo de toda la historia): 180 niveles parejos y fijos con los parámetros de la demo terminan en 2.574 USD, con peor caída de 87 %.

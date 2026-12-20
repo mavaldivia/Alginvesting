@@ -210,3 +210,90 @@ def test_el_criterio_no_exige_orden_entre_hipotesis_que_ticks_no_distingue():
     base = [100, 110] + [300 * k for k in range(1, 9)]
     ev = t._evaluar(casos(base, [110, 100] + base[2:]), 2, 'resultado_minutos')
     assert ev['cumple'] and ev['pares_invertidos'] == 0
+
+
+# ─── Una hora sin ticks baja de nivel: minutos, y si no hay, la vela según su dirección ──────────
+
+def _tres_horas_la_del_medio_sin_ticks():
+    """Hora 0 y 2 con ticks planos en 60.000; la hora 1 no tiene ticks y su vela baja a 58.800 y vuelve a 60.000."""
+    horas = pd.date_range(INICIO, periods=3, freq='h')
+    velas = pd.DataFrame({'Open': [60000.0] * 3, 'High': [60000.0] * 3, 'Low': [60000.0, 58800.0, 60000.0],
+                          'Close': [60000.0] * 3}, index=horas)
+    fechas = np.array([horas[0], horas[0] + pd.Timedelta('30min'), horas[2], horas[2] + pd.Timedelta('30min')],
+                      dtype='datetime64[ns]')
+    return velas, fechas, np.full(4, 60000.0)
+
+
+def _corrida_con_nivel_en_59000(velas, fechas, bid, minutos=None):
+    def politica(e):
+        return m.Ajuste(niveles=[59000.0]) if not e.niveles else None
+
+    sim = t.MotorSobreTicks([], params(1.0, 200.0, None), minutos, politica)
+    sim.sembrar(60000.0, 60000.0, 60000.0)
+    return sim.correr_ticks(velas, fechas, bid)
+
+
+def test_una_hora_sin_ticks_se_recorre_con_la_direccion_de_su_vela():
+    velas, fechas, bid = _tres_horas_la_del_medio_sin_ticks()
+    res = _corrida_con_nivel_en_59000(velas, fechas, bid)
+    assert res['horas_sin_ticks'] == 1
+    compra = res['operaciones'].iloc[0]
+    assert (compra['soporte'], compra['precio_apertura']) == (59000.0, 59000.0)
+    assert compra['ts_apertura'] == velas.index[1]  # en la hora sin ticks, no al volver los ticks
+    assert len(res['curva']) == 3
+
+
+def test_una_hora_sin_ticks_usa_los_minutos_si_los_hay_y_hacen_falta():
+    velas, fechas, bid = _tres_horas_la_del_medio_sin_ticks()
+    velas.loc[velas.index[1], ['High', 'Close']] = [60100.0, 58900.0]
+    minutos = pd.date_range(velas.index[1], periods=60, freq='min')
+    m1 = pd.DataFrame({'DateTime': minutos, 'Open': 58800.0, 'High': 58800.0, 'Low': 58800.0, 'Close': 58800.0})
+    m1.loc[0, ['Open', 'High', 'Low', 'Close']] = [60000.0, 60000.0, 58800.0, 58800.0]  # baja y compra la OE
+    m1.loc[40, ['Open', 'High', 'Low', 'Close']] = [58800.0, 60100.0, 58800.0, 60100.0]  # sube: el stop se pone
+    m1.loc[41, ['Open', 'High', 'Low', 'Close']] = [60100.0, 60100.0, 58900.0, 58900.0]  # baja: toca el stop
+    m1.loc[42:, ['Open', 'High', 'Low', 'Close']] = 58900.0
+
+    sin_minutos = _corrida_con_nivel_en_59000(velas, fechas, bid)
+    con_minutos = _corrida_con_nivel_en_59000(velas, fechas, bid, r.Minutos(m1))
+    # La vela sola (cierre bajo apertura: O-H-L-C) sube antes de comprar: la OA queda abierta con su stop sin tocar.
+    assert sin_minutos['operaciones']['motivo'].iloc[0] is None
+    # Con minutos el orden real manda: compra abajo, sube, y el stop se toca al volver a bajar.
+    assert con_minutos['operaciones']['motivo'].iloc[0] == 'trailing_stop'
+    assert con_minutos['velas_con_minutos'] == 1
+
+
+def test_sin_ningun_tick_en_el_periodo_corre_con_las_velas():
+    velas, _, _ = _tres_horas_la_del_medio_sin_ticks()
+    res = _corrida_con_nivel_en_59000(velas, np.array([], dtype='datetime64[ns]'), np.array([]))
+    assert res['horas_sin_ticks'] == 3
+    assert res['operaciones'].iloc[0]['precio_apertura'] == 59000.0
+
+
+def _hora_con_el_minuto_30_sin_ticks(con_vela_m1: bool):
+    """Una hora con ticks planos en 60.000 salvo el minuto 30, que no tiene ticks. Su vela M1 (si está) baja a 58.800
+    y vuelve a 60.000, y la H1 la incluye."""
+    hora = pd.date_range(INICIO, periods=1, freq='h')
+    velas = pd.DataFrame({'Open': [60000.0], 'High': [60000.0], 'Low': [58800.0], 'Close': [60000.0]}, index=hora)
+    minutos = pd.date_range(INICIO, periods=60, freq='min')
+    fechas = minutos.delete(30).to_numpy().astype('datetime64[ns]')
+    m1 = pd.DataFrame({'DateTime': minutos, 'Open': 60000.0, 'High': 60000.0, 'Low': 60000.0, 'Close': 60000.0})
+    m1.loc[30, 'Low'] = 58800.0
+    if not con_vela_m1:
+        m1 = m1.drop(index=30)
+    return velas, fechas, np.full(len(fechas), 60000.0), r.Minutos(m1)
+
+
+def test_un_minuto_sin_ticks_se_recorre_como_su_vela_m1():
+    velas, fechas, bid, minutos = _hora_con_el_minuto_30_sin_ticks(con_vela_m1=True)
+    res = _corrida_con_nivel_en_59000(velas, fechas, bid, minutos)
+    assert (res['horas_sin_ticks'], res['minutos_sin_ticks']) == (0, 1)
+    compra = res['operaciones'].iloc[0]
+    assert (compra['soporte'], compra['precio_apertura']) == (59000.0, 59000.0)  # la baja del minuto sin ticks se vio
+    assert len(res['curva']) == 1
+
+
+def test_un_minuto_sin_ticks_y_sin_vela_m1_se_une_con_un_salto():
+    velas, fechas, bid, minutos = _hora_con_el_minuto_30_sin_ticks(con_vela_m1=False)
+    res = _corrida_con_nivel_en_59000(velas, fechas, bid, minutos)
+    assert res['minutos_sin_ticks'] == 0
+    assert res['operaciones'].empty  # no hay nada que recorrer: el precio sigue en 60.000 antes y después

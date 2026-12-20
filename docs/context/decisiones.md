@@ -1367,6 +1367,16 @@ Pre-registro: (1) cada configuración se compara contra la actual (`A`=3, `facto
 
 **Descartado:** medir en un solo recorrido continuo de 6 meses (una sola trayectoria: un caso en vez de seis y la diferencia se acumula); usar solo la hipótesis de la demo (no dice nada del orden entre hipótesis que cambian niveles).
 
+**Resultado (2026-12-18, 240 casos: 40 hipótesis por 6 meses; `X5/verificaciones_v5/A3/A3_resultados.md`):** `A` mínimo = 3. Con `A0` de 3 para arriba: Spearman 0,998 o más, 0 pares invertidos con brecha de 50 USD por mes y elegir la mejor en minutos no cuesta nada contra ticks. Con `A0` = 1 y 2 hay 2 pares al revés (los dos con una hipótesis de `A` = 2), así que no cumple. El sesgo por caso va de 53 USD con `A` = 1 y 45 con `A` = 2 a 11 con `A` = 3 y menos de 8 desde 4. El mínimo queda en la ficha (`a_minimo`, `X5V5_activos.py`); es el `A` de la demo, así que H_0 de `[X5V5-B4]` no necesita una versión con otro `A`. El revisor de hipótesis de `[X5V5-B1]` rechaza las de `A` menor.
+
+**Abierto:** el motor con minutos solo donde hace falta difiere del de minutos siempre en 1 de 240 casos (`cerca_A15_4`, marzo: 13 USD). No cambia el `A` mínimo; hay que ver si es un umbral que el atajo no ve cuando los niveles cambian.
+
+## 2026-12-20 — X5V5-A3: donde faltan ticks se usa el nivel de arriba (hora > minutos > ticks)
+
+**Decisión (Mauricio):** el orden de niveles es hora > minuto > ticks, y se baja solo si hace falta. Si el nivel que se necesita no existe, se asume el camino de la vela: cierre mayor o igual que apertura, O-L-H-C; cierre menor, O-H-L-C.
+
+**Qué cambió:** `MotorSobreTicks` saltaba una hora sin ticks (no compraba ni tocaba stops en esa hora). Ahora esa hora la procesa el motor de minutos (`Simulador.vela`): minutos solo si el orden cambia el resultado y los hay; si no, la vela H1 con su dirección. Al volver los ticks, el primer tramo parte del último precio visto y no del último tick anterior. La misma regla vale de minutos a ticks: un minuto sin ticks pero con vela M1 se recorre como esa vela (`_recorrer_hora`; `Minutos.fechas` es nuevo en `X4_v4_recolector.py`, solo un atributo). Un minuto sin ticks y sin vela M1 no tiene nada que recorrer: el primer tick que sigue lo une con un salto. El resultado trae `horas_sin_ticks` y `minutos_sin_ticks`; `comparar` avisa si son mayores que 0. Con niveles fijos y en BTCUSD 2026-01 a 2026-06-18 no cambia nada: las 4.056 velas tienen ticks y las velas M1 coinciden con los ticks al centavo (243.288 minutos; ningún minuto con vela M1 y sin ticks; 72 minutos sin ninguno de los dos, en 7 horas, que se unen con un salto). Marzo repetido: ticks 195,2 igual que antes. Pruebas en `tests/test_x5v5_ticks.py` (fallan con el comportamiento anterior).
+
 ## 2026-12-18 — X5V5-A4: la fila `t` de `S_t` trae lo de `t`, el motor lee la anterior
 
 **Decisión (Mauricio):** en la tabla `S_t`, lo del instante `t` es lo del instante `t` (OHLC de la vela `t` e indicadores con su cierre). El atraso de una vela va en el proceso: el motor, al abrir `ts`, toma la última fila anterior a `ts` (`Motor._fila_mercado`), o sea la vela ya cerrada. Antes la tabla traía la fila ya desplazada.

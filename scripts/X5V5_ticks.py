@@ -52,7 +52,18 @@ PROCESOS = 4  # con 5 años de minutos cada proceso ocupa cerca de 1 GB
 
 class MotorSobreTicks(Motor):
     """El `Motor` operando sobre ticks. Cada hora llama a la política con el mismo `Estado` que en minutos (sale de las
-    velas H1, no de los ticks), recorre los ticks de esa hora y la anota igual."""
+    velas H1, no de los ticks), recorre los ticks de esa hora y la anota igual.
+
+    Donde faltan ticks se sube de nivel con la misma regla (hora > minuto > ticks): una hora sin ticks la procesa el motor
+    de minutos (minutos solo si el orden dentro de la hora cambia el resultado y los hay; si no, la vela H1), y un
+    minuto sin ticks pero con vela M1 se recorre como esa vela. Toda vela se recorre según su dirección (cierre mayor o
+    igual que apertura: O-L-H-C; menor: O-H-L-C). `horas_sin_ticks` y `minutos_sin_ticks` cuentan cuántas veces pasó.
+    Un minuto sin ticks y sin vela M1 no tiene nada que recorrer: el primer tick que sigue lo une con un salto."""
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.horas_sin_ticks = 0
+        self.minutos_sin_ticks = 0
 
     def _umbrales(self, precio: float) -> tuple:
         """(U, N): un tick `q` puede cambiar algo solo si `q >= U` o `q <= N`. Entre los dos no hace nada.
@@ -101,7 +112,7 @@ class MotorSobreTicks(Motor):
         ini = np.searchsorted(fechas, horas, side='left')
         fin = np.searchsorted(fechas, horas + np.timedelta64(1, 'h'), side='left')
         columnas = velas[['Open', 'High', 'Low', 'Close']].to_numpy().tolist()
-        ultimo = float(bid[0])  # último precio visto
+        ultimo = float(bid[0]) if len(bid) else float(columnas[0][0])  # último precio visto
         for ts, i, f, (o, h, l, c) in zip(velas.index, ini, fin, columnas):
             if self.politica is not None:
                 self._aplicar(self.politica(self._estado(ts)), ts, o)
@@ -109,12 +120,39 @@ class MotorSobreTicks(Motor):
                 if self._maximo_previo is None or o > self._maximo_previo:
                     self._decidir(o, o)
                 self._maximo_previo = h
-                ultimo = self._recorrer(ts, bid, int(i), int(f), ultimo, atajo)
-            self._anotar_cuenta(ts, c)
+                ultimo = self._recorrer_hora(ts, bid, fechas, int(i), int(f), ultimo, atajo, (o, h, l, c))
+                self._anotar_cuenta(ts, c)
+            else:
+                self.horas_sin_ticks += 1
+                r.Simulador.vela(self, ts, o, h, l, c)  # decide, baja a minutos si hace falta y anota la cuenta
+                ultimo = c
             self._cerrar_hora(ts, h, l, c)
             if self.terminado:
                 break
-        return self.resultado(self._precio)
+        return {**self.resultado(self._precio), 'horas_sin_ticks': self.horas_sin_ticks,
+                'minutos_sin_ticks': self.minutos_sin_ticks}
+
+    def _recorrer_hora(self, ts, bid: np.ndarray, fechas: np.ndarray, i: int, f: int, ultimo: float, atajo: bool,
+                       vela: tuple) -> float:
+        """Los ticks de la hora `ts` (`bid[i:f]`). Un minuto con vela M1 y sin ticks se recorre como esa vela."""
+        tramo = self.minutos.por_hora.get(ts) if self.minutos is not None else None
+        if tramo is None:
+            return self._recorrer(ts, bid, i, f, ultimo, atajo)
+        minutos = self.minutos.fechas[tramo[0]:tramo[1]]
+        desde = np.searchsorted(fechas, minutos, side='left')
+        huecos = np.flatnonzero(desde == np.searchsorted(fechas, minutos + np.timedelta64(1, 'm'), side='left'))
+        if not huecos.size:
+            return self._recorrer(ts, bid, i, f, ultimo, atajo)
+        bloque = self.minutos.bloque(dict(zip(('Open', 'High', 'Low', 'Close'), vela)), ts).to_numpy()
+        cursor = i
+        for k in huecos:
+            if desde[k] > cursor:
+                ultimo = self._recorrer(ts, bid, cursor, int(desde[k]), ultimo, atajo)
+                cursor = int(desde[k])
+            self.minutos_sin_ticks += 1
+            self._paso(ts, *bloque[k])
+            ultimo = float(bloque[k][3])
+        return self._recorrer(ts, bid, cursor, f, ultimo, atajo) if f > cursor else ultimo
 
     def _recorrer(self, ts, bid: np.ndarray, i: int, f: int, ultimo: float, atajo: bool) -> float:
         u, nivel = self._umbrales(ultimo)
@@ -130,7 +168,7 @@ class MotorSobreTicks(Motor):
                     j += BLOQUE
                 if j >= f:
                     break
-            precio, previo = float(bid[j]), float(bid[max(j - 1, 0)])
+            precio, previo = float(bid[j]), (ultimo if j == i else float(bid[j - 1]))
             if precio < previo:
                 self._bajar(ts, previo, precio)
             else:
@@ -236,6 +274,9 @@ def correr_caso(datos: Datos, h: Hipotesis, ini: pd.Timestamp, fin: pd.Timestamp
                      f'cerradas_{nombre}': int(res['operaciones']['ts_cierre'].notna().sum()),
                      f'max_oa_{nombre}': res['max_oa'], f'tope_{nombre}': res['tope_activado'],
                      f'quemada_{nombre}': res['ts_quemado'] is not None, f'seg_{nombre}': time.time() - t0})
+        if nombre == 'ticks':
+            fila['horas_sin_ticks'] = res['horas_sin_ticks']
+            fila['minutos_sin_ticks'] = res['minutos_sin_ticks']
     return fila
 
 
@@ -249,7 +290,9 @@ def comparar(datos: Datos, h: Hipotesis, desde=None, hasta=None, fabrica_politic
         f = filas[-1]
         print(f'  {mes}: minutos {f["resultado_minutos"]:>9.1f}  ticks {f["resultado_ticks"]:>9.1f}  '
               f'diferencia {f["resultado_minutos"] - f["resultado_ticks"]:>+8.1f}  '
-              f'cerradas {f["cerradas_minutos"]}/{f["cerradas_ticks"]}  ({f["seg_ticks"]:.0f} s con ticks)', flush=True)
+              f'cerradas {f["cerradas_minutos"]}/{f["cerradas_ticks"]}  ({f["seg_ticks"]:.0f} s con ticks)'
+              + (f'  [{f["horas_sin_ticks"]} horas sin ticks]' if f['horas_sin_ticks'] else '')
+              + (f'  [{f["minutos_sin_ticks"]} minutos sin ticks]' if f['minutos_sin_ticks'] else ''), flush=True)
     return pd.DataFrame(filas)
 
 

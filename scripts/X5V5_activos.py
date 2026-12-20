@@ -37,6 +37,7 @@ class Ficha:
     inicio: str              # primera fecha que usa el loop (inclusive)
     reservado_desde: str     # el loop aprende con las velas anteriores; desde aquí es el tramo para validar
     ticks_desde: str         # primer día con ticks en `Data_ticks/` (control del motor, `[X5V5-A3]`)
+    a_minimo: float          # `A` más bajo al que se le cree al motor: con menos, el orden entre hipótesis contra ticks no se sostiene
     opera: str               # '24/7' o 'sesion'
     spread_compra_usd: float # costo estimado de comprar, en USD de precio por compra (solo para la estimación de costo)
     umbral_aviso_usd: float  # mejora del valor final sobre la mejor vigente que justifica un aviso (`[X5V5-D3]`)
@@ -50,6 +51,9 @@ FICHAS = {
         # datos nuevos (plan x5v5_plan.md, apartado 9).
         reservado_desde='2026-06-19',
         ticks_desde='2026-01-01',
+        # Medido contra ticks en 40 hipótesis por 6 meses (`X5/verificaciones_v5/A3/A3_resultados.md`, 2026-12-18): con
+        # `A` >= 3 el orden entre hipótesis es el mismo en minutos y en ticks; con `A` = 2 hay pares al revés.
+        a_minimo=3.0,
         opera='24/7',
         # En la demo el precio de compra salió +4,48 USD sobre el soporte en 51 de 70 compras (448 puntos de spread,
         # X5/verificaciones_v4/P6_resultados.md). El simulador opera con spread 0.

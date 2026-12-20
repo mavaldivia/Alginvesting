@@ -26,7 +26,7 @@ El sistema está organizado en 5 módulos (X0→X4):
 
 ## X5 v5: loop autónomo de hipótesis por activo (foco actual)
 
-Un loop por activo que formula una hipótesis, la prueba en todo el periodo con 3.000 USD simulados, aprende y sigue solo. Parte con BTCUSD y no envía órdenes reales. Plan en [`docs/plans/x5v5_plan.md`](docs/plans/x5v5_plan.md); ítems en [`docs/tracking/todos.md`](docs/tracking/todos.md), sección X5_V5. Estado: planificado; ya están la ficha por activo y la revisión de datos (`[X5V5-A1]`) y el motor que corre la hipótesis como política (`[X5V5-A2]`) y su referencia sobre ticks para fijar el `A` mínimo (`[X5V5-A3]`, medición en curso) y la tabla de estado `S_t` con precios, X3 y X2 (`[X5V5-A4]`) y el generador de niveles, donde la hipótesis reparte los N entre el mínimo y el máximo vistos (`[X5V5-A5]`), el resto sin código todavía.
+Un loop por activo que formula una hipótesis, la prueba en todo el periodo con 3.000 USD simulados, aprende y sigue solo. Parte con BTCUSD y no envía órdenes reales. Plan en [`docs/plans/x5v5_plan.md`](docs/plans/x5v5_plan.md); ítems en [`docs/tracking/todos.md`](docs/tracking/todos.md), sección X5_V5. Estado: planificado; ya están la ficha por activo y la revisión de datos (`[X5V5-A1]`) y el motor que corre la hipótesis como política (`[X5V5-A2]`) y su referencia sobre ticks, que fijó el `A` mínimo en 3 para BTCUSD (`[X5V5-A3]`) y la tabla de estado `S_t` con precios, X3 y X2 (`[X5V5-A4]`) y el generador de niveles, donde la hipótesis reparte los N entre el mínimo y el máximo vistos (`[X5V5-A5]`), el resto sin código todavía.
 
 | Fase | Qué logra |
 |---|---|
@@ -271,7 +271,7 @@ python scripts/X5V5_estado.py revisar BTCUSD
 # Una hipótesis de X5 v5 en minutos y en ticks, mes a mes (ticks desde 2026-01-01; tarda unos 20 a 120 s por mes)
 python scripts/X5V5_ticks.py comparar --activo BTCUSD --niveles grilla --n 180 --delta-h 24 --a 3
 
-# Medición de [X5V5-A3]: 40 hipótesis por 6 meses contra ticks (cerca de una hora, 4 procesos de ~1 GB)
+# Medición de [X5V5-A3]: 40 hipótesis por 6 meses contra ticks (cerca de una hora, 4 procesos de ~1 GB); resultados en X5/verificaciones_v5/A3/A3_resultados.md
 python scripts/X5V5_ticks.py medir --activo BTCUSD --salida X5/verificaciones_v5/A3
 
 # Demo del tope de OA: X1 con la consola guardada, y el zip para entregar a Claude
@@ -288,6 +288,7 @@ python scripts/X2_fundamentals.py --forzar
 ---
 
 ## Changelog
+- **2026-12-20** — feat(x5-v5): A mínimo de 3 medido contra ticks y regla hora > minuto > ticks donde faltan ticks (A3)
 - **2026-12-18** — feat(x5-v5): generador de niveles donde la hipótesis reparte los N y las OA cuentan dentro de N (A5)
 - **2026-12-18** — feat(x5-v5): tabla de estado S_t con precios, X3 y X2 (media de 7 días, sin mirar el futuro) y el motor lee la fila anterior (A4)
 - **2026-12-18** — feat(x5-v5): motor sobre ticks con niveles que cambian y tope, y criterio del A mínimo fijado (A3, medición en curso)
