@@ -3234,3 +3234,9 @@ Claude: 24 pruebas nuevas (376 en la suite): archivos idénticos entre corridas 
 Claude: B2 pasó a `done.md`; actualizó `todos.md`, el plan, `CLAUDE.md`, `decisiones.md` y el grafo. Todavía no hay H000 en `X5/v5/hipotesis/`.
 Mauricio: invocó `/guardar`.
 (Cierre: 2026-12-20 13:20)
+
+## SECCIÓN 402
+Mauricio: pidió `/todos main` y eligió el ítem 1 de la sección X5_V5: `[X5V5-B3]` Métricas y criterio provisorio (v0).
+Claude: mostró los 3 próximos (B3, B4, D1; 18 pendientes), verificó que `[X5V5-B2]` estaba cerrado en `done.md` y mostró la labor de Claude. Implementó `scripts/X5V5_metricas.py`: `calcular` (puro), `de_corrida` (solo el aprendizaje, nunca `reservado/`) e `historial`. Calcula valor final, peor caída con duración y recuperación, resultado por año, máximo de OA, compras, costo de spread, nivel de riesgo con zona y cuenta quemada. Criterio v0 con versión (`CRITERIOS`): mejor = mayor valor final sin quemar y frontera con `X5V4_objetivo.frontera`. Línea de comandos `--activo/--criterio`.
+Claude: el máximo de OA por eventos dio 14 contra 10 del simulador (los eventos traen la hora, no el minuto), así que quedó el de la curva al cierre de cada hora. 25 pruebas en `tests/test_x5v5_metricas.py` (curvas inventadas con resultado a mano, criterio, una corrida sintética de B2 y que no se abre el reservado), 401 en toda la suite. Movió B3 a `done.md`, anotó la decisión en `decisiones.md`, sumó el script a `CLAUDE.md` y actualizó el grafo. Lo que sigue es B4 (H_0 de BTCUSD).
+(Cierre: 2026-12-20 13:27)

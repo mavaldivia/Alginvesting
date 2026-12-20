@@ -14,7 +14,7 @@
 
 > **Documento**: encargo de Mauricio y diseño en [`docs/plans/x5v5_plan.md`](../plans/x5v5_plan.md) (decisiones en el apartado 9, qué existe y qué falta en el 10, arquitectura en el 11, panel en el 12).
 > **Qué se busca**: un loop por activo que formule una hipótesis, la pruebe en todo el periodo con 3.000 USD, aprenda y siga solo. Mauricio lo mira desde Orca y desde un panel. Solo simulación: no envía órdenes reales. Parte con BTCUSD.
-> **Se resuelve en orden secuencial** (A1, A2, …); cada ítem lleva `[dep: ...]`. **A1 a A6, B1 y B2 ya están hechos (en `done.md`), el resto está planificado**. Lo que ya tiene evidencia es lo heredado de X5_V4: el simulador, la receta de órdenes y su comparación con ticks.
+> **Se resuelve en orden secuencial** (A1, A2, …); cada ítem lleva `[dep: ...]`. **A1 a A6 y B1 a B3 ya están hechos (en `done.md`), el resto está planificado**. Lo que ya tiene evidencia es lo heredado de X5_V4: el simulador, la receta de órdenes y su comparación con ticks.
 > **Decisiones (Mauricio, 2026-12-17)**: panel en una página privada de claude.ai; se reserva el último 10 % (el loop aprende hasta el 2026-06-18 y el tramo reservado parte el 2026-06-19); criterio provisorio = valor final y peor caída, el definitivo se define en `[X5V5-D5]`; datos: cada corrida usa los que haya hasta la última vela y, si se actualizan, la siguiente toma los nuevos.
 > **Pruebas de aceptación**: PA1 a PA5 son los cinco puntos del apartado 8 del encargo, en orden.
 > **Dos bloques (2026-12-20, Mauricio)**: los ítems tienen que apuntar a construir el loop. El Bloque 1 son los que lo construyen directo (B2 a B4, D1 a D6) y va primero; el Bloque 2 es lo que lo rodea (panel, Orca, otros activos, prueba final, etapa 2 y opcional) y va después. Nada se quitó, solo cambió el orden. Dos `[dep: ...]` cruzan de un bloque al otro: `[X5V5-D2]` pide `[X5V5-C2]` y `[X5V5-D4]` pide `[X5V5-E1]`.
@@ -23,8 +23,6 @@
 
 **Fase B — Una corrida completa**
 
-- [ ] [NW] **[X5V5-B3] Métricas y criterio provisorio (v0)**: por hipótesis: valor final, peor caída desde el máximo (contando los 3.000 iniciales), cuánto duró y si se recuperó o seguía abajo al corte, resultado por año, máximo de OA, compras, costo estimado por spread (en la demo, 4,48 USD de precio por compra en BTCUSD) y nivel de riesgo. Mejor provisoria: mayor valor final al 2026-06-18 sin quemar la cuenta, junto con las que ninguna otra supera en valor final y peor caída a la vez. El criterio lleva versión y cambiarlo recalcula el historial sin repetir corridas. Se verifica con curvas inventadas de resultado conocido. (I:9 C:3 H:9 → 3.00) [dep: X5V5-B2]
-  - Claude: implementar con `frontera` de `X5V4_objetivo.py` y probar.
 - [ ] [NW] **[X5V5-B4] H_0 de BTCUSD**: grilla equidistante de 180 niveles entre el mínimo y el máximo conocidos, `Δ` de 24 horas y los parámetros de la demo fijos (`A` 3, `factor_B` 0,5, `PERDIDA_MAX` 250, `NIVEL_RIESGO` 10). `[X5V5-A3]` fijó el `A` mínimo en 3 (el de la demo), así que no hace falta otra versión de H_0. Queda la primera corrida completa. Se verifica: sin errores, curva de todo el periodo y métricas que calzan con una cuenta hecha a mano sobre las operaciones. (I:9 C:2 H:9 → 4.50) [dep: X5V5-B3, X5V5-A3]
   - Claude: correr y explicar en qué años gana y en cuáles pierde.
 

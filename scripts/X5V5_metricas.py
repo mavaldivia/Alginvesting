@@ -1,0 +1,178 @@
+"""
+X5V5_metricas.py
+
+Métricas de cada hipótesis y criterio provisorio de "mejor" de X5 v5 (`[X5V5-B3]`).
+
+    caffeinate -i python scripts/X5V5_metricas.py --activo BTCUSD [--criterio 0]
+
+Las métricas salen de lo que `X5V5_correr` dejó guardado (`curva.parquet`, `eventos.parquet` y `corrida.json`), solo del
+tramo de aprendizaje: la carpeta `reservado/` no se abre aquí. `calcular` no lee nada: recibe las tablas, así que sirve
+igual para el tramo reservado cuando la validación (`[X5V5-D6]`) pase esas tablas a propósito.
+
+Por hipótesis:
+  - `valor_final` y `resultado` (valor final menos los 3.000 iniciales) al último dato del tramo.
+  - `peor_caida`: la mayor caída del valor de la cuenta respecto de su máximo, como fracción, con los 3.000 iniciales
+    contando como el primer máximo. `caida_dias` cuenta desde el último momento en el máximo hasta que lo recuperó, o
+    hasta el corte si no lo recuperó (`recuperada` False). Es la caída de esa peor racha, no la de cualquier otra.
+  - `por_anio`: cuánto cambió el valor en cada año calendario (el primero parte de los 3.000, el último llega al corte).
+  - `max_oa` (más Órdenes Abiertas al cierre de una hora: los eventos traen la hora y no el minuto, así que dentro de
+    una misma hora no se puede ordenar una compra contra un cierre; el simulador puede haber llegado a una más dentro
+    de la hora), `compras` y `costo_spread_usd` (compras × spread de compra de la ficha × unidades por OA: el simulador
+    opera con spread 0).
+  - `nivel_riesgo` con su `zona` (colores de `config.py`) y `en_juego_max`: la mayor fracción de la cuenta que se
+    perdería si todas las OA del momento llegaran a su `PERDIDA_MAX` (el tope de OA es el límite de esa fracción).
+  - `quemada`: el valor de la cuenta llegó a 0 o menos.
+
+Criterio (con versión): el v0 da por mejor la hipótesis de mayor `valor_final` entre las que no se quemaron, y junto con
+ella muestra la frontera: las que ninguna otra supera a la vez en valor final y peor caída (`frontera` de
+`X5V4_objetivo`). Cambiar de criterio es agregar una versión a `CRITERIOS` y volver a evaluar: las métricas se leen de
+lo guardado, no hay que repetir ninguna corrida.
+"""
+
+import argparse
+import json
+import sys
+from pathlib import Path
+from typing import NamedTuple
+
+import numpy as np
+import pandas as pd
+
+import config as gc
+import X5V4_objetivo as objetivo
+import X5V5_activos as activos
+
+CAPITAL = 3000.0
+VERSION_CRITERIO = 0
+ZONAS = ((14, 'verde'), (21, 'amarilla'), (100, 'roja'))  # hasta qué `NIVEL_RIESGO` llega cada zona (tabla de config.py)
+
+
+def zona(nivel_riesgo: int) -> str:
+    return next(nombre for tope, nombre in ZONAS if nivel_riesgo <= tope)
+
+
+def _peor_caida(ts: pd.Series, valor: np.ndarray, capital: float) -> dict:
+    maximo = np.maximum.accumulate(np.maximum(valor, capital))
+    caida = 1 - valor / maximo
+    k = int(np.argmax(caida))
+    if caida[k] <= 0:
+        return {'peor_caida': 0.0, 'peor_caida_usd': 0.0, 'caida_pico': None, 'caida_minimo': None, 'caida_fin': None,
+                'caida_dias': 0.0, 'recuperada': True}
+    pico = maximo[k]
+    antes = np.flatnonzero(valor[:k + 1] >= pico)
+    i_pico = int(antes[-1]) if len(antes) else 0   # si nunca llegó al máximo, la racha parte con la cuenta
+    despues = np.flatnonzero(valor[k + 1:] >= pico)
+    i_fin = k + 1 + int(despues[0]) if len(despues) else None
+    fin = ts.iloc[i_fin] if i_fin is not None else ts.iloc[-1]
+    return {'peor_caida': float(caida[k]), 'peor_caida_usd': float(pico - valor[k]), 'caida_pico': ts.iloc[i_pico],
+            'caida_minimo': ts.iloc[k], 'caida_fin': ts.iloc[i_fin] if i_fin is not None else None,
+            'caida_dias': round((fin - ts.iloc[i_pico]) / pd.Timedelta(days=1), 2), 'recuperada': i_fin is not None}
+
+
+def calcular(curva: pd.DataFrame, eventos: pd.DataFrame, *, nivel_riesgo: int, spread_compra_usd: float,
+             unidades_por_oa: float, perdida_por_oa: float = 1.0, capital: float = CAPITAL, quemada: bool = False) -> dict:
+    """Métricas de una cuenta a partir de su `curva` (ts, valor, n_oa, perdida_max) y sus `eventos` (ts, evento).
+    `unidades_por_oa`: unidades del activo por OA; `perdida_por_oa`: cuánto pesa una OA en `PERDIDA_MAX` (lote / lote mínimo)."""
+    valor = curva['valor'].to_numpy(float)
+    ts = curva['ts'].reset_index(drop=True)
+    fin_de_anio = pd.Series(valor).groupby(ts.dt.year.to_numpy()).last()
+    por_anio = fin_de_anio.diff().fillna(fin_de_anio.iloc[0] - capital)
+    en_juego = curva['n_oa'] * curva['perdida_max'] * perdida_por_oa / curva['valor'].where(curva['valor'] > 0)
+    compras = int((eventos['evento'] == 'compra').sum())
+    return {
+        'valor_final': float(valor[-1]), 'resultado': float(valor[-1] - capital),
+        **_peor_caida(ts, valor, capital),
+        'por_anio': {int(a): float(x) for a, x in por_anio.items()},
+        'max_oa': int(curva['n_oa'].max()), 'compras': compras,
+        'costo_spread_usd': compras * spread_compra_usd * unidades_por_oa,
+        'nivel_riesgo': nivel_riesgo, 'zona': zona(nivel_riesgo), 'en_juego_max': float(en_juego.max(skipna=True)),
+        'quemada': bool(quemada or valor.min() <= 0),
+        'hasta': ts.iloc[-1],
+    }
+
+
+def de_corrida(carpeta: Path) -> dict:
+    """Métricas de una corrida guardada, solo del tramo de aprendizaje."""
+    carpeta = Path(carpeta)
+    corrida = json.loads((carpeta / 'corrida.json').read_text(encoding='utf-8'))
+    activo = corrida['activo']
+    return calcular(
+        pd.read_parquet(carpeta / 'curva.parquet'), pd.read_parquet(carpeta / 'eventos.parquet'),
+        nivel_riesgo=corrida['partida']['nivel_riesgo'], spread_compra_usd=activos.ficha_de(activo).spread_compra_usd,
+        unidades_por_oa=gc.LOTAJES[activo] * gc.UNITS[activo], perdida_por_oa=gc.LOTAJES[activo] / gc.MIN_LOTAJES[activo],
+        capital=corrida['partida']['capital'], quemada=corrida['ts_quemado'] is not None)
+
+
+def historial(activo: str, destino: Path = gc.CARPETA_X5_V5) -> dict:
+    """{hipótesis: métricas} de todas las corridas completas del activo (las que se están armando no cuentan)."""
+    raiz = Path(destino) / activo
+    corridas = sorted(p for p in raiz.iterdir() if p.is_dir() and not p.name.startswith('.') and (p / 'corrida.json').exists()) \
+        if raiz.exists() else []
+    return {p.name: de_corrida(p) for p in corridas}
+
+
+# ─── Criterio ────────────────────────────────────────────────────────────────────────────────────
+
+class Evaluacion(NamedTuple):
+    version: int
+    mejor: str | None        # None si ninguna hipótesis sobrevivió
+    frontera: list           # de menos a más caída
+    quemadas: list           # no compiten
+
+
+def criterio_v0(tabla: pd.DataFrame) -> tuple:
+    """Mayor valor final sin quemar la cuenta (a igual valor, menos caída) y la frontera de valor final y peor caída."""
+    vivas = tabla[~tabla['quemada']].sort_index()
+    if vivas.empty:
+        return None, []
+    mejor = vivas.sort_values(['valor_final', 'peor_caida'], ascending=[False, True], kind='stable').index[0]
+    return mejor, list(objetivo.frontera(vivas, riesgo='peor_caida', ganancia='valor_final').index)
+
+
+CRITERIOS = {0: criterio_v0}
+
+
+def evaluar(metricas: dict, version: int = VERSION_CRITERIO) -> Evaluacion:
+    """Aplica el criterio `version` a {hipótesis: métricas}. Con otra versión se recalcula sin repetir corridas."""
+    tabla = pd.DataFrame({h: {c: m[c] for c in ('valor_final', 'peor_caida', 'quemada')} for h, m in metricas.items()}).T
+    tabla['quemada'] = tabla['quemada'].astype(bool)
+    tabla[['valor_final', 'peor_caida']] = tabla[['valor_final', 'peor_caida']].astype(float)
+    mejor, frontera = CRITERIOS[version](tabla)
+    return Evaluacion(version, mejor, frontera, sorted(tabla.index[tabla['quemada']]))
+
+
+# ─── Línea de comandos ───────────────────────────────────────────────────────────────────────────
+
+def _tabla(metricas: dict, ev: Evaluacion) -> str:
+    cab = f'{"hipótesis":<10}{"valor final":>13}{"peor caída":>12}{"días":>8}{"recup.":>8}{"max OA":>8}{"compras":>9}' \
+          f'{"costo USD":>11}{"riesgo":>14}  nota'
+    filas = [cab]
+    for h, m in sorted(metricas.items(), key=lambda x: -x[1]['valor_final']):
+        nota = ' '.join(n for n, c in (('mejor', h == ev.mejor), ('frontera', h in ev.frontera), ('quemada', h in ev.quemadas)) if c)
+        filas.append(f'{h:<10}{m["valor_final"]:>13,.2f}{m["peor_caida"]:>11.1%}{m["caida_dias"]:>9.1f}'
+                     f'{"sí" if m["recuperada"] else "no":>8}{m["max_oa"]:>8}{m["compras"]:>9}{m["costo_spread_usd"]:>11.2f}'
+                     f'{m["nivel_riesgo"]:>8} {m["zona"]:<5}  {nota}')
+    return '\n'.join(filas)
+
+
+def main(argv=None) -> int:
+    ap = argparse.ArgumentParser(description='Métricas de las hipótesis de un activo y cuál es la mejor.')
+    ap.add_argument('--activo', default='BTCUSD')
+    ap.add_argument('--criterio', type=int, default=VERSION_CRITERIO, help='versión del criterio')
+    ap.add_argument('--destino', type=Path, default=gc.CARPETA_X5_V5)
+    args = ap.parse_args(argv)
+    if args.criterio not in CRITERIOS:
+        print(f'No existe el criterio {args.criterio}; hay: {sorted(CRITERIOS)}', file=sys.stderr)
+        return 1
+    metricas = historial(args.activo, args.destino)
+    if not metricas:
+        print(f'{args.activo}: no hay corridas en {Path(args.destino) / args.activo}')
+        return 0
+    ev = evaluar(metricas, args.criterio)
+    print(f'{args.activo}, criterio v{ev.version}, solo tramo de aprendizaje (hasta {max(m["hasta"] for m in metricas.values())})')
+    print(_tabla(metricas, ev))
+    return 0
+
+
+if __name__ == '__main__':
+    sys.exit(main())

@@ -1433,3 +1433,15 @@ Pre-registro: (1) cada configuración se compara contra la actual (`A`=3, `facto
 **Errores:** un error técnico (excepción de la política, `FueraDeLimites`) deja `{ACTIVO}/errores/{H}_{fecha}.json` con la traza y la hora simulada, y ninguna carpeta de corrida. Ctrl-C limpia y no cuenta como error. Una cuenta quemada o con pérdidas es una corrida completa: es un mal resultado, no un error.
 
 **Descartado:** guardar por lotes como `X5V4_recolectar.py` (una corrida dura 33 s y el renombre de carpeta da la misma garantía con menos piezas); sumar columnas a `Motor` para registrar exposición y niveles (un `Grabador` en `X5V5_correr.py` los toma sin tocar el motor de `[X5V5-A2]`); calcular el tope con `config.TOPE_OA_FRACCION` (lo sube Mauricio en la demo y movería las hipótesis ya corridas, como el nivel de riesgo en `[X5V5-B1]`). No quedan los eventos de poner y sacar OE: el simulador no los anota; los cambios de niveles y el motivo de cada O0 están en `actualizaciones`.
+
+## 2026-12-20 — X5V5-B3: las métricas se leen de lo guardado, el criterio lleva versión y el máximo de OA sale de la curva
+
+**Cómo (implementación):** `X5V5_metricas.py`. `calcular` recibe las tablas y no lee nada; `de_corrida` las toma de `curva.parquet`, `eventos.parquet` y `corrida.json` de una corrida, solo del aprendizaje (la carpeta `reservado/` no se abre, hay una prueba que lo vigila). Como `calcular` es puro, la validación (`[X5V5-D6]`) puede pasarle las tablas del reservado a propósito. Nada se guarda aparte: son 43.000 filas por corrida y se recalcula en el momento, así que cambiar de criterio no necesita repetir corridas ni migrar archivos.
+
+**Criterio:** `CRITERIOS = {0: criterio_v0}`. v0 = mayor `valor_final` entre las no quemadas (a igual valor, menos caída) y la `frontera` de `X5V4_objetivo` sobre valor final y peor caída. Las quemadas no compiten ni entran a la frontera. `[X5V5-D5]` agrega la versión 1 sin tocar la 0.
+
+**Peor caída:** fracción desde el máximo corrido con los 3.000 iniciales como primer máximo (la misma de la columna `caida` de B2, y una prueba lo comprueba). Se elige la racha de mayor porcentaje, no la de mayor USD. Una racha dura desde la última vez que estuvo en el máximo hasta que lo recupera; si no lo recupera, hasta el corte.
+
+**Máximo de OA:** sale de la curva, al cierre de cada hora. Se probó con los eventos (compra suma, cierre resta) y da 14 contra 10 del simulador, porque los eventos traen la hora y no el minuto: una compra y un cierre de la misma hora no se pueden ordenar. La curva nunca pasa al del simulador (se prueba) y puede quedar una OA abajo si el pico fue dentro de la hora.
+
+**Descartado:** guardar `metricas.json` en cada corrida (el manifiesto lista la huella de cada archivo y un archivo derivado que se desactualiza con cada criterio no aporta); agregar a la curva el máximo de OA por hora (cambia el formato de B2 por una diferencia de una OA); mezclar valor final y caída en un solo número (queda para `[X5V5-D5]`, con las 20 primeras hipótesis a la vista).
