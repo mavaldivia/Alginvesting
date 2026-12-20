@@ -1,0 +1,255 @@
+"""
+[X5V5-C1] Datos del panel (scripts/X5V5_panel.py).
+
+Corridas guardadas a mano (curva, eventos, corrida.json y memoria.json) con el resultado conocido: los archivos del panel
+traen las mismas cifras que `X5V5_metricas`, una curva por día sin huecos, el texto de la memoria y nada del tramo
+reservado; un componente nuevo en `COMPONENTES` aparece solo.
+
+    conda run -n revenAI python -m pytest tests/test_x5v5_panel.py -q
+"""
+
+import json
+import sys
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+import pytest
+
+sys.path.insert(0, str(Path(__file__).parent.parent / 'scripts'))
+
+import X5V5_metricas as mt  # noqa: E402
+import X5V5_panel as pn  # noqa: E402
+
+HORAS = 24 * 40
+
+
+def guardar(raiz: Path, hipotesis: str, valores, activo='BTCUSD') -> None:
+    """Una corrida con la forma de lo que deja `X5V5_correr`, solo lo que leen las métricas y el panel."""
+    carpeta = raiz / activo / hipotesis
+    carpeta.mkdir(parents=True)
+    valores = np.asarray(valores, float)
+    ts = pd.date_range('2022-01-01', periods=len(valores), freq='h')
+    pd.DataFrame({'ts': ts, 'valor': valores, 'n_oa': 1, 'perdida_max': 250.0}).to_parquet(carpeta / 'curva.parquet')
+    pd.DataFrame({'ts': ts[:1], 'evento': ['compra']}).to_parquet(carpeta / 'eventos.parquet')
+    (carpeta / 'corrida.json').write_text(json.dumps({
+        'activo': activo, 'partida': {'capital': 3000.0, 'nivel_riesgo': 10}, 'ts_quemado': None,
+        'datos': {'corte': '2022-03-01 00:00:00'}, 'reservado_desde': '2022-02-20',
+        'declaracion': {'cambio': f'cambio de {hipotesis}', 'mecanismo': 'm', 'comprobacion': 'c'}}), encoding='utf-8')
+
+
+@pytest.fixture
+def origen(tmp_path) -> Path:
+    t = np.arange(HORAS)
+    guardar(tmp_path, 'H000', 3000 + 2 * t - 600 * (t > 600) * (t < 800))     # sube, con una caída de ~20 %
+    guardar(tmp_path, 'H001', 3000 + 1 * t)                                      # sube menos, sin caída
+    guardar(tmp_path, 'H002', 3000 + 0.5 * t - 1500 * (t > 300))                 # peor que H001 en las dos medidas
+    (tmp_path / 'BTCUSD' / 'memoria.json').write_text(json.dumps({
+        'criterio': 2,
+        'hipotesis': {'H000': {'cambio': 'la base', 'mecanismo': 'por qué', 'comprobacion': 'cómo', 'compara_con': None,
+                               'paso': 'analizada', 'analisis': {'que_paso': 'subió', 'aprendizaje': 'base', 'sigue': 'H001'}},
+                      'H001': {'cambio': 'solo Δ', 'compara_con': 'H000', 'paso': 'corrida'}}}), encoding='utf-8')
+    return tmp_path
+
+
+def leer(salida: Path, nombre: str):
+    return json.loads((salida / 'datos' / nombre).read_text(encoding='utf-8'))
+
+
+def test_salen_los_tres_archivos_y_son_json_valido(origen, tmp_path):
+    salida = tmp_path / 'panel'
+    rutas = pn.armar(origen, salida=salida)
+    assert sorted(p.name for p in rutas) == ['curvas.json', 'hipotesis.json', 'meta.json']
+    assert not list((salida / 'datos').glob('.*.tmp'))
+    for nombre in ('meta.json', 'hipotesis.json', 'curvas.json'):
+        leer(salida, nombre)
+
+
+def test_las_cifras_calzan_con_las_metricas(origen, tmp_path):
+    salida = tmp_path / 'panel'
+    pn.armar(origen, salida=salida)
+    filas = {h['hipotesis']: h for h in leer(salida, 'hipotesis.json')}
+    m = mt.historial('BTCUSD', origen)
+    assert list(filas) == ['H000', 'H001', 'H002']
+    for h, fila in filas.items():
+        for clave in ('valor_final', 'resultado', 'peor_caida', 'puntaje', 'caida_dias', 'max_oa', 'compras', 'costo_spread_usd'):
+            assert fila[clave] == pytest.approx(m[h][clave])
+        assert fila['recuperada'] == m[h]['recuperada'] and fila['quemada'] == m[h]['quemada']
+        assert fila['por_anio'] == {str(a): pytest.approx(v) for a, v in m[h]['por_anio'].items()}
+        assert fila['hasta'] == m[h]['hasta'].strftime('%Y-%m-%d')
+
+
+def test_mejor_frontera_y_texto_de_la_memoria(origen, tmp_path):
+    salida = tmp_path / 'panel'
+    pn.armar(origen, salida=salida)
+    meta = leer(salida, 'meta.json')['activos'][0]
+    ev = mt.evaluar(mt.historial('BTCUSD', origen))
+    assert meta['mejor'] == ev.mejor and meta['frontera'] == ev.frontera and meta['quemadas'] == []
+    assert meta['capital'] == 3000.0 and meta['referencias'] == {'valor_final': 3000.0}
+    assert meta['criterio']['version'] == 2
+    filas = {h['hipotesis']: h for h in leer(salida, 'hipotesis.json')}
+    assert filas['H000']['mejor'] == (ev.mejor == 'H000') and sum(h['mejor'] for h in filas.values()) == 1
+    assert [h for h, f in filas.items() if f['en_frontera']] == [h for h in filas if h in ev.frontera]
+    assert filas['H000']['que_paso'] == 'subió' and filas['H000']['sigue'] == 'H001'
+    assert filas['H001']['compara_con'] == 'H000' and filas['H001']['cambio'] == 'solo Δ'
+    assert filas['H002']['cambio'] == 'cambio de H002'      # sin memoria, sale lo declarado en la corrida
+    assert filas['H002']['que_paso'] is None
+
+
+def test_las_curvas_son_diarias_sin_huecos_y_calzan_con_la_cuenta(origen, tmp_path):
+    salida = tmp_path / 'panel'
+    pn.armar(origen, salida=salida)
+    curvas = {c['hipotesis']: c for c in leer(salida, 'curvas.json')}
+    assert curvas['H000']['desde'] == '2022-01-01'
+    h0 = pd.read_parquet(origen / 'BTCUSD' / 'H000' / 'curva.parquet').set_index('ts')['valor']
+    dia = h0.resample('D').last()
+    assert len(curvas['H000']['valor_final']) == len(dia) == 40
+    assert curvas['H000']['valor_final'] == pytest.approx(dia.round(2).tolist())
+    assert curvas['H000']['peor_caida'][-1] == pytest.approx(
+        mt.COMPONENTES['peor_caida'].serie(h0.reset_index(), 3000.0).resample('D').max().iloc[-1], abs=1e-4)
+    assert max(curvas['H001']['peor_caida']) == 0 and max(curvas['H000']['peor_caida']) > 0.1
+
+
+def test_los_datos_traen_las_fechas_del_tramo_reservado_sin_abrirlo(origen, tmp_path, monkeypatch):
+    (origen / 'BTCUSD' / 'H000' / 'reservado').mkdir()
+    abiertos = []
+    original = pd.read_parquet
+    monkeypatch.setattr(pd, 'read_parquet', lambda ruta, *a, **k: (abiertos.append(Path(ruta)), original(ruta, *a, **k))[1])
+    salida = tmp_path / 'panel'
+    pn.armar(origen, salida=salida)
+    assert abiertos and all('reservado' not in p.parts for p in abiertos)
+    meta = leer(salida, 'meta.json')['activos'][0]
+    assert meta['reservado_desde'] == '2022-02-20' and meta['corte'] == '2022-03-01'
+    assert meta['aprendizaje_hasta'] == '2022-02-09'
+    assert max(len(c['valor_final']) for c in leer(salida, 'curvas.json')) == 40    # nada pasa del 2022-02-09
+
+
+def test_con_un_componente_nuevo_salen_su_serie_y_su_definicion(origen, tmp_path, monkeypatch):
+    nuevo = mt.Componente('Máximo de OA', 'OA', 'min', lambda cv, capital: cv.set_index('ts')['valor'] * 0 + 1)
+    monkeypatch.setitem(mt.COMPONENTES, 'max_oa', nuevo)
+    salida = tmp_path / 'panel'
+    pn.armar(origen, salida=salida)
+    assert [c['clave'] for c in leer(salida, 'meta.json')['componentes']] == ['valor_final', 'peor_caida', 'max_oa']
+    assert all('max_oa' in c and len(c['max_oa']) == 40 for c in leer(salida, 'curvas.json'))
+
+
+def test_una_cuenta_quemada_termina_su_curva_y_queda_marcada(tmp_path):
+    t = np.arange(HORAS)
+    guardar(tmp_path, 'H000', 3000 + t)
+    guardar(tmp_path, 'H001', np.maximum(3000 - 40 * t, 0)[:300])
+    corrida = tmp_path / 'BTCUSD' / 'H001' / 'corrida.json'
+    datos = json.loads(corrida.read_text(encoding='utf-8'))
+    datos['ts_quemado'] = '2022-01-08 00:00:00'
+    corrida.write_text(json.dumps(datos), encoding='utf-8')
+    pn.armar(tmp_path, salida=tmp_path / 'panel')
+    filas = {h['hipotesis']: h for h in leer(tmp_path / 'panel', 'hipotesis.json')}
+    assert filas['H001']['quemada'] and not filas['H000']['quemada']
+    assert leer(tmp_path / 'panel', 'meta.json')['activos'][0]['quemadas'] == ['H001']
+    assert [c for c in leer(tmp_path / 'panel', 'curvas.json') if c['hipotesis'] == 'H001'][0]['valor_final'][-1] == 0
+
+
+def test_sin_corridas_no_escribe_nada(tmp_path):
+    assert pn.armar(tmp_path, salida=tmp_path / 'panel') == []
+    assert not (tmp_path / 'panel').exists()
+
+
+def test_con_la_corrida_real_de_h000_calza_con_las_metricas():
+    carpeta = pn.gc.CARPETA_X5_V5 / 'BTCUSD' / 'H000'
+    if not (carpeta / 'corrida.json').exists():
+        pytest.skip('H000 de BTCUSD no está corrida en este equipo')
+    p = pn.armar_activo('BTCUSD')
+    fila = next(h for h in p['hipotesis'] if h['hipotesis'] == 'H000')
+    m = mt.de_corrida(carpeta)
+    assert fila['valor_final'] == pytest.approx(m['valor_final']) and fila['peor_caida'] == pytest.approx(m['peor_caida'])
+    curva = next(c for c in p['curvas'] if c['hipotesis'] == 'H000')
+    assert curva['valor_final'][-1] == pytest.approx(m['valor_final'], abs=0.01)
+    assert p['meta']['aprendizaje_hasta'] == '2026-06-18' and p['meta']['reservado_desde'] == '2026-06-19'
+
+
+# ─── [X5V5-C2] Qué falta publicar y una corrida que no se puede leer ─────────────────────────────
+
+def pagina_de_prueba(tmp_path) -> Path:
+    pagina = tmp_path / 'pagina'
+    pagina.mkdir()
+    for n in pn.ARCHIVOS_PAGINA:
+        (pagina / n).write_text(f'contenido de {n}', encoding='utf-8')
+    return pagina
+
+
+def test_una_corrida_ilegible_queda_en_avisos_y_no_frena_a_las_demas(origen, tmp_path):
+    (origen / 'BTCUSD' / 'H002' / 'corrida.json').write_text('{ esto no es json', encoding='utf-8')
+    salida = tmp_path / 'panel'
+    assert pn.main(['--origen', str(origen), '--salida', str(salida)]) == 0
+    assert [h['hipotesis'] for h in leer(salida, 'hipotesis.json')] == ['H000', 'H001']
+    assert [c['hipotesis'] for c in leer(salida, 'curvas.json')] == ['H000', 'H001']
+    avisos = leer(salida, 'meta.json')['activos'][0]['avisos']
+    assert [a['hipotesis'] for a in avisos] == ['H002'] and 'JSONDecodeError' in avisos[0]['error']
+
+
+def test_arreglada_la_corrida_vuelve_a_entrar_en_la_siguiente_vuelta(origen, tmp_path):
+    corrida = origen / 'BTCUSD' / 'H002' / 'corrida.json'
+    bueno = corrida.read_text(encoding='utf-8')
+    corrida.write_text('roto', encoding='utf-8')
+    salida = tmp_path / 'panel'
+    pn.armar(origen, salida=salida)
+    corrida.write_text(bueno, encoding='utf-8')
+    pn.armar(origen, salida=salida)
+    assert [h['hipotesis'] for h in leer(salida, 'hipotesis.json')] == ['H000', 'H001', 'H002']
+    assert leer(salida, 'meta.json')['activos'][0]['avisos'] == []
+
+
+def test_si_todas_las_corridas_fallan_no_escribe_nada(origen, tmp_path):
+    for h in ('H000', 'H001', 'H002'):
+        (origen / 'BTCUSD' / h / 'corrida.json').write_text('roto', encoding='utf-8')
+    assert pn.armar(origen, salida=tmp_path / 'panel') == []
+
+
+def test_lo_que_no_cambio_no_se_reescribe_y_no_queda_pendiente(origen, tmp_path):
+    salida, pagina = tmp_path / 'panel', pagina_de_prueba(tmp_path)
+    archivos, estado = pn.archivos_aprendizaje(salida, pagina), salida / 'publicacion.json'
+    pn.armar(origen, salida=salida)
+    assert sorted(pn.pendientes(archivos, estado)) == sorted(archivos)     # nunca se publicó nada
+    pn.marcar_publicado(archivos, estado, 'v1')
+    antes = {a: r.stat().st_mtime_ns for a, r in archivos.items()}
+    pn.armar(origen, salida=salida)                                         # mismos datos: ni siquiera se reescriben
+    assert pn.pendientes(archivos, estado) == []
+    assert {a: r.stat().st_mtime_ns for a, r in archivos.items()} == antes
+
+
+def test_una_corrida_nueva_deja_pendientes_solo_los_datos_y_la_publicacion_los_limpia(origen, tmp_path):
+    salida, pagina = tmp_path / 'panel', pagina_de_prueba(tmp_path)
+    archivos, estado = pn.archivos_aprendizaje(salida, pagina), salida / 'publicacion.json'
+    pn.armar(origen, salida=salida)
+    pn.marcar_publicado(archivos, estado, 'v1')
+    guardar(origen, 'H003', 3000 + 3 * np.arange(HORAS))                   # termina otra corrida
+    pn.armar(origen, salida=salida)
+    pendiente = pn.pendientes(archivos, estado)
+    assert set(pendiente) >= {'datos/hipotesis.json', 'datos/curvas.json'}
+    assert not set(pendiente) & set(pn.ARCHIVOS_PAGINA)
+    assert 'H003' in {h['hipotesis'] for h in leer(salida, 'hipotesis.json')}
+    pn.armar(origen, salida=salida)                                         # si la publicación falló, no se anotó: sigue pendiente
+    assert set(pn.pendientes(archivos, estado)) == set(pendiente)
+    pn.marcar_publicado(archivos, estado, 'v2')
+    assert pn.pendientes(archivos, estado) == []
+    assert json.loads(estado.read_text(encoding='utf-8'))['version'] == 'v2'
+
+
+def test_la_pagina_cambiada_tambien_queda_pendiente(origen, tmp_path):
+    salida, pagina = tmp_path / 'panel', pagina_de_prueba(tmp_path)
+    archivos, estado = pn.archivos_aprendizaje(salida, pagina), salida / 'publicacion.json'
+    pn.armar(origen, salida=salida)
+    pn.marcar_publicado(archivos, estado, 'v1')
+    (pagina / 'panel.js').write_text('otro', encoding='utf-8')
+    assert pn.pendientes(archivos, estado) == ['panel.js']
+
+
+def test_la_linea_de_comandos_dice_que_publicar_y_anota_lo_publicado(origen, tmp_path, capsys):
+    salida = tmp_path / 'panel'
+    assert pn.main(['--origen', str(origen), '--salida', str(salida)]) == 0
+    texto = capsys.readouterr().out
+    assert 'publish_files' in texto and '"as": "datos/curvas.json"' in texto and pn.SLUG_PANEL in texto
+    assert pn.main(['publicado', '--salida', str(salida)]) == 1                 # sin versión no anota nada
+    assert pn.main(['publicado', '--version', 'v9', '--salida', str(salida)]) == 0
+    capsys.readouterr()
+    assert pn.main(['pendiente', '--salida', str(salida)]) == 0
+    assert 'Nada que publicar' in capsys.readouterr().out

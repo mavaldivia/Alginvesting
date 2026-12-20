@@ -14,21 +14,22 @@
 
 > **Documento**: encargo de Mauricio y diseño en [`docs/plans/x5v5_plan.md`](../plans/x5v5_plan.md) (decisiones en el apartado 9, qué existe y qué falta en el 10, arquitectura en el 11, panel en el 12).
 > **Qué se busca**: un loop por activo que formule una hipótesis, la pruebe en todo el periodo con 3.000 USD, aprenda y siga solo. Mauricio lo mira desde Orca y desde un panel. Solo simulación: no envía órdenes reales. Parte con BTCUSD.
-> **Se resuelve en orden secuencial** (A1, A2, …); cada ítem lleva `[dep: ...]`. **A1 a A6, B1 a B5 y D1 ya están hechos (en `done.md`), el resto está planificado**. Lo que ya tiene evidencia es lo heredado de X5_V4: el simulador, la receta de órdenes y su comparación con ticks.
+> **Se resuelve en orden secuencial** (A1, A2, …); cada ítem lleva `[dep: ...]`. **A1 a A6, B1 a B5, C1, C2 y D1 ya están hechos (en `done.md`), el resto está planificado**. Lo que ya tiene evidencia es lo heredado de X5_V4: el simulador, la receta de órdenes y su comparación con ticks.
 > **Decisiones (Mauricio, 2026-12-17)**: panel en una página privada de claude.ai; se reserva el último 10 % (el loop aprende hasta el 2026-06-18 y el tramo reservado parte el 2026-06-19); criterio provisorio = un puntaje por hipótesis (v2, desde el 2026-12-20): `w1 · ln(valor final / 3.000) − w2 · peor caída`, con `w1` = `w2` = 1 en la ficha; la mejor es la de mayor puntaje y la frontera queda para leer; el definitivo se confirma en `[X5V5-D5]`; datos: cada corrida usa los que haya hasta la última vela y, si se actualizan, la siguiente toma los nuevos.
 > **Pruebas de aceptación**: PA1 a PA5 son los cinco puntos del apartado 8 del encargo, en orden.
-> **Dos bloques (2026-12-20, Mauricio)**: los ítems tienen que apuntar a construir el loop. El Bloque 1 son los que lo construyen directo (D1 a D6) y va primero; el Bloque 2 es lo que lo rodea (panel, Orca, otros activos, prueba final, etapa 2 y opcional) y va después. Nada se quitó, solo cambió el orden. Dos `[dep: ...]` cruzan de un bloque al otro: `[X5V5-D2]` pide `[X5V5-C2]` y `[X5V5-D4]` pide `[X5V5-E1]`.
+> **Orden por dependencias (2026-12-20, Mauricio)**: los ítems van en una sola lista secuencial, ordenada por sus `[dep: ...]`, con lo que construye el loop (D) lo más arriba que las dependencias permiten. Antes había dos bloques (el loop primero y lo que lo rodea después), pero `[X5V5-D2]` pide `[X5V5-C2]` y `[X5V5-D4]` pide `[X5V5-E1]`, así que el panel (C1, C2) y E1 subieron hasta antes de lo que los necesita. Nada se quitó. Lo que no pide nada de lo de arriba (E1) se puede avanzar en paralelo desde ya.
 
-**Bloque 1 — Construir el loop** (lo que apunta directo a la estrategia; va primero)
+**Orden de ejecución**: D2 → D3 → E1 → D4 → D5 → D6 → F1 → E2 → F2 → G1, y después la Etapa 2 (M1 → M2) y lo opcional (O1).
 
-**Fase D — Loop autónomo en BTCUSD**
-
-- [ ] [NW] **[X5V5-D2] H_1 y H_2, paso a paso**: primer ciclo guiado para probar el método antes de soltarlo. H_1 cambia solo `Δ` (por ejemplo 7 días) y deja lo demás igual a H_0. H_2 se formula mirando H_0 y H_1. Además, niveles al azar con varias semillas para saber cuánto se mueve el resultado por pura suerte. Queda el análisis de cada una: qué cambió, en qué periodos funcionó y qué sigue. Se verifica (PA4): cada cuenta parte en 3.000 y la memoria junta las tres. (I:9 C:3 H:9 → 3.00) [dep: X5V5-B4, X5V5-C2, X5V5-D1]
+- [ ] [NW] **[X5V5-D2] H_1 y H_2, paso a paso**: primer ciclo guiado para probar el método antes de soltarlo. H_1 cambia solo `Δ` (por ejemplo 7 días) y deja lo demás igual a H_0. H_2 se formula mirando H_0 y H_1. Además, niveles al azar con varias semillas para saber cuánto se mueve el resultado por pura suerte. Queda el análisis de cada una: qué cambió, en qué periodos funcionó y qué sigue. Se verifica (PA4): cada cuenta parte en 3.000 y la memoria junta las tres. Además, la prueba de punta a punta de `[X5V5-C2]`: al terminar H_1, el panel la muestra sin pasos a mano (armar con `X5V5_panel.py`, una llamada a `publish_files` y anotar con `publicado`). (I:9 C:3 H:9 → 3.00) [dep: X5V5-B4, X5V5-C2, X5V5-D1]
   - Claude: formular, correr, analizar y anotar cuánta diferencia entre hipótesis es solo suerte. Cada hipótesis cambia una sola familia (C1, `N`, distribución de `N`, `Δ`) y se juzga con todos los componentes del criterio a la vez. Al analizar, poner la caída de la cuenta junto a la del precio del activo (`drawdown_{w}` de X3, no depende de la hipótesis) para ver cuánto protege cada una.
 - [ ] [NW] **[X5V5-D3] Loop que sigue solo**: skill del proyecto `x5v5-loop` con una iteración completa: leer la memoria, formular H_(k+1), guardarla, correrla, analizarla, actualizar panel y memoria, y seguir. Incluye resumen para celular cada cierta cantidad de corridas, aviso por nueva mejor o salto importante (umbral en la ficha), pausa y reorientación solo con una instrucción explícita, y un máximo de iteraciones por día para cuidar el uso del plan de Claude. Se verifica: cinco iteraciones seguidas sin intervención, con un reporte sin leer en medio. (I:10 C:4 H:10 → 2.50) [dep: X5V5-D2]
-  - Claude: escribir la skill, probarla y dejar el resumen en `resources/x5/v5/{ACTIVO}/resumen.md`.
+  - Claude: escribir la skill, probarla y dejar el resumen en `resources/x5/v5/{ACTIVO}/resumen.md`. El paso de panel de la iteración es el de `scripts/X5V5_panel.py` (encabezado del archivo): armar, `publish_files` en modo `patch` con lo pendiente y `publicado --version`; si falla, se anota y la iteración sigue. La sesión del loop no corre `X5V5_panel_reservado.py`.
   - Mauricio: decir cada cuántas corridas quieres resumen y cuántas iteraciones por día aceptas (propuesta: cada 5 y hasta 20).
   - Ojo (medido en `[X5V5-B5]`): una hipótesis de 5.000 corridas ocupa el Mac unas 14 h y una de 500 corridas, 1,4 h; el máximo de iteraciones por día tiene que contar las corridas que pide cada hipótesis.
+- [ ] [NW] **[X5V5-E1] Qué permite Orca y conexión del celular**: en el Mac está la 1.4.309 corriendo. Probar emparejar el celular, una sesión por activo, leer el avance sin escribirle a la sesión, y si llegan avisos. Lo que no se pueda queda escrito con su reemplazo (el resumen persistente y el panel). Se verifica en tu celular, con una sesión de prueba. (I:8 C:2 H:8 → 4.00)
+  - Claude: preparar la sesión de prueba y los pasos.
+  - Mauricio: ~~instalar la app Orca en el celular~~ ya la tiene (2026-12-17); falta emparejarla con el Mac y probar conmigo.
 - [ ] [NW] **[X5V5-D4] Dejarlo correr en BTCUSD**: al menos 20 hipótesis. Queda un informe corto: qué mejoró, qué no, qué ideas se repiten y si la mejor se sostiene contra ticks (`[X5V5-A3]`). Se verifica: ninguna corrida perdida y cada una se puede reconstruir desde lo guardado. (I:10 C:2 H:8 → 4.47) [dep: X5V5-D3, X5V5-E1]
   - Claude: supervisar que no se trabe y escribir el informe.
   - Mauricio: dar la partida y dejar el Mac prendido.
@@ -37,37 +38,15 @@
   - Mauricio: elegir el criterio y cuánta caída aceptas.
 - [ ] [NW] **[X5V5-D6] Validar la mejor en el tramo reservado**: con las reglas congeladas y anotadas, comparar la mejor contra H_0 desde el 2026-06-19, con la cuenta que venía y con una nueva de 3.000. Queda marcada en el panel como validada o no. Se usa una sola vez por candidata y queda el conteo, porque mirar muchas veces gasta el tramo. Se verifica: el registro muestra que las reglas se congelaron antes de abrirlo. (I:9 C:2 H:7 → 3.97) [dep: X5V5-D5]
   - Claude: anotar el criterio antes de abrir el tramo, correr y reportar.
-
-**Bloque 2 — Lo que rodea al loop** (panel, Orca, otros activos, prueba final, etapa 2 y opcional; va después)
-
-**Fase C — Panel**
-
-- [ ] [NW] **[X5V5-C1] Panel para el PC y el celular**: página privada en claude.ai con el valor de la cuenta en todo el periodo, una línea por hipótesis y el tramo reservado sombreado. Filtros por activo y por hipótesis. Cada componente del criterio (hoy valor de la cuenta y caída desde el máximo) en su propio gráfico y también el plano de a pares, como ya los deja `scripts/X5V5_graficos.py`; un componente nuevo en `COMPONENTES` aparece solo. Tabla con valor final, peor caída, duración, recuperación, nivel de riesgo, máximo de OA, compras, costo y resultado por año, más la ficha de cada hipótesis (qué cambió y qué se aprendió). Se verifica con H_0 y un par de variantes de prueba: las cifras calzan con las de `[X5V5-B3]` y se lee bien en una pantalla de celular. (I:9 C:4 H:9 → 2.25) [dep: X5V5-B4]
-  - Claude: construir `X5/v5/panel/`, publicarla y pasar el link.
-  - Mauricio: abrirla en el PC y en el celular y decir qué falta o qué sobra.
-- [ ] [NW] **[X5V5-C2] Cada corrida se agrega sola al panel**: `scripts/X5V5_panel.py` prepara los datos de la corrida X cuando termina y se publican sin tocar la página. Si falla, la corrida no se pierde ni se detiene nada: se reintenta con la siguiente. Se verifica: terminar una corrida nueva la muestra en el panel sin pasos a mano, y publicar no obliga a la sesión que formula hipótesis a leer el tramo reservado. Si obliga, publica otra sesión. (I:8 C:3 H:9 → 2.83) [dep: X5V5-C1]
-  - Claude: implementar, probar con una corrida nueva y con una falla provocada.
-
-**Fase E — Orca** (E1 se puede avanzar en paralelo desde ya)
-
-- [ ] [NW] **[X5V5-E1] Qué permite Orca y conexión del celular**: en el Mac está la 1.4.309 corriendo. Probar emparejar el celular, una sesión por activo, leer el avance sin escribirle a la sesión, y si llegan avisos. Lo que no se pueda queda escrito con su reemplazo (el resumen persistente y el panel). Se verifica en tu celular, con una sesión de prueba. (I:8 C:2 H:8 → 4.00)
-  - Claude: preparar la sesión de prueba y los pasos.
-  - Mauricio: ~~instalar la app Orca en el celular~~ ya la tiene (2026-12-17); falta emparejarla con el Mac y probar conmigo.
-- [ ] [NW] **[X5V5-E2] Guía y ejercicio en Orca**: `docs/plans/x5v5_orca.md`: conectarse, distinguir activos, ver avances sin interrumpir, leer la curva y comparar con la mejor, pausar y reorientar. Ejercicio con BTCUSD y con ETHUSD. Se verifica (PA5): consultar durante una corrida no la detiene ni cambia su resultado. (I:8 C:2 H:7 → 3.74) [dep: X5V5-D3, X5V5-E1, X5V5-F1]
-  - Claude: escribir la guía y comprobar PA5.
-  - Mauricio: hacer el ejercicio desde el celular.
-
-**Fase F — Otros activos, cada uno por su cuenta**
-
 - [ ] [NW] **[X5V5-F1] Sumar ETHUSD solo con sus datos**: un comando (`python scripts/X5V5_activos.py alta ETHUSD`) revisa los datos, propone los rangos escalando los de BTCUSD, crea su carpeta y memoria, deja lista su propia H_0 y lo muestra en el panel. Se verifica (PA5): no hay que cambiar código aparte de la ficha, y una falla provocada en ETHUSD no toca a BTCUSD. (I:9 C:3 H:9 → 3.00) [dep: X5V5-C2, X5V5-D3]
   - Claude: implementar el comando y correr H_0 a H_2 de ETHUSD.
   - Mauricio: confirmar los datos de la ficha (los precios de ETHUSD ya están en el Mac).
+- [ ] [NW] **[X5V5-E2] Guía y ejercicio en Orca**: `docs/plans/x5v5_orca.md`: conectarse, distinguir activos, ver avances sin interrumpir, leer la curva y comparar con la mejor, pausar y reorientar. Ejercicio con BTCUSD y con ETHUSD. Se verifica (PA5): consultar durante una corrida no la detiene ni cambia su resultado. (I:8 C:2 H:7 → 3.74) [dep: X5V5-D3, X5V5-E1, X5V5-F1]
+  - Claude: escribir la guía y comprobar PA5.
+  - Mauricio: hacer el ejercicio desde el celular.
 - [ ] **[X5V5-F2] TSLA y el resto de las acciones**: lo mismo con un activo que no opera de noche ni fines de semana: `Δ` por sesión y saltos en la apertura. Después GOOGL, NVDA, AMZN y MSFT. Se verifica: las actualizaciones caen en horas con mercado abierto. (I:7 C:3 H:6 → 2.16) [dep: X5V5-F1]
   - Claude: ajustar el reloj por sesión y correr H_0 a H_2 de TSLA.
   - Mauricio: traer desde Windows los precios de GOOGL, NVDA, AMZN y MSFT.
-
-**Fase G — Verificación final**
-
 - [ ] [NW] **[X5V5-G1] Prueba de extremo a extremo**: BTCUSD y ETHUSD corriendo a la vez durante un día: hipótesis nuevas sin intervención, un reinicio en medio, una consulta desde el celular, un reporte sin leer y el panel al día. Queda una lista con cada prueba de aceptación (PA1 a PA5), su evidencia y lo que no se pudo probar. (I:10 C:2 H:8 → 4.47) [dep: X5V5-D6, X5V5-E2, X5V5-F1]
   - Claude: preparar la prueba, juntar la evidencia y reportar.
   - Mauricio: consultar desde el celular y confirmar que el producto sirve.

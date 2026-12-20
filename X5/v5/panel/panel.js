@@ -1,0 +1,545 @@
+/* Panel de hipótesis de X5 v5 ([X5V5-C1]). Lee datos/meta.json, datos/hipotesis.json y datos/curvas.json
+   (los arma scripts/X5V5_panel.py). Solo el tramo de aprendizaje; el reservado va sombreado, sin curva. */
+(function () {
+  'use strict';
+
+  const parseDia = d3.utcParse('%Y-%m-%d');
+  const fmtDia = d3.utcFormat('%Y-%m-%d');
+  const DIA_MS = 864e5;
+  const ALMACEN = 'x5v5-panel-v1';
+
+  const DEFINICIONES = {
+    valor_final: 'Lo que vale la cuenta al cierre de cada día, con lo flotante de las órdenes abiertas.',
+    peor_caida: 'Cuánto está la cuenta por debajo de su máximo anterior. Los 3.000 del inicio cuentan como primer máximo.',
+  };
+
+  const S = { meta: null, hip: [], cur: [], res: [], activo: null, ver: new Set(), ficha: null, orden: { col: 'puntaje', dir: -1 }, ancho: 0 };
+  let pref = leerPref();
+  let idUnico = 0;
+
+  // ─── Formato ──────────────────────────────────────────────────────────────────────────────────
+  function num(v, dec) {
+    if (v == null || !isFinite(v)) return '—';
+    dec = dec || 0;
+    const neg = v < 0 && Math.round(Math.abs(v) * Math.pow(10, dec)) > 0;
+    const partes = Math.abs(v).toFixed(dec).split('.');
+    const miles = partes[0].replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+    return (neg ? '−' : '') + miles + (partes[1] ? ',' + partes[1] : '');
+  }
+  const pct = (v, dec) => (v == null ? '—' : num(v * 100, dec == null ? 1 : dec) + ' %');
+  function formatoEje(u) {
+    if (u === 'USD') return v => num(v, 0);
+    if (u === 'fracción') return v => pct(v, 0);
+    return v => num(v, 2).replace(/,00$/, '');
+  }
+  function formatoFino(u) {
+    if (u === 'USD') return v => num(v, 2) + ' USD';
+    if (u === 'fracción') return v => pct(v, 1);
+    return v => num(v, 2).replace(/,00$/, '') + ' ' + u;
+  }
+  function colorDe(h) {
+    const m = h.match(/\d+/);
+    const n = m ? +m[0] : -1;
+    return n >= 0 && n < 8 ? 'var(--s' + (n + 1) + ')' : 'var(--gris)';
+  }
+  const limitar = (v, a, b) => Math.max(a, Math.min(b, v));
+
+  // ─── Preferencias de quien mira (solo comodidad; sin ellas todo funciona igual) ───────────────
+  function leerPref() {
+    try { return JSON.parse(localStorage.getItem(ALMACEN)) || {}; } catch (e) { return {}; }
+  }
+  function guardarPref() {
+    try { localStorage.setItem(ALMACEN, JSON.stringify(pref)); } catch (e) { /* sin almacenamiento */ }
+  }
+
+  // ─── Datos ────────────────────────────────────────────────────────────────────────────────────
+  async function cargar() {
+    const leer = n => fetch('datos/' + n + '.json', { cache: 'no-cache' }).then(r => {
+      if (!r.ok) throw new Error(n + ' ' + r.status);
+      return r.json();
+    });
+    // El tramo reservado lo publica otra sesión, a pedido: si el archivo no está, el panel sigue igual.
+    const opcional = n => fetch('datos/' + n + '.json', { cache: 'no-cache' }).then(r => (r.ok ? r.json() : [])).catch(() => []);
+    const [meta, hip, cur, res] = await Promise.all([leer('meta'), leer('hipotesis'), leer('curvas'), opcional('reservado')]);
+    S.meta = meta; S.hip = hip; S.cur = cur; S.res = Array.isArray(res) ? res : [];
+  }
+  const info = () => S.meta.activos.find(a => a.activo === S.activo);
+  const hipsDe = () => S.hip.filter(h => h.activo === S.activo).sort((a, b) => a.hipotesis.localeCompare(b.hipotesis));
+  const cursDe = () => S.cur.filter(c => c.activo === S.activo);
+  const resDe = () => S.res.filter(c => c.activo === S.activo);
+  const componentes = () => S.meta.componentes;
+
+  function porDefecto() {
+    const nombres = hipsDe().map(h => h.hipotesis);
+    return new Set([nombres[0], info().mejor].concat(nombres.slice(-3)).filter(Boolean));
+  }
+  function elegirActivo(a) {
+    S.activo = a;
+    const guardadas = ((pref.ver || {})[a] || []).filter(h => hipsDe().some(x => x.hipotesis === h));
+    S.ver = guardadas.length ? new Set(guardadas) : porDefecto();
+    const f = (pref.ficha || {})[a];
+    S.ficha = hipsDe().some(h => h.hipotesis === f) ? f : (info().mejor || hipsDe()[0].hipotesis);
+    pref.activo = a; guardarPref();
+  }
+  function guardarVer() {
+    pref.ver = Object.assign(pref.ver || {}, { [S.activo]: Array.from(S.ver) });
+    guardarPref();
+  }
+
+  // ─── Cabecera, filtros y pie ──────────────────────────────────────────────────────────────────
+  function pintarResumen() {
+    const a = info(), hs = hipsDe(), mejor = hs.find(h => h.hipotesis === a.mejor);
+    let t = a.activo + ': ' + hs.length + (hs.length === 1 ? ' hipótesis corrida' : ' hipótesis corridas');
+    t += mejor
+      ? '. La mejor es ' + mejor.hipotesis + ', con puntaje ' + num(mejor.puntaje, 2) + '. Termina el aprendizaje (' + a.aprendizaje_hasta +
+        ') en ' + num(mejor.valor_final, 0) + ' USD de ' + num(a.capital, 0) + ' y su peor caída es ' + pct(mejor.peor_caida, 1) + '.'
+      : '. Ninguna sobrevivió: todas quemaron la cuenta.';
+    document.getElementById('resumen').textContent = t;
+  }
+  function pintarPie() {
+    const a = info(), c = a.criterio, pie = document.getElementById('pie');
+    pie.replaceChildren();
+    const rs = resDe(), clave = componentes()[0].clave;
+    const hastaRes = rs.length ? fmtDia(d3.max(rs, q => d3.utcDay.offset(parseDia(q.desde), q[clave].length - 1))) : null;
+    [
+      'Datos del aprendizaje hasta ' + a.aprendizaje_hasta + '. El tramo reservado parte el ' + a.reservado_desde +
+        (rs.length
+          ? ' y la línea punteada llega hasta el ' + hastaRes + '. No entra a las cifras de la tabla. Se publica aparte, y mirarla para decidir qué probar le quita su valor para validar.'
+          : ' y no se grafica ni entra a las cifras: se abre una sola vez por candidata.'),
+      'Criterio v' + c.version + ': puntaje = w1 · ln(valor final / capital) − w2 · peor caída, con w1 = ' + num(c.peso_valor, 1) +
+        ' y w2 = ' + num(c.peso_caida, 1) + '. La mejor es la de mayor puntaje.',
+      'Datos armados el ' + S.meta.generado.replace('T', ' ').replace('Z', ' UTC') + '.',
+      (a.avisos || []).length ? 'No se pudo leer la corrida de ' + a.avisos.map(v => v.hipotesis).join(', ') + '. Se reintenta con la siguiente.' : null,
+    ].filter(Boolean).forEach(t => { const p = document.createElement('p'); p.textContent = t; pie.appendChild(p); });
+  }
+  function pintarSelectorActivo() {
+    const sel = document.getElementById('activo');
+    sel.replaceChildren();
+    S.meta.activos.forEach(a => sel.appendChild(new Option(a.activo, a.activo)));
+    sel.value = S.activo;
+    sel.onchange = () => { elegirActivo(sel.value); todo(); };
+  }
+  function pintarChips() {
+    const caja = document.getElementById('chips');
+    caja.replaceChildren();
+    const quemadas = new Set(info().quemadas);
+    hipsDe().forEach(h => {
+      const b = document.createElement('button');
+      b.type = 'button'; b.className = 'chip';
+      b.setAttribute('aria-pressed', S.ver.has(h.hipotesis));
+      const llave = document.createElement('span');
+      llave.className = 'llave'; llave.style.background = colorDe(h.hipotesis);
+      b.appendChild(llave);
+      b.appendChild(document.createTextNode(h.hipotesis + (quemadas.has(h.hipotesis) ? ' (quemada)' : '')));
+      b.onclick = () => {
+        if (S.ver.has(h.hipotesis)) S.ver.delete(h.hipotesis); else S.ver.add(h.hipotesis);
+        guardarVer(); pintarChips(); pintarGraficos(); pintarTabla();
+      };
+      caja.appendChild(b);
+    });
+    document.getElementById('todas').onclick = () => {
+      S.ver = new Set(hipsDe().map(h => h.hipotesis)); guardarVer(); pintarChips(); pintarGraficos(); pintarTabla();
+    };
+    document.getElementById('inicial').onclick = () => {
+      S.ver = porDefecto(); guardarVer(); pintarChips(); pintarGraficos(); pintarTabla();
+    };
+  }
+
+  // ─── Piezas comunes de los gráficos ───────────────────────────────────────────────────────────
+  function tarjeta(titulo, nota) {
+    const s = document.createElement('section');
+    s.className = 'tarjeta';
+    const h = document.createElement('h2'); h.textContent = titulo; s.appendChild(h);
+    if (nota) { const p = document.createElement('p'); p.className = 'nota'; p.textContent = nota; s.appendChild(p); }
+    const lienzo = document.createElement('div'); lienzo.className = 'lienzo'; s.appendChild(lienzo);
+    return { seccion: s, lienzo: lienzo };
+  }
+  function crearTip(lienzo) {
+    const t = document.createElement('div'); t.className = 'tip'; t.hidden = true; lienzo.appendChild(t);
+    return t;
+  }
+  function ponerTip(tip, lienzo, px, py, ancho) {
+    tip.hidden = false;
+    const w = tip.offsetWidth, h = tip.offsetHeight;
+    let izq = px + 14;
+    if (izq + w > ancho - 2) izq = px - w - 14;
+    tip.style.left = Math.max(2, izq) + 'px';
+    tip.style.top = Math.max(0, Math.min(py - h / 2, lienzo.clientHeight - h)) + 'px';
+  }
+  function filaTip(tip, color, valor, nombre) {
+    const f = document.createElement('div'); f.className = 'fila-tip';
+    const k = document.createElement('span'); k.className = 'tip-llave'; k.style.background = color;
+    const v = document.createElement('span'); v.className = 'tip-valor'; v.textContent = valor;
+    const n = document.createElement('span'); n.className = 'tip-nombre'; n.textContent = nombre;
+    f.append(k, v, n); tip.appendChild(f);
+  }
+  function mensaje(lienzo, texto) {
+    const p = document.createElement('p'); p.className = 'vacio'; p.textContent = texto; lienzo.appendChild(p);
+  }
+  function rayas(svg, id) {
+    const p = svg.append('defs').append('pattern').attr('id', id).attr('width', 7).attr('height', 7)
+      .attr('patternUnits', 'userSpaceOnUse').attr('patternTransform', 'rotate(45)');
+    p.append('line').attr('x1', 0).attr('y1', 0).attr('x2', 0).attr('y2', 7).attr('class', 'raya-reserva');
+  }
+  function separar(items, minimo, tope) {
+    items.sort((a, b) => a.y - b.y);
+    items.forEach((it, i) => { if (i && it.y - items[i - 1].y < minimo) it.y = items[i - 1].y + minimo; });
+    const exceso = items.length && items[items.length - 1].y - tope;
+    if (exceso > 0) items.forEach(it => { it.y -= exceso; });
+  }
+
+  // ─── Líneas en el tiempo (un gráfico por componente) ──────────────────────────────────────────
+  function lineas(lienzo, comp) {
+    const a = info(), W = Math.max(280, lienzo.clientWidth), chico = W < 520, H = chico ? 250 : 300;
+    const m = { t: 14, r: chico ? 46 : 58, b: 28, l: chico ? 46 : 56 };
+    const visibles = cursDe().filter(c => S.ver.has(c.hipotesis) && c[comp.clave]);
+    if (!visibles.length) { mensaje(lienzo, 'Marca al menos una hipótesis para ver su línea.'); return; }
+    const reservadas = resDe().filter(c => S.ver.has(c.hipotesis) && c[comp.clave]);
+    const d0 = parseDia(a.desde), d1 = parseDia(a.corte || a.aprendizaje_hasta), dRes = parseDia(a.reservado_desde);
+    const dFin = parseDia(a.aprendizaje_hasta);
+    const x = d3.scaleUtc().domain([d0, d1]).range([m.l, W - m.r]);
+    const valores = visibles.concat(reservadas).flatMap(c => c[comp.clave]).filter(v => v != null);
+    const ref = (a.referencias || {})[comp.clave];
+    let lo = Math.min(0, d3.min(valores)), hi = d3.max(valores);
+    if (ref != null) { lo = Math.min(lo, ref); hi = Math.max(hi, ref); }
+    const menosEsMejor = comp.sentido === 'min';
+    const y = d3.scaleLinear().domain(menosEsMejor ? [0, hi] : [lo, hi]).nice()
+      .range(menosEsMejor ? [m.t, H - m.b] : [H - m.b, m.t]);
+    const fEje = formatoEje(comp.unidad), fFino = formatoFino(comp.unidad);
+    const pid = 'rayas' + (++idUnico);
+
+    const svg = d3.select(lienzo).append('svg').attr('viewBox', '0 0 ' + W + ' ' + H).attr('role', 'img').attr('tabindex', 0)
+      .attr('aria-label', comp.etiqueta + ' de ' + visibles.length + (visibles.length === 1 ? ' hipótesis' : ' hipótesis') +
+        ' entre ' + a.desde + ' y ' + a.aprendizaje_hasta + '. La tabla de abajo trae las cifras.');
+    rayas(svg, pid);
+
+    svg.append('rect').attr('class', 'reserva').attr('x', x(dRes)).attr('y', m.t).attr('width', Math.max(0, x(d1) - x(dRes))).attr('height', H - m.t - m.b);
+    svg.append('rect').attr('fill', 'url(#' + pid + ')').attr('x', x(dRes)).attr('y', m.t).attr('width', Math.max(0, x(d1) - x(dRes))).attr('height', H - m.t - m.b);
+
+    svg.append('g').attr('class', 'eje').attr('transform', 'translate(' + m.l + ',0)')
+      .call(d3.axisLeft(y).ticks(5).tickSize(-(W - m.l - m.r)).tickFormat(fEje).tickPadding(8));
+    svg.append('g').attr('class', 'eje eje-x').attr('transform', 'translate(0,' + (H - m.b) + ')')
+      .call(d3.axisBottom(x).ticks(d3.utcYear.every(1)).tickFormat(d3.utcFormat('%Y')).tickPadding(8));
+
+    if (ref != null) {
+      svg.append('line').attr('class', 'referencia').attr('x1', m.l).attr('x2', W - m.r).attr('y1', y(ref)).attr('y2', y(ref));
+      svg.append('text').attr('class', 'texto-ref').attr('x', m.l + 6).attr('y', y(ref) - 6).text(fEje(ref) + ' al partir');
+    }
+
+    const mejor = a.mejor, front = new Set(a.frontera);
+    const grosor = c => (c.hipotesis === mejor || front.has(c.hipotesis) ? 2.4 : 1.5);
+    const dibujo = visibles.slice().sort((p, q) => grosor(p) - grosor(q));
+    const trazo = d3.line().defined(d => d.v != null).x(d => x(d.t)).y(d => y(d.v));
+    const puntos = c => { const t0 = parseDia(c.desde); return c[comp.clave].map((v, i) => ({ t: d3.utcDay.offset(t0, i), v: v })); };
+    dibujo.forEach(c => {
+      svg.append('path').datum(puntos(c)).attr('fill', 'none').attr('stroke-linejoin', 'round').attr('stroke-linecap', 'round')
+        .attr('stroke-width', grosor(c)).style('stroke', colorDe(c.hipotesis)).attr('d', trazo);
+    });
+    reservadas.slice().sort((p, q) => grosor(p) - grosor(q)).forEach(c => {
+      svg.append('path').datum(puntos(c)).attr('fill', 'none').attr('stroke-linecap', 'round').attr('stroke-dasharray', '6 4')
+        .attr('stroke-width', grosor(c)).style('stroke', colorDe(c.hipotesis)).attr('d', trazo);
+    });
+
+    const prioridad = c => (c.hipotesis === mejor ? 0 : front.has(c.hipotesis) ? 1 : 2);
+    const rot = visibles.slice().sort((p, q) => prioridad(p) - prioridad(q) || p.hipotesis.localeCompare(q.hipotesis)).slice(0, 4)
+      .map(c => {
+        const f = reservadas.find(z => z.hipotesis === c.hipotesis) || c, v = f[comp.clave];
+        return { h: c.hipotesis, y: y(v[v.length - 1]), x: x(d3.utcDay.offset(parseDia(f.desde), v.length - 1)) };
+      });
+    separar(rot, 14, H - m.b);
+    rot.forEach(r => svg.append('text').attr('class', 'rotulo').attr('x', r.x + 6).attr('y', r.y + 4).text(r.h));
+
+    if (d1 > dRes) {
+      const ley = document.createElement('p'); ley.className = 'leyenda';
+      const mu = document.createElement('span'); mu.className = 'muestra-reserva'; ley.appendChild(mu);
+      ley.appendChild(document.createTextNode('Tramo reservado, desde el ' + a.reservado_desde + (reservadas.length ? ': línea punteada.' : ': sin curva ni cifras.')));
+      lienzo.appendChild(ley);
+    }
+
+    // Mira y tooltip: la mira se pega al día más cercano; con teclado, flechas.
+    const tip = crearTip(lienzo);
+    const mira = svg.append('line').attr('class', 'mira').attr('y1', m.t).attr('y2', H - m.b).style('display', 'none');
+    const finRes = reservadas.length ? d3.max(reservadas, q => d3.utcDay.offset(parseDia(q.desde), q[comp.clave].length - 1)) : dFin;
+    const nApr = Math.round((dFin - d0) / DIA_MS), nDias = Math.round((Math.max(dFin, finRes) - d0) / DIA_MS);
+    const valorDia = (h, dia) => {
+      const buscar = s => {
+        if (!s) return null;
+        const i = dia - Math.round((parseDia(s.desde) - d0) / DIA_MS), v = s[comp.clave][i];
+        return i >= 0 && v != null ? v : null;
+      };
+      const v = buscar(visibles.find(c => c.hipotesis === h));
+      return v != null ? v : buscar(reservadas.find(c => c.hipotesis === h));
+    };
+    function ver(dia) {
+      const t = d3.utcDay.offset(d0, dia);
+      mira.style('display', null).attr('x1', x(t)).attr('x2', x(t));
+      tip.replaceChildren();
+      const f = document.createElement('div'); f.className = 'fecha'; f.textContent = fmtDia(t) + (dia > nApr ? ' · tramo reservado' : ''); tip.appendChild(f);
+      const filas = [];
+      visibles.forEach(c => {
+        const v = valorDia(c.hipotesis, dia);
+        if (v != null) filas.push({ h: c.hipotesis, v: v });
+      });
+      filas.sort((p, q) => (menosEsMejor ? p.v - q.v : q.v - p.v));
+      filas.forEach(r => filaTip(tip, colorDe(r.h), fFino(r.v), r.h));
+      if (!filas.length) { const p = document.createElement('div'); p.textContent = 'Sin datos este día'; tip.appendChild(p); }
+      ponerTip(tip, lienzo, x(t), m.t + 40, W);
+    }
+    function soltar() { mira.style('display', 'none'); tip.hidden = true; }
+    const capa = svg.append('rect').attr('x', m.l).attr('y', m.t).attr('width', W - m.l - m.r).attr('height', H - m.t - m.b)
+      .attr('fill', 'transparent').style('touch-action', 'pan-y');
+    capa.on('pointermove', ev => {
+      const t = x.invert(d3.pointer(ev, svg.node())[0]);
+      if (t > dFin && !reservadas.length) {
+        mira.style('display', 'none'); tip.replaceChildren();
+        const p = document.createElement('div'); p.textContent = 'Tramo reservado: sin cifras'; tip.appendChild(p);
+        ponerTip(tip, lienzo, d3.pointer(ev, svg.node())[0], m.t + 40, W); return;
+      }
+      ver(limitar(Math.round((t - d0) / DIA_MS), 0, nDias));
+    }).on('pointerleave pointercancel', soltar);
+    let kb = nDias;
+    svg.on('keydown', ev => {
+      const paso = ev.shiftKey ? 30 : 1;
+      if (ev.key === 'ArrowLeft') kb = limitar(kb - paso, 0, nDias);
+      else if (ev.key === 'ArrowRight') kb = limitar(kb + paso, 0, nDias);
+      else if (ev.key === 'Escape') { soltar(); return; } else return;
+      ev.preventDefault(); ver(kb);
+    }).on('blur', soltar);
+  }
+
+  // ─── Plano de dos componentes ─────────────────────────────────────────────────────────────────
+  function plano(lienzo, ka, kb, dosComponentes) {
+    const a = info(), W = Math.max(280, lienzo.clientWidth), chico = W < 520, H = chico ? 300 : 360;
+    const m = { t: 14, r: 22, b: 40, l: chico ? 68 : 72 };
+    const filas = hipsDe().filter(h => S.ver.has(h.hipotesis));
+    if (!filas.length) { mensaje(lienzo, 'Marca al menos una hipótesis para ver su punto.'); return; }
+    const extender = (vals, unidad) => {
+      let lo = d3.min(vals), hi = d3.max(vals);
+      const pad = lo === hi ? (Math.abs(lo) * 0.1 || 1) : (hi - lo) * 0.12;
+      lo -= pad; hi += pad;
+      if (unidad === 'fracción') { lo = Math.max(0, lo); hi = Math.min(1, hi); }
+      return [lo, hi];
+    };
+    const x = d3.scaleLinear().domain(extender(filas.map(h => h[kb.clave]), kb.unidad)).nice().range([m.l, W - m.r]);
+    const y = d3.scaleLinear().domain(extender(filas.map(h => h[ka.clave]), ka.unidad)).nice().range([H - m.b, m.t]);
+    const mejorDe = k => (k.sentido === 'max' ? 'más es mejor' : 'menos es mejor');
+    const svg = d3.select(lienzo).append('svg').attr('viewBox', '0 0 ' + W + ' ' + H).attr('role', 'img')
+      .attr('aria-label', ka.etiqueta + ' contra ' + kb.etiqueta + ', un punto por hipótesis. La tabla de abajo trae las cifras.');
+    svg.append('g').attr('class', 'eje').attr('transform', 'translate(' + m.l + ',0)')
+      .call(d3.axisLeft(y).ticks(5).tickSize(-(W - m.l - m.r)).tickFormat(formatoEje(ka.unidad)).tickPadding(8));
+    svg.append('g').attr('class', 'eje eje-x').attr('transform', 'translate(0,' + (H - m.b) + ')')
+      .call(d3.axisBottom(x).ticks(chico ? 4 : 6).tickSize(-(H - m.t - m.b)).tickFormat(formatoEje(kb.unidad)).tickPadding(8));
+    svg.append('text').attr('class', 'texto-ref').attr('x', (m.l + W - m.r) / 2).attr('y', H - 6).attr('text-anchor', 'middle')
+      .text(kb.etiqueta + ' (' + mejorDe(kb) + ')');
+    svg.append('text').attr('class', 'texto-ref').attr('transform', 'rotate(-90)').attr('x', -(m.t + H - m.b) / 2).attr('y', 14)
+      .attr('text-anchor', 'middle').text(ka.etiqueta + ' (' + mejorDe(ka) + ')');
+
+    const front = filas.filter(h => h.en_frontera).sort((p, q) => p[kb.clave] - q[kb.clave]);
+    if (dosComponentes && front.length > 1) {
+      svg.append('path').attr('class', 'frontera').attr('d', d3.line().x(h => x(h[kb.clave])).y(h => y(h[ka.clave]))(front));
+    }
+    const rotularTodos = filas.length <= 14;
+    filas.forEach(h => {
+      const px = x(h[kb.clave]), py = y(h[ka.clave]), c = colorDe(h.hipotesis);
+      if (h.quemada) {
+        svg.append('path').attr('d', d3.symbol(d3.symbolCross, 90)()).attr('transform', 'translate(' + px + ',' + py + ') rotate(45)')
+          .style('fill', 'var(--gris)');
+      } else {
+        svg.append('circle').attr('cx', px).attr('cy', py).attr('r', 6.5).style('fill', c).style('stroke', 'var(--panel)').attr('stroke-width', 2);
+      }
+      if (h.hipotesis === a.mejor) svg.append('circle').attr('class', 'anillo').attr('cx', px).attr('cy', py).attr('r', 11);
+      if (rotularTodos || h.en_frontera) {
+        const afuera = px > W - m.r - 48;   // cerca del borde derecho el nombre va a la izquierda del punto
+        svg.append('text').attr('class', 'punto-texto').attr('text-anchor', afuera ? 'end' : 'start')
+          .attr('x', afuera ? px - 13 : px + 13).attr('y', py + 4).text(h.hipotesis);
+      }
+    });
+
+    const tip = crearTip(lienzo);
+    svg.append('rect').attr('x', 0).attr('y', 0).attr('width', W).attr('height', H).attr('fill', 'transparent').style('cursor', 'pointer')
+      .on('pointermove', ev => {
+        const [mx, my] = d3.pointer(ev, svg.node());
+        const h = d3.least(filas, d => Math.hypot(x(d[kb.clave]) - mx, y(d[ka.clave]) - my));
+        const d = Math.hypot(x(h[kb.clave]) - mx, y(h[ka.clave]) - my);
+        if (d > 32) { tip.hidden = true; return; }
+        tip.replaceChildren();
+        const t = document.createElement('div'); t.className = 'fecha'; t.textContent = h.hipotesis + (h.quemada ? ' (quemada)' : '');
+        tip.appendChild(t);
+        filaTip(tip, colorDe(h.hipotesis), formatoFino(ka.unidad)(h[ka.clave]), ka.etiqueta);
+        filaTip(tip, colorDe(h.hipotesis), formatoFino(kb.unidad)(h[kb.clave]), kb.etiqueta);
+        ponerTip(tip, lienzo, x(h[kb.clave]), y(h[ka.clave]), W);
+      })
+      .on('pointerleave pointercancel', () => { tip.hidden = true; })
+      .on('click', ev => {
+        const [mx, my] = d3.pointer(ev, svg.node());
+        const h = d3.least(filas, d => Math.hypot(x(d[kb.clave]) - mx, y(d[ka.clave]) - my));
+        if (h && Math.hypot(x(h[kb.clave]) - mx, y(h[ka.clave]) - my) <= 32) elegirFicha(h.hipotesis);
+      });
+  }
+
+  function pintarGraficos() {
+    const caja = document.getElementById('graficos');
+    caja.replaceChildren();
+    const comps = componentes().filter(c => cursDe().some(r => r[c.clave]));
+    comps.forEach(c => {
+      const nota = (c.sentido === 'max' ? 'Más arriba es mejor. ' : 'Más abajo es peor. ') + (DEFINICIONES[c.clave] || '') +
+        ' Línea gruesa: la mejor o en la frontera.' + (resDe().length ? ' Punteada: tramo reservado.' : '');
+      const t = tarjeta(c.etiqueta + ' (' + (c.unidad === 'fracción' ? '%' : c.unidad) + ')', nota.trim());
+      caja.appendChild(t.seccion);
+      lineas(t.lienzo, c);
+    });
+    const medidas = componentes();
+    for (let i = 0; i < medidas.length; i++) {
+      for (let j = i + 1; j < medidas.length; j++) {
+        const t = tarjeta(medidas[i].etiqueta + ' contra ' + medidas[j].etiqueta.toLowerCase(),
+          'Un punto por hipótesis; toca un punto para abrir su ficha. ' +
+          (medidas.length === 2 ? 'La línea punteada une la frontera: ninguna otra hipótesis la supera en las dos medidas a la vez. ' : '') +
+          'El anillo marca la mejor; la cruz, una cuenta quemada.');
+        caja.appendChild(t.seccion);
+        plano(t.lienzo, medidas[i], medidas[j], medidas.length === 2);
+      }
+    }
+  }
+
+  // ─── Tabla y ficha ────────────────────────────────────────────────────────────────────────────
+  function columnas() {
+    const anios = Array.from(new Set(hipsDe().flatMap(h => Object.keys(h.por_anio || {})))).sort();
+    const base = [
+      { id: 'hipotesis', t: 'Hipótesis', v: h => h.hipotesis },
+      { id: 'puntaje', t: 'Puntaje', v: h => h.puntaje, f: h => num(h.puntaje, 2) },
+      { id: 'valor_final', t: 'Valor final (USD)', v: h => h.valor_final, f: h => num(h.valor_final, 0) },
+      { id: 'resultado', t: 'Resultado (USD)', v: h => h.resultado, f: h => num(h.resultado, 0), signo: true },
+      { id: 'peor_caida', t: 'Peor caída', v: h => h.peor_caida, f: h => pct(h.peor_caida, 1) },
+      { id: 'caida_dias', t: 'Días de esa caída', v: h => h.caida_dias, f: h => num(h.caida_dias, 0) },
+      { id: 'recuperada', t: 'Recuperada', v: h => (h.recuperada ? 1 : 0), f: h => (h.recuperada ? 'sí' : 'no') },
+      { id: 'nivel_riesgo', t: 'Nivel de riesgo', v: h => h.nivel_riesgo, f: h => h.nivel_riesgo + ' (' + h.zona + ')' },
+      { id: 'en_juego_max', t: 'En juego máx.', v: h => h.en_juego_max, f: h => pct(h.en_juego_max, 0) },
+      { id: 'max_oa', t: 'Máx. OA', v: h => h.max_oa, f: h => num(h.max_oa, 0) },
+      { id: 'compras', t: 'Compras', v: h => h.compras, f: h => num(h.compras, 0) },
+      { id: 'costo_spread_usd', t: 'Costo de spread (USD)', v: h => h.costo_spread_usd, f: h => num(h.costo_spread_usd, 0) },
+    ];
+    return { base: base, anios: anios.map(an => ({ id: 'a' + an, t: an, v: h => (h.por_anio || {})[an], f: h => num((h.por_anio || {})[an], 0), signo: true })) };
+  }
+  function pintarTabla() {
+    const caja = document.getElementById('tabla');
+    caja.replaceChildren();
+    const { base, anios } = columnas(), todas = base.concat(anios);
+    const cols = todas.slice();
+    const tabla = document.createElement('table');
+    const cab = document.createElement('thead');
+    if (anios.length) {
+      const g = document.createElement('tr'); g.className = 'grupo';
+      const vacio = document.createElement('th'); vacio.colSpan = base.length; g.appendChild(vacio);
+      const t = document.createElement('th'); t.colSpan = anios.length; t.textContent = 'Resultado por año (USD)'; g.appendChild(t);
+      cab.appendChild(g);
+    }
+    const fila = document.createElement('tr');
+    cols.forEach(c => {
+      const th = document.createElement('th'); th.scope = 'col';
+      th.setAttribute('aria-sort', S.orden.col === c.id ? (S.orden.dir > 0 ? 'ascending' : 'descending') : 'none');
+      const b = document.createElement('button'); b.type = 'button'; b.textContent = c.t;
+      b.onclick = () => {
+        S.orden = { col: c.id, dir: S.orden.col === c.id ? -S.orden.dir : (c.id === 'hipotesis' ? 1 : -1) };
+        pintarTabla();
+      };
+      th.appendChild(b); fila.appendChild(th);
+    });
+    cab.appendChild(fila); tabla.appendChild(cab);
+    const orden = cols.find(c => c.id === S.orden.col) || cols[1];
+    const filas = hipsDe().slice().sort((p, q) => {
+      const a = orden.v(p), b = orden.v(q);
+      if (a == null) return 1;
+      if (b == null) return -1;
+      return (typeof a === 'string' ? a.localeCompare(b) : a - b) * S.orden.dir;
+    });
+    const cuerpo = document.createElement('tbody');
+    filas.forEach(h => {
+      const tr = document.createElement('tr'); tr.className = 'fila-tabla'; tr.tabIndex = 0;
+      tr.setAttribute('aria-selected', h.hipotesis === S.ficha);
+      tr.onclick = () => elegirFicha(h.hipotesis);
+      tr.onkeydown = ev => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); elegirFicha(h.hipotesis); } };
+      cols.forEach((c, i) => {
+        const td = document.createElement('td');
+        if (i === 0) {
+          const s = document.createElement('span'); s.className = 'nombre-celda';
+          const k = document.createElement('span'); k.className = 'llave'; k.style.background = colorDe(h.hipotesis);
+          if (!S.ver.has(h.hipotesis)) k.style.opacity = 0.3;
+          s.appendChild(k); s.appendChild(document.createTextNode(h.hipotesis));
+          insignias(h).forEach(x => s.appendChild(x));
+          td.appendChild(s);
+        } else {
+          td.textContent = c.f(h);
+          const v = c.v(h);
+          if (c.signo && v != null) td.className = v < 0 ? 'neg' : v > 0 ? 'pos' : '';
+        }
+        tr.appendChild(td);
+      });
+      cuerpo.appendChild(tr);
+    });
+    tabla.appendChild(cuerpo); caja.appendChild(tabla);
+  }
+  function insignias(h) {
+    const out = [];
+    const nueva = (t, c) => { const s = document.createElement('span'); s.className = 'insignia ' + c; s.textContent = t; out.push(s); };
+    if (h.mejor) nueva('mejor', 'mejor');
+    if (h.en_frontera && !h.mejor) nueva('frontera', 'frontera');
+    if (h.quemada) nueva('quemada', 'quemada');
+    return out;
+  }
+  function elegirFicha(h) {
+    S.ficha = h; pref.ficha = Object.assign(pref.ficha || {}, { [S.activo]: h }); guardarPref();
+    pintarTabla(); pintarFicha();
+    document.getElementById('t-ficha').scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  }
+  function pintarFicha() {
+    const caja = document.getElementById('ficha');
+    caja.replaceChildren();
+    const h = hipsDe().find(x => x.hipotesis === S.ficha);
+    if (!h) return;
+    const wrap = document.createElement('div'); wrap.className = 'ficha';
+    const cab = document.createElement('div'); cab.className = 'ficha-cab';
+    const n = document.createElement('span'); n.className = 'nombre'; n.textContent = h.hipotesis; cab.appendChild(n);
+    insignias(h).forEach(x => cab.appendChild(x));
+    if (h.compara_con) { const p = document.createElement('span'); p.className = 'nota'; p.textContent = 'Se compara con ' + h.compara_con; cab.appendChild(p); }
+    wrap.appendChild(cab);
+    const dl = document.createElement('dl');
+    [
+      ['Qué cambió', h.cambio], ['Por qué debería servir', h.mecanismo], ['Cómo se comprueba', h.comprobacion],
+      ['Qué pasó', h.que_paso || 'Todavía sin analizar.'], ['Qué se aprendió', h.aprendizaje || 'Todavía sin analizar.'],
+      ['Qué sigue', h.sigue || '—'],
+    ].forEach(par => {
+      const g = document.createElement('div');
+      const dt = document.createElement('dt'); dt.textContent = par[0];
+      const dd = document.createElement('dd'); dd.textContent = par[1] || '—';
+      g.append(dt, dd); dl.appendChild(g);
+    });
+    wrap.appendChild(dl); caja.appendChild(wrap);
+  }
+
+  // ─── Arranque ─────────────────────────────────────────────────────────────────────────────────
+  function todo() {
+    pintarSelectorActivo(); pintarResumen(); pintarChips(); pintarGraficos(); pintarTabla(); pintarFicha(); pintarPie();
+  }
+  async function iniciar() {
+    try {
+      await cargar();
+    } catch (e) {
+      document.getElementById('resumen').textContent =
+        'No se pudieron leer los datos del panel (' + e.message + '). Hay que volver a publicarlos.';
+      return;
+    }
+    if (!S.meta.activos.length) { document.getElementById('resumen').textContent = 'Todavía no hay hipótesis corridas.'; return; }
+    elegirActivo(S.meta.activos.some(a => a.activo === pref.activo) ? pref.activo : S.meta.activos[0].activo);
+    todo();
+    const caja = document.getElementById('graficos');
+    S.ancho = caja.clientWidth;
+    let cuadro = 0;
+    new ResizeObserver(() => {
+      if (caja.clientWidth === S.ancho) return;
+      S.ancho = caja.clientWidth;
+      cancelAnimationFrame(cuadro);
+      cuadro = requestAnimationFrame(pintarGraficos);
+    }).observe(caja);
+  }
+  iniciar();
+}());

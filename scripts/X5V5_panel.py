@@ -1,0 +1,284 @@
+"""
+X5V5_panel.py
+
+Datos del panel de X5 v5 (`[X5V5-C1]`) y qué falta publicar (`[X5V5-C2]`).
+
+    caffeinate -i python scripts/X5V5_panel.py              # arma los datos y dice qué hay que publicar
+    python scripts/X5V5_panel.py pendiente                  # solo lo segundo
+    python scripts/X5V5_panel.py publicado --version V      # anota lo que se acaba de publicar
+
+Arma los archivos que lee la página `X5/v5/panel/` y los deja en `resources/x5/v5/panel/datos/` (fuera de git):
+  - `meta.json`: por activo, el capital, las fechas (inicio, fin del aprendizaje, `reservado_desde` y el corte de los
+    datos), el criterio vigente con sus pesos, la mejor, la frontera, las quemadas y los avisos; y la lista de `COMPONENTES`.
+  - `hipotesis.json`: una fila por hipótesis y activo, con las métricas de `X5V5_metricas`, lo que dice la memoria
+    (qué cambió, qué pasó, qué se aprendió, qué sigue) y si es la mejor, está en la frontera o se quemó.
+  - `curvas.json`: una fila por hipótesis y activo, con cada componente por día (el valor de la cuenta y la caída desde
+    el máximo; un componente nuevo en `COMPONENTES` se suma solo). Los días parten en `desde` y no tienen huecos.
+
+Solo sale el tramo de aprendizaje: este script no abre `reservado/`. La curva del tramo reservado la arma otro script
+(`X5V5_panel_reservado.py`), que corre otra sesión y no la que formula hipótesis.
+
+Publicar: la sesión de Claude que corre el loop (no hay forma de publicar desde Python) hace, tras cada corrida:
+  1. `python scripts/X5V5_panel.py`. Una corrida ilegible no detiene el panel: queda en `avisos` y se vuelve a intentar con
+     la siguiente. Si el script falla por completo, se anota y el loop sigue; el panel queda con lo anterior.
+  2. Si dice qué hay pendiente, una llamada a `publish_files` con `mode: patch` y los archivos que imprime. Si responde con
+     un conflicto de versión, `get_artifact` y reintentar una vez.
+  3. `python scripts/X5V5_panel.py publicado --version V` con la versión que devolvió `publish_files`.
+Un archivo cuyo contenido no cambió no se reescribe ni se vuelve a publicar. Si una publicación falla, no se anota como
+publicada y la siguiente vez vuelve a aparecer como pendiente.
+"""
+
+import argparse
+import hashlib
+import json
+import math
+import os
+import sys
+from pathlib import Path
+
+import pandas as pd
+
+import config as gc
+import X5V5_activos as activos
+import X5V5_metricas as mt
+
+SALIDA = gc.CARPETA_X5_V5 / 'panel'
+PAGINA = gc.BASE_DIR / 'X5' / 'v5' / 'panel'
+SLUG_PANEL = 'dd135c21-62d3-4093-939a-7f2b709e694a'   # el panel privado en claude.ai
+ARCHIVOS_PAGINA = ('index.html', 'panel.css', 'panel.js')
+DECIMALES = {'USD': 2}   # el resto de las unidades (fracción, OA) va con 4
+
+
+def _fecha(valor) -> str | None:
+    return None if valor is None or pd.isna(valor) else pd.Timestamp(valor).strftime('%Y-%m-%d')
+
+
+def _limpiar(o):
+    """Lo que `json` no entiende (numpy, Timestamp, NaN) pasa a texto, número o null."""
+    if isinstance(o, dict):
+        return {str(k): _limpiar(v) for k, v in o.items()}
+    if isinstance(o, (list, tuple)):
+        return [_limpiar(v) for v in o]
+    if isinstance(o, pd.Timestamp):
+        return _fecha(o)
+    if hasattr(o, 'item'):
+        o = o.item()
+    if isinstance(o, float) and not math.isfinite(o):
+        return None
+    return o
+
+
+def _escribir(ruta: Path, texto: str) -> None:
+    """Archivo temporal y reemplazo: un corte no deja un archivo a medias."""
+    ruta.parent.mkdir(parents=True, exist_ok=True)
+    tmp = ruta.with_name(f'.{ruta.name}.tmp')
+    tmp.write_text(texto, encoding='utf-8')
+    os.replace(tmp, ruta)
+
+
+def _escribir_si_cambia(ruta: Path, texto: str) -> None:
+    if not (ruta.exists() and ruta.read_text(encoding='utf-8') == texto):
+        _escribir(ruta, texto)
+
+
+def _json(o) -> str:
+    return json.dumps(_limpiar(o), ensure_ascii=False, allow_nan=False, separators=(',', ':')) + '\n'
+
+
+def _json_lineas(registros: list) -> str:
+    """Un arreglo con un registro por línea (la página lo lee entero; quien lo cambie lee línea a línea)."""
+    return '[\n' + ',\n'.join(json.dumps(_limpiar(r), ensure_ascii=False, allow_nan=False, separators=(',', ':'))
+                              for r in registros) + '\n]\n'
+
+
+def _serie_diaria(k: mt.Componente, curva: pd.DataFrame, capital: float) -> pd.Series:
+    """El componente por día: el último valor del día, o el peor del día si menos es mejor. Sin huecos."""
+    s = k.serie(curva, capital)
+    s = s.resample('D').max() if k.sentido == 'min' else s.resample('D').last()
+    return s.ffill()
+
+
+def _lista(clave: str, s: pd.Series, inicio: pd.Timestamp) -> list:
+    """La serie diaria como lista desde `inicio`, redondeada según la unidad del componente."""
+    s = s.reindex(pd.date_range(inicio, s.index[-1], freq='D')).ffill()
+    dec = DECIMALES.get(mt.COMPONENTES[clave].unidad, 4)
+    return [None if pd.isna(v) else round(float(v), dec) for v in s]
+
+
+def _leer_curva(ruta: Path) -> pd.DataFrame:
+    curva = pd.read_parquet(ruta)
+    ts = pd.to_datetime(curva['ts'])
+    curva['ts'] = ts.dt.tz_convert(None) if ts.dt.tz is not None else ts
+    return curva
+
+
+def _curva(carpeta: Path) -> tuple:
+    corrida = json.loads((carpeta / 'corrida.json').read_text(encoding='utf-8'))
+    return corrida, _leer_curva(carpeta / 'curva.parquet')
+
+
+def _memoria(activo: str, origen: Path) -> dict:
+    ruta = Path(origen) / activo / 'memoria.json'
+    return json.loads(ruta.read_text(encoding='utf-8')) if ruta.exists() else {}
+
+
+def armar_activo(activo: str, origen: Path = gc.CARPETA_X5_V5) -> dict | None:
+    """{meta, hipotesis, curvas} de un activo con lo que haya guardado; None si no tiene corridas legibles.
+    Una corrida que no se puede leer queda en `meta['avisos']` y no frena a las demás."""
+    carpetas = mt.corridas(activo, origen)
+    legibles, avisos = [], []
+    for c in carpetas:
+        try:
+            legibles.append((c, mt.de_corrida(c), *_curva(c)))
+        except Exception as e:   # una corrida rota no debe dejar sin panel a las otras; se reintenta en la próxima vuelta
+            avisos.append({'hipotesis': c.name, 'error': f'{type(e).__name__}: {e}'})
+            print(f'AVISO {activo} {c.name}: {type(e).__name__}: {e}', file=sys.stderr)
+    if not legibles:
+        return None
+    memoria = _memoria(activo, origen)
+    metricas = {c.name: m for c, m, _, _ in legibles}
+    version = memoria.get('criterio', mt.VERSION_CRITERIO)
+    ev = mt.evaluar(metricas, version if version in mt.CRITERIOS else mt.VERSION_CRITERIO)
+    ficha = activos.ficha_de(activo)
+    hipotesis, curvas = [], []
+    capital, corte, reservado_desde = None, None, None
+    for c, m, corrida, curva in legibles:
+        h = c.name
+        capital = corrida['partida']['capital']
+        corte = corte or corrida.get('datos', {}).get('corte')
+        reservado_desde = reservado_desde or corrida.get('reservado_desde')
+        mem = memoria.get('hipotesis', {}).get(h, {})
+        analisis = mem.get('analisis') or {}
+        declarado = corrida.get('declaracion', {})
+        hipotesis.append({
+            'activo': activo, 'hipotesis': h, **m,
+            'mejor': h == ev.mejor, 'en_frontera': h in ev.frontera,
+            'cambio': mem.get('cambio') or declarado.get('cambio'),
+            'mecanismo': mem.get('mecanismo') or declarado.get('mecanismo'),
+            'comprobacion': mem.get('comprobacion') or declarado.get('comprobacion'),
+            'compara_con': mem.get('compara_con'), 'paso': mem.get('paso'),
+            'que_paso': analisis.get('que_paso'), 'aprendizaje': analisis.get('aprendizaje'), 'sigue': analisis.get('sigue'),
+        })
+        series = {clave: _serie_diaria(k, curva, capital) for clave, k in mt.COMPONENTES.items() if k.serie is not None}
+        inicio = min(s.index[0] for s in series.values())
+        curvas.append({'activo': activo, 'hipotesis': h, 'desde': _fecha(inicio),
+                       **{clave: _lista(clave, s, inicio) for clave, s in series.items()}})
+    meta = {
+        'activo': activo, 'capital': capital,
+        'desde': min(c['desde'] for c in curvas), 'aprendizaje_hasta': _fecha(max(m['hasta'] for m in metricas.values())),
+        'reservado_desde': reservado_desde, 'corte': _fecha(corte),
+        'criterio': {'version': ev.version, 'peso_valor': ficha.peso_valor, 'peso_caida': ficha.peso_caida},
+        'mejor': ev.mejor, 'frontera': ev.frontera, 'quemadas': ev.quemadas, 'avisos': avisos,
+        'referencias': {c: k.referencia(capital) for c, k in mt.COMPONENTES.items() if k.referencia is not None},
+    }
+    return {'meta': meta, 'hipotesis': hipotesis, 'curvas': curvas}
+
+
+def armar(origen: Path = gc.CARPETA_X5_V5, lista: list = None, salida: Path = SALIDA) -> list:
+    """Escribe los tres archivos con los activos pedidos (por defecto, todos los que tienen corridas); devuelve sus rutas.
+    Lo que no cambió no se reescribe: así no aparece como pendiente de publicar."""
+    origen = Path(origen)
+    nombres = lista or [p.name for p in sorted(origen.iterdir()) if p.is_dir() and mt.corridas(p.name, origen)]
+    partes = [x for x in (armar_activo(a, origen) for a in nombres) if x]
+    if not partes:
+        return []
+    carpeta = Path(salida) / 'datos'
+    meta = {
+        'generado': pd.Timestamp.now('UTC').strftime('%Y-%m-%dT%H:%M:%SZ'),
+        'activos': [p['meta'] for p in partes],
+        'componentes': [{'clave': c, 'etiqueta': k.etiqueta, 'unidad': k.unidad, 'sentido': k.sentido}
+                        for c, k in mt.COMPONENTES.items()],
+    }
+    rutas = [carpeta / 'meta.json', carpeta / 'hipotesis.json', carpeta / 'curvas.json']
+    anterior = json.loads(rutas[0].read_text(encoding='utf-8')) if rutas[0].exists() else {}
+    if {k: v for k, v in anterior.items() if k != 'generado'} == {k: v for k, v in _limpiar(meta).items() if k != 'generado'}:
+        meta['generado'] = anterior['generado']
+    _escribir_si_cambia(rutas[0], _json(meta))
+    _escribir_si_cambia(rutas[1], _json_lineas([h for p in partes for h in p['hipotesis']]))
+    _escribir_si_cambia(rutas[2], _json_lineas([c for p in partes for c in p['curvas']]))
+    return rutas
+
+
+# ─── Qué falta publicar ──────────────────────────────────────────────────────────────────────────
+
+def archivos_aprendizaje(salida: Path = SALIDA, pagina: Path = PAGINA) -> dict:
+    """{ruta en el artefacto: archivo en disco} de lo que publica la sesión del loop: la página y los datos del aprendizaje."""
+    d = Path(salida) / 'datos'
+    return {**{n: Path(pagina) / n for n in ARCHIVOS_PAGINA}, **{f'datos/{n}.json': d / f'{n}.json' for n in ('meta', 'hipotesis', 'curvas')}}
+
+
+def _huella(ruta: Path) -> str:
+    return hashlib.sha256(Path(ruta).read_bytes()).hexdigest()[:16]
+
+
+def _publicado(estado: Path) -> dict:
+    return json.loads(estado.read_text(encoding='utf-8')).get('publicado', {}) if estado.exists() else {}
+
+
+def pendientes(archivos: dict, estado: Path) -> list:
+    """Archivos que existen y cuyo contenido no es el último que se anotó como publicado."""
+    publicado = _publicado(estado)
+    return [a for a, ruta in archivos.items() if Path(ruta).exists() and publicado.get(a) != _huella(ruta)]
+
+
+def marcar_publicado(archivos: dict, estado: Path, version: str) -> None:
+    """Anota el contenido actual de `archivos` como lo último publicado (se llama solo después de que `publish_files` respondió bien)."""
+    publicado = _publicado(estado)
+    publicado.update({a: _huella(r) for a, r in archivos.items() if Path(r).exists()})
+    _escribir(Path(estado), _json({'slug': SLUG_PANEL, 'version': version,
+                                   'cuando': pd.Timestamp.now('UTC').strftime('%Y-%m-%dT%H:%M:%SZ'), 'publicado': publicado}))
+
+
+def cli(descripcion: str, construir, archivos_de, nombre_estado: str, argv=None) -> int:
+    """Línea de comandos común del panel (aprendizaje y reservado): armar, ver qué falta publicar y anotar lo publicado."""
+    ap = argparse.ArgumentParser(description=descripcion)
+    ap.add_argument('orden', nargs='?', default='construir', choices=('construir', 'pendiente', 'publicado'),
+                    help='construir (por defecto): arma los datos y dice qué falta publicar; pendiente: solo lo segundo; '
+                         'publicado: anota lo que se acaba de publicar')
+    ap.add_argument('--activo', nargs='+', metavar='ACTIVO', help='solo estos activos (por defecto, todos los que tienen corridas)')
+    ap.add_argument('--origen', type=Path, default=gc.CARPETA_X5_V5)
+    ap.add_argument('--salida', type=Path, default=SALIDA)
+    ap.add_argument('--version', help='versión que devolvió publish_files (con `publicado`)')
+    args = ap.parse_args(argv)
+    archivos, estado = archivos_de(args.salida), args.salida / nombre_estado
+    if args.orden == 'publicado':
+        if not args.version:
+            print('Falta --version con la que devolvió publish_files', file=sys.stderr)
+            return 1
+        marcar_publicado(archivos, estado, args.version)
+        print(f'Anotado como publicado (versión {args.version}); {len(archivos)} archivos mirados.')
+        return 0
+    if args.orden == 'construir':
+        rutas = construir(args)
+        if not rutas:
+            print(f'No hay corridas en {args.origen}')
+        for r in rutas:
+            print(f'{r}  ({r.stat().st_size / 1024:,.1f} KB)')
+    pend = pendientes(archivos, estado)
+    if not pend:
+        print('Nada que publicar: lo último que existe ya está publicado.')
+        return 0
+    print(f'Falta publicar {len(pend)} archivo(s) en el panel {SLUG_PANEL}.')
+    print('publish_files con slug, base_version (get_artifact), mode "patch" y estos files:')
+    print(json.dumps([{'as': a, 'path': str(archivos[a])} for a in pend], ensure_ascii=False, indent=1))
+    print(f'Después: python scripts/{ap.prog} publicado --version <la versión que devuelva>')
+    return 0
+
+
+def _construir(args) -> list:
+    rutas = armar(args.origen, args.activo, args.salida)
+    meta = args.salida / 'datos' / 'meta.json'
+    if rutas and meta.exists():
+        for a in json.loads(meta.read_text(encoding='utf-8'))['activos']:
+            for av in a.get('avisos', []):
+                print(f'AVISO {a["activo"]} {av["hipotesis"]}: no se pudo leer ({av["error"]}); se reintenta con la próxima corrida')
+    return rutas
+
+
+def main(argv=None) -> int:
+    return cli('Arma los datos del panel de X5 v5 (solo aprendizaje) y dice qué falta publicar.', _construir,
+               archivos_aprendizaje, 'publicacion.json', argv)
+
+
+if __name__ == '__main__':
+    sys.exit(main())

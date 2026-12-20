@@ -1502,3 +1502,30 @@ Pre-registro: (1) cada configuración se compara contra la actual (`A`=3, `facto
 **Qué se descartó:** guardar el "paso actual" como campo aparte (se desfasa si el proceso muere entre escribir el archivo y anotar el paso) y un archivo de memoria compartido entre activos (un fallo en uno no debe tocar a los otros).
 
 **Lecciones con las que parte** (de X5_V4): el estado del mercado no ayudó (`P1`), bajar el tope cuando la cuenta cae protege pero cuesta 24 a 131 USD de ganancia media (`Q3`) y la quema empieza sobre tope 1,0 (`P3`). H_0 de BTCUSD quedó analizada con lo que ya estaba en el plan (1.091 USD, peor caída 88,9 %, gana en 2023 a 2025 y pierde en 2022 y 2026).
+
+## 2026-12-20 — X5V5-C1: el panel es una página de archivos con los datos aparte, y el tramo reservado va sombreado sin curva
+
+**Qué se eligió (Claude, decisión de implementación):**
+- Página común publicada desde archivos (`X5/v5/panel/index.html`, `panel.css`, `panel.js`), no el tipo "Data" de claude.ai. Así la página vive en git como el resto del proyecto, y una corrida nueva solo cambia `datos/*.json` (`publish_files` en modo `patch`), que es lo que pide `[X5V5-C2]`. El tipo guarda la página en su propia base y obliga a reescribirla ahí cada vez.
+- Los datos los arma `scripts/X5V5_panel.py` en `resources/x5/v5/panel/datos/`: `meta.json` (por activo: capital, fechas, criterio con sus pesos, mejor, frontera y quemadas; y la lista de `COMPONENTES`), `hipotesis.json` (métricas de `X5V5_metricas` más lo que dice la memoria) y `curvas.json` (cada componente por día, sin huecos). Todo sale de lo guardado y de `COMPONENTES`: un componente nuevo agrega su gráfico y sus planos sin tocar la página.
+- Una sola página para todos los activos, con el activo como filtro: todos los registros traen `activo`. Hoy hay uno; con más activos los archivos crecen y habrá que revisarlo en `[X5V5-F1]`.
+- Al abrir se ven H000, la mejor y las tres últimas; el resto queda a un toque. La tabla muestra todas. Los colores siguen a la hipótesis por su número (las ocho primeras con color, el resto en gris), no a su posición, para que un filtro no las repinte.
+- Cada gráfico tiene mira y tooltip (también con flechas del teclado), y la tabla hace de vista en cifras. Probado en escritorio y en 400 px de ancho, con seis hipótesis sintéticas solo en una copia local para ver chips, frontera, cuenta quemada y varias líneas.
+
+**Qué se descartó:** graficar el tramo reservado ahora. El plan (apartado 12) lo muestra sombreado, pero publicar su curva obliga a leer `reservado/` en la sesión que publica, y esa sesión es la que formula hipótesis. Queda sombreado y con la nota "sin curva ni cifras". Quién lo publica (otra sesión, o Mauricio con un comando aparte) se decide en `[X5V5-C2]`; la página ya no necesita cambios para eso salvo leer un archivo más.
+
+**Abierto:** `validada` (D6) no está en la tabla todavía; se agrega cuando exista el dato.
+
+## 2026-12-20 — X5V5-C2: el tramo reservado se ve en el panel como línea punteada, publicada aparte y a pedido
+
+**Qué se eligió (Mauricio eligió la opción B; el resto, Claude, decisión de implementación):**
+- Opción B: la curva del tramo reservado se ve en el panel, punteada y con el color de su hipótesis (el color sigue a la hipótesis, no al tramo). Está en `datos/reservado.json`, aparte del aprendizaje.
+- Quién lo publica: otra sesión de Claude, solo cuando Mauricio lo pida ("actualiza el reservado"). La sesión del loop publica únicamente el aprendizaje y no corre `X5V5_panel_reservado.py`. Cada una usa `publish_files` en modo `patch` con sus archivos y deja intacto lo de la otra. Si hay conflicto de versión, `get_artifact` y un reintento.
+- Publicar no se puede hacer desde Python (solo hay herramientas dentro de una sesión de Claude), así que el paso de panel es parte de la iteración que hace la sesión: armar, `publish_files` y anotar. Cuesta una llamada por corrida.
+- Cada script lleva su cuenta de lo publicado por huella de archivo, no por fecha: lo que no cambió no se reescribe ni se vuelve a mostrar como pendiente, y una publicación que falló reaparece sola. La cuenta del aprendizaje incluye la página.
+- Una corrida ilegible no deja sin panel a las demás: queda en `avisos` y se vuelve a intentar en la vuelta siguiente.
+- La curva reservada se calcula sobre la cuenta completa (aprendizaje más reservado) y parte del último día del aprendizaje, para que la línea se una y la caída desde el máximo cuente el máximo ya alcanzado.
+
+**Qué se descartó:** una sola sesión que publique todo (obligaría a la sesión que formula hipótesis a leer `reservado/`); publicar el reservado automático con cada corrida (gasta una llamada por corrida y le quita a Mauricio la decisión de cuándo mirarlo); y un color propio para todo lo reservado, porque se pierde a qué hipótesis pertenece cada línea.
+
+**Riesgo que queda, anotado en la página:** mirar la curva reservada para decidir qué hipótesis probar le quita su valor como validación. Si pasa, hay que anotarlo en la memoria del activo.

@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Panel X5 v5</title>
+<meta name="claude:search" content="Panel privado con las hipótesis de un loop de simulación de trading: la curva de la cuenta de cada hipótesis en el tiempo, la caída desde el máximo, un plano que compara dos medidas, una tabla de métricas y la ficha de cada hipótesis. Se filtra por activo y por hipótesis. También se conoce como dashboard de backtesting.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="panel.css">
+</head>
+<body>
+<div class="pagina">
+  <header class="cabecera">
+    <p class="sobre">X5 v5 · solo simulación</p>
+    <h1>Panel de hipótesis</h1>
+    <p id="resumen" class="resumen">Cargando los datos…</p>
+  </header>
+
+  <section class="filtros tarjeta" aria-label="Filtros">
+    <div class="fila">
+      <label class="campo" for="activo">Activo
+        <select id="activo"></select>
+      </label>
+      <div class="acciones">
+        <button type="button" id="todas" class="boton">Todas</button>
+        <button type="button" id="inicial" class="boton">Las del inicio</button>
+      </div>
+    </div>
+    <div class="grupo-chips">
+      <p class="etiqueta" id="et-chips">Hipótesis en los gráficos</p>
+      <div id="chips" class="chips" role="group" aria-labelledby="et-chips"></div>
+    </div>
+    <p class="nota">Al abrir se ven H000, la mejor y las tres últimas. Los gráficos muestran las hipótesis marcadas; la tabla las muestra todas.</p>
+  </section>
+
+  <main id="graficos" class="graficos"></main>
+
+  <section class="tarjeta" aria-labelledby="t-tabla">
+    <h2 id="t-tabla">Métricas por hipótesis</h2>
+    <p class="nota">Solo el tramo de aprendizaje. Toca una fila para ver su ficha; toca un título para ordenar.</p>
+    <div class="scroll" id="tabla"></div>
+  </section>
+
+  <section class="tarjeta" aria-labelledby="t-ficha">
+    <h2 id="t-ficha">Ficha de la hipótesis</h2>
+    <div id="ficha"></div>
+  </section>
+
+  <footer class="pie" id="pie"></footer>
+</div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.9.0/d3.min.js"></script>
+<script src="panel.js"></script>
+</body>
+</html>

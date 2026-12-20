@@ -26,7 +26,7 @@ El sistema está organizado en 5 módulos (X0→X4):
 
 ## X5 v5: loop autónomo de hipótesis por activo (foco actual)
 
-Un loop por activo que formula una hipótesis, la prueba en todo el periodo con 3.000 USD simulados, aprende y sigue solo. Parte con BTCUSD y no envía órdenes reales. Plan en [`docs/plans/x5v5_plan.md`](docs/plans/x5v5_plan.md); ítems en [`docs/tracking/todos.md`](docs/tracking/todos.md), sección X5_V5. Estado: planificado; ya están la ficha por activo y la revisión de datos (`[X5V5-A1]`) y el motor que corre la hipótesis como política (`[X5V5-A2]`) y su referencia sobre ticks, que fijó el `A` mínimo en 3 para BTCUSD (`[X5V5-A3]`) y la tabla de estado `S_t` con precios, X3 y X2 (`[X5V5-A4]`) y el generador de niveles, donde la hipótesis reparte los N entre el mínimo y el máximo vistos (`[X5V5-A5]`) y el reloj `Δ` que decide cada cuánto se regeneran (`[X5V5-A6]`) y el formato de una hipótesis, con su revisor, su sello con huella y una guardia para la corrida (`[X5V5-B1]`) y la corrida de una hipótesis sobre todo el periodo, que guarda lo necesario para reconstruirla (`[X5V5-B2]`), las métricas con un puntaje por hipótesis (`[X5V5-B3]`) y H_0 de BTCUSD, ya corrida: termina el aprendizaje en 1.091 USD con peor caída de 88,9 % y puntaje −1,90 (`[X5V5-B4]`), el resto sin código todavía. Sigue `[X5V5-B5]`: una hipótesis con varias opciones por decisión, un backtesting por combinación (hasta 5.000) y la mejor por puntaje.
+Un loop por activo que formula una hipótesis, la prueba en todo el periodo con 3.000 USD simulados, aprende y sigue solo. Parte con BTCUSD y no envía órdenes reales. Plan en [`docs/plans/x5v5_plan.md`](docs/plans/x5v5_plan.md); ítems en [`docs/tracking/todos.md`](docs/tracking/todos.md), sección X5_V5. Estado: planificado; ya están la ficha por activo y la revisión de datos (`[X5V5-A1]`) y el motor que corre la hipótesis como política (`[X5V5-A2]`) y su referencia sobre ticks, que fijó el `A` mínimo en 3 para BTCUSD (`[X5V5-A3]`) y la tabla de estado `S_t` con precios, X3 y X2 (`[X5V5-A4]`) y el generador de niveles, donde la hipótesis reparte los N entre el mínimo y el máximo vistos (`[X5V5-A5]`) y el reloj `Δ` que decide cada cuánto se regeneran (`[X5V5-A6]`) y el formato de una hipótesis, con su revisor, su sello con huella y una guardia para la corrida (`[X5V5-B1]`) y la corrida de una hipótesis sobre todo el periodo, que guarda lo necesario para reconstruirla (`[X5V5-B2]`), las métricas con un puntaje por hipótesis (`[X5V5-B3]`) y H_0 de BTCUSD, ya corrida: termina el aprendizaje en 1.091 USD con peor caída de 88,9 % y puntaje −1,90 (`[X5V5-B4]`), las variantes por decisión, con un backtesting por combinación (`[X5V5-B5]`), la memoria por activo (`[X5V5-D1]`) y el panel privado en claude.ai, que dibuja una línea por hipótesis, muestra el tramo reservado punteado cuando Mauricio lo pide y dice qué falta publicar (`[X5V5-C1]`, `[X5V5-C2]`); el resto sin código todavía. Sigue `[X5V5-D2]`: H_1 y H_2 guiadas.
 
 | Fase | Qué logra |
 |---|---|
@@ -151,6 +151,8 @@ scripts/
   X5V5_graficos.py       # Gráficos de cada componente por hipótesis (`[X5V5-B3]`): uno por componente de `COMPONENTES` (hoy valor de la cuenta y caída desde el máximo), un plano por cada par con la frontera y la mejor marcadas y `componentes.csv` (con el puntaje); `--hipotesis` elige cuáles; solo tramo de aprendizaje
   X5V5_metricas.py       # Métricas de cada hipótesis de X5 v5 (`[X5V5-B3]`), leídas de lo guardado sin abrir `reservado/`: valor final, peor caída y cuánto duró, resultado por año, máximo de OA, compras, costo de spread y nivel de riesgo; criterio con versión (v2, el de hoy: puntaje `w1 · ln(valor final / capital) − w2 · peor caída`, con los pesos en la ficha del activo, y la mejor es la de mayor puntaje; v1 biobjetivo: las mejores son la frontera de valor final y peor caída; v0: mayor valor final sin quemar la cuenta); con variantes, el puntaje de la hipótesis es el promedio de su combinación ganadora
   X5V5_memoria.py        # Memoria de cada activo en X5 v5 (`[X5V5-D1]`): `resources/x5/v5/{ACTIVO}/memoria.json` con todas las hipótesis (también las malas) y sus métricas, la mejor según el criterio vigente, los errores técnicos aparte y las lecciones (parten con las de X5_V4); `reanudar` deja la memoria al día con el disco y dice si toca formular, correr o analizar, y un corte en cualquier paso retoma desde el último confirmado
+  X5V5_panel.py          # Panel de X5 v5 (`[X5V5-C1]`, `[X5V5-C2]`): arma `meta.json`, `hipotesis.json` y `curvas.json` en resources/x5/v5/panel/datos/ desde lo guardado (solo aprendizaje, sin abrir `reservado/`), no reescribe lo que no cambió y dice qué falta publicar en la página de claude.ai (huella por archivo en `publicacion.json`; `publicado --version V` anota lo publicado, `pendiente` solo mira); una corrida ilegible queda en `avisos` y no frena a las demás
+  X5V5_panel_reservado.py # Línea del tramo reservado para el panel (`[X5V5-C2]`): arma `datos/reservado.json` con cada componente desde el último día del aprendizaje; es el único script del panel que abre `reservado/`, lo corre otra sesión solo cuando Mauricio lo pide y lleva su propia cuenta de lo publicado
   X5V5_ticks.py          # Motor de X5 v5 sobre ticks (`[X5V5-A3]`): la misma hipótesis (niveles que cambian, tope de la demo, pérdida máxima) sobre el camino de ticks, con un atajo que salta los ticks que no cambian nada; `comparar` (una hipótesis, minutos contra ticks), `medir` (la familia de hipótesis por `A`) y `resumen` (criterio del `A` mínimo)
   X5_sampleo_config.py   # Parámetros configurables del sampleo: horizonte T (365 días), cantidades y rangos de los 8 parámetros C1; ETHUSD y TSLA tienen A y pérdida máxima propios (`POR_ACTIVO`, `de_activo`)
   X5_piloto.py           # Piloto de X5: soportes semanales guardados + grilla de A, factor_B, pérdida máxima y tope de OA sobre X4
@@ -160,7 +162,7 @@ scripts/
   estructura_valida.json # Estructura de referencia (validas/opacas) para limpiar_estructura.py
   agregar_valor.ipynb    # Interrogatorio para integrar un activo nuevo: escribe en config.py y X2_fundamentals.py
 tests/                   # MetaTrader5 simulado, pruebas de la receta contra el loop de X1, del simulador X5 v4, de su sampleo y su guardado, de sus tablas de entrenamiento, su separación por tiempo y su función biobjetivo, de la descarga de ticks, del cierre por pérdida máxima de X1 y de los tramos de los análisis por activo (`python -m pytest tests -q`)
-X5/                      # X5 nuevo: informe, contexto, propuesta v4 (transcripción y respuesta v2), la v4 contada en simple (X5V4_historia.pdf) y verificaciones_v4/ (pruebas; `14`, `16`, `17`, `19` y `21` aceptan `--activo` y `--semilla`)
+X5/                      # X5 nuevo: informe, contexto, propuesta v4 (transcripción y respuesta v2), la v4 contada en simple (X5V4_historia.pdf) y verificaciones_v4/ (pruebas; `14`, `16`, `17`, `19` y `21` aceptan `--activo` y `--semilla`) y v5/panel/ (la página del panel de X5 v5: `index.html`, `panel.css`, `panel.js`)
 Data/                    # Parquet OHLCV H1 por activo — fuera de git (se generan en Windows)
 Data_minuto/             # Parquet OHLCV M1 — para simulación intra-vela en X4 y X4_v4, fuera de git
 Data_ticks/              # Parquet de ticks (Bid/Ask) de VALORES_TICKS — fuera de git
@@ -289,6 +291,10 @@ python scripts/X5V5_memoria.py --activo BTCUSD analizar H001 --que-paso "..." --
 python scripts/X5V5_memoria.py --activo BTCUSD leccion "..." --origen H001
 python scripts/X5V5_memoria.py --activo BTCUSD recalcular --criterio 2   # vuelve a decidir la mejor sin repetir corridas
 
+# Panel de X5 v5: arma los datos de las corridas del aprendizaje y dice qué hay que publicar en la página de claude.ai
+python scripts/X5V5_panel.py
+python scripts/X5V5_panel.py publicado --version <versión>   # después de publicar con publish_files en modo patch
+
 # Revisar la tabla de estado `S_t` de un activo: filas, columnas por grupo y primera fila completa (solo lee)
 python scripts/X5V5_estado.py revisar BTCUSD
 
@@ -312,6 +318,7 @@ python scripts/X2_fundamentals.py --forzar
 ---
 
 ## Changelog
+- **2026-12-20** — feat(x5-v5): panel de hipótesis en claude.ai con tramo reservado punteado y qué falta publicar (C1, C2)
 - **2026-12-20** — docs(records): registra la sesión de la memoria del activo (D1)
 - **2026-12-20** — feat(x5-v5): memoria por activo con historial, mejor, lecciones de X5_V4 y reanudación tras un corte (D1)
 - **2026-12-20** — feat(x5-v5): H_0 de BTCUSD corrida y puntaje por hipótesis (criterio v2), con hipótesis con variantes anotada como B5 (B4)
