@@ -326,6 +326,7 @@ python scripts/X2_fundamentals.py --forzar
 
 ## Changelog
 
+- **2026-12-21** — docs(x5-v5): TO DO de las 8 mejores hipótesis en color y el resto en Otros, en el panel (C5)
 - **2026-12-21** — docs(todos): skills egm y firecrawl en cada ítem pendiente
 - **2026-12-21** — docs(x5-v5): colores del panel y modelos en las hipótesis, en el plan, la skill del loop y los TO DO
 - **2026-12-21** — docs(x5-v5): loop corre cinco iteraciones seguidas en BTCUSD (H003 a H007); D3 queda a la espera del aviso al celular (E1)

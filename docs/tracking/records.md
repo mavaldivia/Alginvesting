@@ -3363,3 +3363,8 @@ Claude: Con datos reales de BTCUSD el pool se cayó con segmentation fault en `s
 Claude: Dejó el informe `X5/verificaciones_v5/D7/D7_informe.md`, el molde y la regla de purga en la skill `x5v5-loop`, el apartado 15 del plan, `decisiones.md`, `CLAUDE.md`, y movió D7 de `todos.md` a `done.md`. La suite completa pasa (586 pruebas, 1 omitida). Sin probar: random forest, boosting y redes en el pool, ni la logística; sin el `review-loop` de egm. Siguiente en el TO DO: D5, que espera tu elección de cuánta caída aceptas y si va v2 o v3.
 Mauricio: Cerró la sesión con `/guardar`.
 (Cierre: 2026-12-21 20:10)
+
+## SECCIÓN 418
+Mauricio: pidió agregar al TO DO que el panel muestre siempre solo las 8 mejores hipótesis, cada una con color distinto, y que el resto quede en un desplegable "Otros", con líneas grises y su información disponible para leerla.
+Claude: agregó `[X5V5-C5]` a X5_V5 (entre D6 y D4b, sin dependencias, con labores de Claude y Mauricio y línea de Skills) y actualizó la línea de orden de ejecución. Decidió por defecto que "mejor" es el criterio vigente de `X5V5_metricas` (sigue a D5 si cambia), que H_0 no tiene lugar fijo y que cada hipótesis conserva su color mientras siga entre las 8. Anotó el pedido en el apartado 15 del plan (`x5v5_plan.md`) porque contradice el filtro del apartado 12; ese apartado se actualiza al implementar. Sin código ni commit.
+(Cierre: 2026-12-21 20:14)

@@ -215,6 +215,11 @@ Solo anotado, sin código todavía.
 - Qué quiero: que las hipótesis que estén filtradas se distingan lo más posible entre sí. Con 5 marcadas, 5 colores bien distintos.
 - Propuesta: asignar el color de forma dinámica según las marcadas, no según el número. Los primeros 8 salen de la paleta actual y, si hay más, se suman tonos repartidos en el círculo de color y trazos distintos (continuo, rayas, puntos), sin usar el trazo punteado que ya marca el tramo reservado. El mismo color en chips, líneas, planos, tooltip y tabla. En claro y en oscuro.
 
+**Panel: solo las 8 mejores en color** (`[X5V5-C5]`, pendiente)
+- Qué quiero: ver siempre las 8 mejores hipótesis, cada una con un color distinto. Las demás, agrupadas en un desplegable "Otros", con sus líneas en gris y su información disponible para leerla.
+- Qué cambia respecto del apartado 12: hoy el panel parte con H_0, la mejor y las últimas, y el filtro elige qué líneas se ven. Con esto las 8 las define el criterio vigente, no el filtro.
+- Cuidado: la 8.ª puede cambiar al entrar una hipótesis nueva. Cada una conserva su color mientras siga entre las 8, para que el color no salte entre una corrida y otra.
+
 **Modelos en las hipótesis**
 - Qué quiero: que al formular también se prueben random forests, regresión lineal múltiple (RLM), clasificación logística, redes neuronales y similares. Con creatividad, pero centrado: cada modelo responde a una pregunta concreta y a un mecanismo esperado, como cualquier hipótesis.
 - Dónde calzan: en la política, decidiendo `A`, `factor_B`, `PERDIDA_MAX`, tope, `N`, distribución de `N` o `Δ` desde el estado `S_t`.
