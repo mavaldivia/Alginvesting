@@ -33,12 +33,17 @@ hipótesis toma los nuevos). Un error técnico no deja carpeta de corrida: queda
 aparte de los malos resultados, que son corridas completas.
 """
 
+import os
+
+# Antes de cargar numpy. Con `fork`, un hijo que usa álgebra lineal pesada (ajustar una RLM sobre 40.000 filas, por
+# ejemplo) se cae con un segmentation fault en la Accelerate de Apple si ésta puede usar varios hilos (`[X5V5-D7]`).
+os.environ.setdefault('VECLIB_MAXIMUM_THREADS', '1')
+
 import argparse
 import hashlib
 import json
 import math
 import multiprocessing
-import os
 import platform
 import shutil
 import sys

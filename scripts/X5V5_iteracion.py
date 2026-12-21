@@ -26,9 +26,14 @@ Lo que este script no puede hacer: publicar en claude.ai (`publish_files`) y man
 sesión de Claude; el informe dice cuáles y con qué archivos. No leen ni escriben nada más.
 """
 
+import os
+
+# Antes de cargar numpy. Con `fork`, un hijo que usa álgebra lineal pesada (ajustar una RLM sobre 40.000 filas, por
+# ejemplo) se cae con un segmentation fault en la Accelerate de Apple si ésta puede usar varios hilos (`[X5V5-D7]`).
+os.environ.setdefault('VECLIB_MAXIMUM_THREADS', '1')
+
 import argparse
 import json
-import os
 import re
 import subprocess
 import sys

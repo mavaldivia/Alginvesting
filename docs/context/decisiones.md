@@ -1564,3 +1564,14 @@ Pre-registro: (1) cada configuración se compara contra la actual (`A`=3, `facto
 
 **Commit en cada aviso (2026-12-20, Mauricio):** cuando hay un aviso para el celular (nueva mejor, salto o resumen cada 5), `X5V5_iteracion.py` guarda con un commit local las hipótesis del activo (`H*.py` y `sellos.json`, por nombre, sin tocar el resto del índice y sin push). Lo demás que cambie en el repo y los push siguen siendo de `/guardar`. La notificación (`PushNotification`) acepta menos de 200 caracteres en una línea: los textos de aviso se recortan a eso y el resumen completo queda en `resumen.md`.
 
+
+## 2026-12-21 — X5V5-D7: los modelos viven dentro de la política, se reentrenan cada Δ y los scripts de entrada fijan un hilo para la Accelerate
+
+**Contexto:** el apartado 15 del plan pedía probar random forests, regresión lineal múltiple (RLM), logística y redes dentro de las hipótesis, sin ver el futuro.
+
+**Qué se decidió:** no cambiar el formato de hipótesis ni el motor. El modelo se entrena dentro de `politica` con lo que ya vio (`Estado` hasta `t − 1`) y un ejemplo solo entra cuando su resultado ya se conocía (`j + horizonte ≤ t − 1`, la purga de la validación walk-forward). Lo guardado se borra cuando `e.ts` no avanza, porque el mismo módulo corre varias combinaciones y semillas seguidas. La opción sin modelo no ve ni entrena nada. Se reentrena cada Δ por defecto: la RLM cada 24 h alarga la corrida 2,6 veces y cada 120 h, 1,5 veces. `X5V5_correr.py` y `X5V5_iteracion.py` fijan `VECLIB_MAXIMUM_THREADS=1` antes de cargar numpy (`os.environ.setdefault`): sin eso, ajustar la RLM con 43.000 filas en un hijo de `fork` cae con segmentation fault en la Accelerate de Apple (3 de 3 sin la variable).
+
+**Qué se descartó:** pasar el pool a `spawn` o `forkserver` (hay que pasar a cada hijo la hipótesis ya cargada, que no se puede serializar, y el cambio es mayor que el problema); escribir la RLM con ecuaciones normales a mano para esquivar LAPACK (arregla la RLM pero no otros modelos); un reloj de reentrenamiento propio del motor (la política ya sabe cuándo `actualiza`).
+
+**Riesgo abierto:** modelos con hilos propios (random forest con `n_jobs`, boosting con OpenMP, redes con PyTorch) no se probaron en el pool. La skill pide probarlos antes con 2 corridas.
+
