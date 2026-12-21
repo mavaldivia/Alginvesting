@@ -318,3 +318,62 @@ def test_la_linea_de_comandos_muestra_la_tabla_y_la_frontera(hipotesis, tmp_path
     assert mt.main(['--activo', 'ETHUSD', '--destino', str(salida)]) == 0
     assert 'no hay corridas' in capsys.readouterr().out
     assert mt.main(['--criterio', '7', '--destino', str(salida)]) == 1
+
+
+# ─── Confiabilidad de las semillas ([X5V5-C3]) ───────────────────────────────────────────────────
+
+def _t_acumulada(t: float, gl: int) -> float:
+    """Probabilidad de que una t de Student con `gl` grados de libertad quede entre −t y t, integrando su densidad a mano
+    (así la prueba no repite la fórmula de scipy que usa el código)."""
+    c = math.gamma((gl + 1) / 2) / (math.sqrt(gl * math.pi) * math.gamma(gl / 2))
+    x = np.linspace(-t, t, 200_001)
+    y = c * (1 + x ** 2 / gl) ** (-(gl + 1) / 2)
+    return float(((y[1:] + y[:-1]) / 2 * np.diff(x)).sum())
+
+
+def semillas(n: int, promedio: float, desvio: float) -> np.ndarray:
+    """`n` puntajes con ese promedio y ese desvío (de la muestra), repartidos parejo."""
+    z = np.linspace(-1, 1, n)
+    z = (z - z.mean()) / z.std(ddof=1)
+    return promedio + desvio * z
+
+
+def test_la_confiabilidad_es_la_probabilidad_de_que_el_promedio_real_este_a_menos_de_tol():
+    k = mt.confiabilidad([1.0, 2.0, 3.0, 4.0], tol=1.0)
+    assert k['n'] == 4 and k['promedio'] == 2.5 and k['suma'] == 10.0 and k['suma_cuadrados'] == pytest.approx(5.0)
+    assert k['desvio'] == pytest.approx(math.sqrt(5 / 3)) and k['ee'] == pytest.approx(math.sqrt(5 / 3) / 2)
+    assert k['grados_libertad'] == 3 and k['t'] == pytest.approx(1 / k['ee'])
+    assert k['confiabilidad'] == pytest.approx(_t_acumulada(k['t'], 3), abs=1e-6)
+
+
+def test_con_los_numeros_de_h002_da_52_por_ciento_y_unas_150_semillas():
+    k = mt.confiabilidad(semillas(20, -1.151, 0.622), tol=0.10)
+    assert k['promedio'] == pytest.approx(-1.151) and k['desvio'] == pytest.approx(0.622) and k['ee'] == pytest.approx(0.139, abs=5e-4)
+    assert k['confiabilidad'] == pytest.approx(0.52, abs=0.005)
+    assert 148 <= k['semillas_para_confiable'] <= 155
+
+
+def test_mas_semillas_con_el_mismo_desvio_dan_mas_confiabilidad():
+    c = [mt.confiabilidad(semillas(n, 0.0, 0.6), 0.10)['confiabilidad'] for n in (5, 20, 80, 320)]
+    assert c == sorted(c) and c[0] < 0.4 and c[-1] > 0.99
+
+
+def test_las_semillas_que_faltan_son_las_justas_para_llegar_al_95():
+    k = mt.confiabilidad(semillas(20, 0.0, 0.6), 0.10)
+    m = k['semillas_para_confiable']
+    llega = lambda n: mt.confiabilidad(semillas(n, 0.0, 0.6), 0.10)['confiabilidad'] >= mt.NIVEL_CONFIABLE
+    assert llega(m) and not llega(m - 1)
+
+
+def test_con_una_sola_semilla_no_hay_confiabilidad_y_sin_dispersion_es_total():
+    assert mt.confiabilidad([1.5], 0.10) is None
+    k = mt.confiabilidad([2.0, 2.0, 2.0], 0.10)
+    assert k['confiabilidad'] == 1.0 and k['ee'] == 0.0 and k['t'] is None
+
+
+def test_la_separacion_se_mide_en_errores_estandar():
+    a, b = {'promedio': 1.0, 'ee': 0.3}, {'promedio': 0.2, 'ee': 0.4}
+    assert mt.separacion(a, b) == pytest.approx(0.8 / 0.5)
+    assert mt.separacion({'promedio': 1.0, 'ee': 0.0}, {'promedio': 0.0, 'ee': 0.0}) is None
+    assert mt.resumen_semillas([2.0, 4.0]) == {'promedio': 3.0, 'desvio': pytest.approx(math.sqrt(2))}
+    assert mt.resumen_semillas([2.0])['desvio'] is None

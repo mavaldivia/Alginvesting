@@ -11,7 +11,10 @@ Arma los archivos que lee la página `X5/v5/panel/` y los deja en `resources/x5/
   - `meta.json`: por activo, el capital, las fechas (inicio, fin del aprendizaje, `reservado_desde` y el corte de los
     datos), el criterio vigente con sus pesos, la mejor, la frontera, las quemadas y los avisos; y la lista de `COMPONENTES`.
   - `hipotesis.json`: una fila por hipótesis y activo, con las métricas de `X5V5_metricas`, lo que dice la memoria
-    (qué cambió, qué pasó, qué se aprendió, qué sigue) y si es la mejor, está en la frontera o se quemó.
+    (qué cambió, qué pasó, qué se aprendió, qué sigue), si es la mejor, está en la frontera o se quemó, y su `confiabilidad`
+    (`[X5V5-C3]`): la de su combinación ganadora con la cuenta de cada número (de `analisis.json`), o `una_corrida` si no tuvo
+    semillas con qué medirla. Si una hipótesis profundiza la combinación de otra (mismos valores en las seis decisiones,
+    mismo modo de niveles y misma regla de `d`), lleva en `antes` lo que esa combinación tenía en la otra.
   - `curvas.json`: una fila por hipótesis y activo, con cada componente por día (el valor de la cuenta y la caída desde
     el máximo; un componente nuevo en `COMPONENTES` se suma solo). Los días parten en `desde` y no tienen huecos.
 
@@ -40,6 +43,7 @@ import pandas as pd
 
 import config as gc
 import X5V5_activos as activos
+import X5V5_hipotesis as hip
 import X5V5_metricas as mt
 
 SALIDA = gc.CARPETA_X5_V5 / 'panel'
@@ -122,6 +126,39 @@ def _memoria(activo: str, origen: Path) -> dict:
     return json.loads(ruta.read_text(encoding='utf-8')) if ruta.exists() else {}
 
 
+def _analisis(carpeta: Path) -> dict | None:
+    ruta = carpeta / 'analisis.json'
+    return json.loads(ruta.read_text(encoding='utf-8')) if ruta.exists() else None
+
+
+def _combinacion(corrida: dict) -> dict:
+    """Qué es una "misma combinación" entre hipótesis: los valores de las seis decisiones de la corrida (la ganadora, si
+    había variantes), si los niveles van al azar y la regla escrita de `d` (el nombre de la distribución no alcanza: `d` sin
+    opciones es None en todas las hipótesis y lo que cambia está en su política)."""
+    reglas = corrida['declaracion']['reglas']
+    valores = (corrida.get('variantes') or {}).get('opciones') or {**{k: reglas[k]['inicial'] for k in hip.NUMERICAS}, 'd': None}
+    return {'valores': {k: valores[k] for k in hip.DECISIONES}, 'azar': bool(reglas['d']['azar']), 'regla_d': reglas['d'].get('regla')}
+
+
+def _confiabilidad(analisis: dict | None, previas: list, combinacion: dict) -> dict | None:
+    """El KPI de la hipótesis para su ficha. `previas` = [(hipótesis, combinación, resumen)] de las que vienen antes."""
+    if analisis is None or ('confiabilidad' in analisis and analisis['confiabilidad'] is None):
+        return {'una_corrida': True}
+    if 'confiabilidad' not in analisis:   # un análisis anterior al KPI: se recalcula con `X5V5_correr.reanalizar`
+        return None
+    antes = [{'hipotesis': h, **r} for h, c, r in previas if c == combinacion]
+    return {**analisis['confiabilidad'], 'una_corrida': False, 'antes': antes}
+
+
+def _resumen_previo(analisis: dict | None, puntaje: float) -> dict:
+    """Lo que una hipótesis midió de su combinación, para ponerlo junto al de la que la profundiza."""
+    k = (analisis or {}).get('confiabilidad')
+    if k:
+        g = k['ganadora']
+        return {'n': g['n'], 'promedio': g['promedio'], 'desvio': g['desvio'], 'ee': g['ee'], 'confiabilidad': g['confiabilidad']}
+    return {'n': 1, 'promedio': puntaje, 'desvio': None, 'ee': None, 'confiabilidad': None}
+
+
 def armar_activo(activo: str, origen: Path = gc.CARPETA_X5_V5) -> dict | None:
     """{meta, hipotesis, curvas} de un activo con lo que haya guardado; None si no tiene corridas legibles.
     Una corrida que no se puede leer queda en `meta['avisos']` y no frena a las demás."""
@@ -140,7 +177,7 @@ def armar_activo(activo: str, origen: Path = gc.CARPETA_X5_V5) -> dict | None:
     version = memoria.get('criterio', mt.VERSION_CRITERIO)
     ev = mt.evaluar(metricas, version if version in mt.CRITERIOS else mt.VERSION_CRITERIO)
     ficha = activos.ficha_de(activo)
-    hipotesis, curvas = [], []
+    hipotesis, curvas, previas = [], [], []
     capital, corte, reservado_desde = None, None, None
     for c, m, corrida, curva in legibles:
         h = c.name
@@ -150,6 +187,7 @@ def armar_activo(activo: str, origen: Path = gc.CARPETA_X5_V5) -> dict | None:
         mem = memoria.get('hipotesis', {}).get(h, {})
         analisis = mem.get('analisis') or {}
         declarado = corrida.get('declaracion', {})
+        analisis_corrida, combinacion = _analisis(c), _combinacion(corrida)
         hipotesis.append({
             'activo': activo, 'hipotesis': h, **m,
             'mejor': h == ev.mejor, 'en_frontera': h in ev.frontera,
@@ -158,7 +196,9 @@ def armar_activo(activo: str, origen: Path = gc.CARPETA_X5_V5) -> dict | None:
             'comprobacion': mem.get('comprobacion') or declarado.get('comprobacion'),
             'compara_con': mem.get('compara_con'), 'paso': mem.get('paso'),
             'que_paso': analisis.get('que_paso'), 'aprendizaje': analisis.get('aprendizaje'), 'sigue': analisis.get('sigue'),
+            'confiabilidad': _confiabilidad(analisis_corrida, previas, combinacion),
         })
+        previas.append((h, combinacion, _resumen_previo(analisis_corrida, m['puntaje'])))
         series = {clave: _serie_diaria(k, curva, capital) for clave, k in mt.COMPONENTES.items() if k.serie is not None}
         inicio = min(s.index[0] for s in series.values())
         curvas.append({'activo': activo, 'hipotesis': h, 'desde': _fecha(inicio),

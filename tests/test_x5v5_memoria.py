@@ -252,11 +252,14 @@ def test_las_variantes_de_la_corrida_quedan_resumidas(entorno):
     ruta.write_text(json.dumps(corrida), encoding='utf-8')
     (ruta.parent / 'analisis.json').write_text(json.dumps({
         'efecto_por_decision': {'delta_h': [{'opcion': 24.0, 'puntaje_promedio': -1.9}, {'opcion': 168.0, 'puntaje_promedio': -1.5}]},
-        'semilla': {'desvio_dentro_de_una_combinacion': 0.2, 'parte_de_la_varianza': 0.1}, 'mejores': ['no se copia']}), encoding='utf-8')
+        'semilla': {'desvio_dentro_de_una_combinacion': 0.2, 'parte_de_la_varianza': 0.1},
+        'confiabilidad': {'tol': 0.1, 'ganadora': {'n': 20, 'promedio': -1.151, 'ee': 0.139, 'confiabilidad': 0.519}},
+        'mejores': ['no se copia']}), encoding='utf-8')
     entorno.reanudar()
     c = entorno.memoria()['hipotesis']['H000']['corrida']
     assert c['variantes']['combinacion_ganadora'] == 7 and c['semilla']['parte_de_la_varianza'] == 0.1
     assert c['efecto_por_decision']['delta_h'][1]['opcion'] == 168.0
+    assert c['confiabilidad']['ganadora']['confiabilidad'] == 0.519 and 'mejores' not in c
 
 
 # ─── Errores técnicos ────────────────────────────────────────────────────────────────────────────

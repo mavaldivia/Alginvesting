@@ -15,6 +15,7 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).parent.parent / 'scripts'))
 
+import X5V5_activos as activos  # noqa: E402
 import X5V5_correr as c  # noqa: E402
 import X5V5_metricas as met  # noqa: E402
 from test_x5v5_correr import HUELLA, declaracion, velas  # noqa: E402
@@ -66,6 +67,7 @@ def test_corre_las_6_combinaciones_y_queda_con_la_de_mayor_puntaje(hipotesis, tm
     assert not (final / 'runs').exists() and not (final / 'plan.json').exists()
     efecto = {f['opcion']: f['puntaje_promedio'] for f in analisis['efecto_por_decision']['a']}
     assert efecto[3.0] == pytest.approx(filas.loc[filas['a'] == 3.0, 'puntaje'].mean())
+    assert analisis['confiabilidad'] is None, 'sin azar cada combinación corre una vez: no hay desvío'
 
 
 @pytest.mark.skipif('fork' not in multiprocessing.get_all_start_methods(), reason='la pool usa fork')
@@ -87,6 +89,43 @@ def test_con_azar_cada_combinacion_corre_todas_las_semillas_y_se_promedian(hipot
     assert analisis['ganadora']['puntaje_promedio'] == pytest.approx(por_comb.max())
     assert met.de_corrida(final)['puntaje'] == pytest.approx(por_comb.max())
     assert analisis['semilla'] is not None
+
+
+def test_con_semillas_el_analisis_trae_la_confiabilidad_de_la_ganadora_y_su_separacion_de_la_segunda(hipotesis, tmp_path):
+    d = decl_con(a=(3.0, 4.0))
+    d['reglas']['d'].update(azar=True, semilla=5, semillas=4)
+    escribir(hipotesis, declaracion=d, politica=POLITICA_P.replace('oa=e.niveles_oa', "modo='azar', semilla=p.semilla, oa=e.niveles_oa"))
+    final = correr(hipotesis, tmp_path / 'salida')
+    filas = pd.read_parquet(final / 'corridas.parquet')
+    analisis = json.loads((final / 'analisis.json').read_text())
+    k = analisis['confiabilidad']
+    g = k['ganadora']
+    de_g = filas[filas['combinacion'] == analisis['ganadora']['combinacion']]
+    assert k['tol'] == activos.ficha_de('BTCUSD').tol_confiabilidad and k['opciones'] == analisis['ganadora']['opciones']
+    assert g['n'] == 4 and g['promedio'] == pytest.approx(de_g['puntaje'].mean()) and g['desvio'] == pytest.approx(de_g['puntaje'].std(ddof=1))
+    assert g['ee'] == pytest.approx(g['desvio'] / 2) and g['valor_final']['promedio'] == pytest.approx(de_g['valor_final'].mean())
+    assert g['peor_caida']['desvio'] == pytest.approx(de_g['peor_caida'].std(ddof=1))
+    s = k['segunda']
+    de_s = filas[filas['combinacion'] == s['combinacion']]
+    assert s['combinacion'] != analisis['ganadora']['combinacion'] and s['promedio'] == pytest.approx(de_s['puntaje'].mean())
+    assert s['separacion'] == pytest.approx((g['promedio'] - s['promedio']) / (g['ee'] ** 2 + s['ee'] ** 2) ** 0.5)
+    assert analisis['ganadora']['puntaje_desvio'] == pytest.approx(g['desvio'])
+
+
+def test_reanalizar_rehace_el_analisis_desde_lo_guardado_y_deja_la_huella_al_dia(hipotesis, tmp_path):
+    d = decl_con(a=(3.0,))
+    d['reglas']['d'].update(azar=True, semilla=5, semillas=3)
+    escribir(hipotesis, declaracion=d, politica=POLITICA_P.replace('oa=e.niveles_oa', "modo='azar', semilla=p.semilla, oa=e.niveles_oa"))
+    destino = tmp_path / 'salida'
+    final = correr(hipotesis, destino)
+    completo = json.loads((final / 'analisis.json').read_text())
+    # Una corrida de antes del KPI: su analisis.json no traía `confiabilidad`.
+    (final / 'analisis.json').write_text(json.dumps({k: v for k, v in completo.items() if k != 'confiabilidad'}))
+    rehecho = c.reanalizar('BTCUSD', 'H000', destino)
+    assert rehecho == json.loads(json.dumps(completo)) and json.loads((final / 'analisis.json').read_text()) == rehecho
+    manifiesto = json.loads((final / 'corrida.json').read_text())
+    assert manifiesto['archivos']['analisis.json'] == c._huella_archivo(final / 'analisis.json')
+    assert manifiesto['archivos']['curva.parquet'] == c._huella_archivo(final / 'curva.parquet')
 
 
 def test_una_corrida_cortada_retoma_sin_repetir_lo_hecho(hipotesis, tmp_path, monkeypatch):

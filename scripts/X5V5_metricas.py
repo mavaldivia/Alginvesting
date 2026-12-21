@@ -59,6 +59,8 @@ from typing import NamedTuple
 
 import numpy as np
 import pandas as pd
+from scipy.stats import norm
+from scipy.stats import t as student_t
 
 import config as gc
 import X5V4_objetivo as objetivo
@@ -78,6 +80,50 @@ def puntaje(valor_final: float, peor_caida: float, capital: float = CAPITAL, pes
             peso_caida: float = 1.0) -> float:
     """`w1 · ln(valor final / capital) − w2 · peor caída` (criterio v2), con el valor final con piso en `PISO_VALOR` del capital."""
     return peso_valor * math.log(max(valor_final, PISO_VALOR * capital) / capital) - peso_caida * peor_caida
+
+
+NIVEL_CONFIABLE = 0.95   # confiabilidad a la que se pide cuántas semillas harían falta
+
+
+def _confiabilidad(ee: float, tol: float, n: int) -> float:
+    return 1.0 if ee == 0 else float(2 * student_t.cdf(tol / ee, n - 1) - 1)
+
+
+def resumen_semillas(valores) -> dict:
+    """Promedio y desvío (de la muestra, n − 1) de lo que dio cada semilla. Con una sola, sin desvío."""
+    x = np.asarray(valores, dtype=float)
+    return {'promedio': float(x.mean()), 'desvio': float(x.std(ddof=1)) if len(x) > 1 else None}
+
+
+def confiabilidad(puntajes, tol: float) -> dict | None:
+    """Cuán seguros estamos de que el promedio de las semillas sea el promedio real de la combinación (`[X5V5-C3]`).
+
+    Con `n` semillas: promedio, desvío (n − 1), error estándar `EE = desvío / √n` y
+    `confiabilidad = P(|promedio real − promedio medido| < tol) = 2 · F_t(tol / EE; n − 1) − 1`, con `F_t` la distribución
+    t de Student acumulada. Devuelve también los números intermedios de cada cuenta (`suma`, `suma_cuadrados`, `t`,
+    `grados_libertad`) y cuántas semillas harían falta para llegar a `NIVEL_CONFIABLE` con este mismo desvío. Con menos de
+    dos semillas no hay desvío: devuelve None."""
+    x = np.asarray(puntajes, dtype=float)
+    n = len(x)
+    if n < 2:
+        return None
+    promedio = float(x.mean())
+    suma_cuadrados = float(((x - promedio) ** 2).sum())
+    desvio = math.sqrt(suma_cuadrados / (n - 1))
+    ee = desvio / math.sqrt(n)
+    # Con el desvío medido, el piso es el caso normal (z = 1,96); la t pide algunas más y se sube de a una.
+    faltan = max(2, math.ceil((norm.ppf((1 + NIVEL_CONFIABLE) / 2) * desvio / tol) ** 2))
+    while _confiabilidad(desvio / math.sqrt(faltan), tol, faltan) < NIVEL_CONFIABLE:
+        faltan += 1
+    return {'n': n, 'suma': float(x.sum()), 'promedio': promedio, 'suma_cuadrados': suma_cuadrados, 'desvio': desvio,
+            'ee': ee, 'tol': float(tol), 'grados_libertad': n - 1, 't': None if ee == 0 else tol / ee,
+            'confiabilidad': _confiabilidad(ee, tol, n), 'semillas_para_confiable': faltan}
+
+
+def separacion(a: dict, b: dict) -> float | None:
+    """Cuánto se separan dos promedios, en errores estándar: `(promedio a − promedio b) / √(EE_a² + EE_b²)`."""
+    error = math.hypot(a['ee'], b['ee'])
+    return None if error == 0 else (a['promedio'] - b['promedio']) / error
 
 
 def _caida(valor: np.ndarray, capital: float) -> tuple:

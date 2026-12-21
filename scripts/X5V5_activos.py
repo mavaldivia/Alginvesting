@@ -44,6 +44,7 @@ class Ficha:
     nivel_riesgo: int        # `NIVEL_RIESGO` fijo de todas las hipótesis del activo (0 a 100, como en config.py); `MAX_OA` sale de él
     peso_valor: float = 1.0  # `w1` del puntaje (criterio v2, `X5V5_metricas.puntaje`): peso de ln(valor final / capital)
     peso_caida: float = 1.0  # `w2` del puntaje: peso de la peor caída de la cuenta (fracción). Cambiarlos es otra versión del criterio
+    tol_confiabilidad: float = 0.10  # `tol` de la confiabilidad (`[X5V5-C3]`): cuánto puede errar el promedio de las semillas, en puntaje (~10 % del valor final)
 
 
 FICHAS = {
@@ -68,6 +69,8 @@ FICHAS = {
         # Provisorios (Mauricio, 2026-12-20): los dos pesan igual. Puntaje de H_0 = ln(0,364) − 0,889 = −1,90.
         peso_valor=1.0,
         peso_caida=1.0,
+        # Confirmado por Mauricio (2026-12-20): 0,10 de puntaje es más o menos un 10 % del valor final.
+        tol_confiabilidad=0.10,
     ),
 }
 

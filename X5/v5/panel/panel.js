@@ -407,6 +407,8 @@
     const base = [
       { id: 'hipotesis', t: 'Hipótesis', v: h => h.hipotesis },
       { id: 'puntaje', t: 'Puntaje', v: h => h.puntaje, f: h => num(h.puntaje, 2) },
+      { id: 'confiabilidad', t: 'Confiabilidad', v: h => (kpi(h) ? kpi(h).ganadora.confiabilidad : null),
+        f: h => (kpi(h) ? pct(kpi(h).ganadora.confiabilidad, 0) : (h.confiabilidad && h.confiabilidad.una_corrida ? 'una corrida' : '—')) },
       { id: 'valor_final', t: 'Valor final (USD)', v: h => h.valor_final, f: h => num(h.valor_final, 0) },
       { id: 'resultado', t: 'Resultado (USD)', v: h => h.resultado, f: h => num(h.resultado, 0), signo: true },
       { id: 'peor_caida', t: 'Peor caída', v: h => h.peor_caida, f: h => pct(h.peor_caida, 1) },
@@ -513,7 +515,69 @@
       const dd = document.createElement('dd'); dd.textContent = par[1] || '—';
       g.append(dt, dd); dl.appendChild(g);
     });
-    wrap.appendChild(dl); caja.appendChild(wrap);
+    wrap.appendChild(dl); wrap.appendChild(bloqueConfiabilidad(h)); caja.appendChild(wrap);
+  }
+  // La confiabilidad de la combinación ganadora ([X5V5-C3]): cada número con su fórmula y su cuenta, para poder revisarla.
+  const kpi = h => (h.confiabilidad && !h.confiabilidad.una_corrida ? h.confiabilidad : null);
+  const NOMBRE_DECISION = { n: 'N', a: 'A', factor_b: 'factor B', perdida_max: 'pérdida máx.', delta_h: 'Δ (horas)', d: 'distribución' };
+  function diferencias(a, b) {
+    const dif = Object.keys(a).filter(k => a[k] !== b[k]).map(k => (NOMBRE_DECISION[k] || k) + ' = ' + (b[k] == null ? '—' : num(b[k], 2).replace(/,00$/, '')));
+    return dif.length ? dif.join(', ') : 'mismas decisiones';
+  }
+  function bloqueConfiabilidad(h) {
+    const caja = document.createElement('div'); caja.className = 'kpi';
+    const tit = document.createElement('h3'); tit.textContent = 'Confiabilidad del promedio'; caja.appendChild(tit);
+    const nota = t => { const p = document.createElement('p'); p.className = 'nota'; p.textContent = t; return p; };
+    const k = kpi(h);
+    if (!k) {
+      caja.appendChild(nota(h.confiabilidad && h.confiabilidad.una_corrida
+        ? 'Una sola corrida: sin desviación, confiabilidad no medible.'
+        : 'Sin calcular: esta corrida es anterior al indicador (se rehace con --reanalizar).'));
+      return caja;
+    }
+    const g = k.ganadora, n = g.n, d3 = v => num(v, 3), neg = v => (v < 0 ? '(' + d3(v) + ')' : d3(v));
+    caja.appendChild(nota('Cuán seguros estamos de que el promedio de las ' + n + ' semillas sea el promedio real de esta combinación: ' +
+      'la probabilidad de que el promedio real esté a menos de ' + num(k.tol, 2) + ' de puntaje del que medimos. ' +
+      'F_t es la distribución t de Student acumulada.'));
+    const filas = [
+      ['Promedio', 'suma de los puntajes / n', d3(g.suma) + ' / ' + n, d3(g.promedio)],
+      ['Desvío', '√( Σ (puntaje − promedio)² / (n − 1) )', '√( ' + d3(g.suma_cuadrados) + ' / ' + (n - 1) + ' )', d3(g.desvio)],
+      ['Error estándar (EE)', 'desvío / √n', d3(g.desvio) + ' / √' + n, d3(g.ee)],
+      ['Confiabilidad', '2 · F_t( tol / EE ; n − 1 ) − 1',
+        g.t == null ? 'sin dispersión: todas las semillas dieron lo mismo' :
+          '2 · F_t( ' + num(k.tol, 2) + ' / ' + d3(g.ee) + ' = ' + d3(g.t) + ' ; ' + g.grados_libertad + ' ) − 1', pct(g.confiabilidad, 0)],
+      ['Semillas para ' + pct(0.95, 0), 'el menor n con confiabilidad ≥ ' + pct(0.95, 0) + ', con este mismo desvío', '', 'unas ' + num(g.semillas_para_confiable, 0)],
+      ['Valor final (USD)', 'promedio ± desvío de las semillas', '', num(g.valor_final.promedio, 0) + ' ± ' + num(g.valor_final.desvio, 0)],
+      ['Peor caída', 'promedio ± desvío de las semillas', '', pct(g.peor_caida.promedio, 1) + ' ± ' + pct(g.peor_caida.desvio, 1)],
+    ];
+    const s2 = k.segunda;
+    if (s2) {
+      filas.push(['Separación de la segunda (' + diferencias(k.opciones, s2.opciones) + ')',
+        '( promedio₁ − promedio₂ ) / √( EE₁² + EE₂² )',
+        s2.separacion == null ? 'sin dispersión' :
+          '( ' + d3(g.promedio) + ' − ' + neg(s2.promedio) + ' ) / √( ' + d3(g.ee) + '² + ' + d3(s2.ee) + '² )',
+        s2.separacion == null ? '—' : num(s2.separacion, 2) + ' errores']);
+    }
+    const scroll = document.createElement('div'); scroll.className = 'scroll';
+    const t = document.createElement('table');
+    const cab = document.createElement('thead'), cr = document.createElement('tr');
+    ['Medida', 'Da', 'Fórmula', 'Con los números de ' + h.hipotesis].forEach(x => { const th = document.createElement('th'); th.scope = 'col'; th.textContent = x; cr.appendChild(th); });
+    cab.appendChild(cr); t.appendChild(cab);
+    const cuerpo = document.createElement('tbody');
+    filas.forEach(f => {
+      const tr = document.createElement('tr');
+      // El resultado va segundo: en el celular la tabla se desliza de lado y así se ve sin deslizar.
+      [f[0], f[3], f[1], f[2]].forEach((x, i) => { const td = document.createElement('td'); td.textContent = x; if (i === 1) td.className = 'da'; if (i === 3) td.className = 'calc'; tr.appendChild(td); });
+      cuerpo.appendChild(tr);
+    });
+    t.appendChild(cuerpo); scroll.appendChild(t); caja.appendChild(scroll);
+    (k.antes || []).forEach(a => {
+      caja.appendChild(nota('Esta combinación ya se había corrido en ' + a.hipotesis + ': promedio ' + d3(a.promedio) +
+        (a.desvio == null ? ', una sola corrida (sin desvío).' :
+          ', desvío ' + d3(a.desvio) + ', EE ' + d3(a.ee) + ', ' + a.n + ' semillas, confiabilidad ' + pct(a.confiabilidad, 0) + '.') +
+        ' Cada hipótesis tiene su propio promedio: las semillas no se juntan.'));
+    });
+    return caja;
   }
 
   // ─── Arranque ─────────────────────────────────────────────────────────────────────────────────

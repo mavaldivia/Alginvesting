@@ -24,7 +24,12 @@ import X5V5_panel as pn  # noqa: E402
 HORAS = 24 * 40
 
 
-def guardar(raiz: Path, hipotesis: str, valores, activo='BTCUSD') -> None:
+def reglas(a=3.0, azar=False) -> dict:
+    return {'n': {'inicial': 180}, 'a': {'inicial': a}, 'factor_b': {'inicial': 0.5}, 'perdida_max': {'inicial': 250.0},
+            'delta_h': {'inicial': 168.0}, 'd': {'azar': azar, 'regla': 'Uniforme al azar' if azar else 'Grilla pareja'}}
+
+
+def guardar(raiz: Path, hipotesis: str, valores, activo='BTCUSD', a=3.0, azar=False, variantes=None, analisis=None) -> None:
     """Una corrida con la forma de lo que deja `X5V5_correr`, solo lo que leen las métricas y el panel."""
     carpeta = raiz / activo / hipotesis
     carpeta.mkdir(parents=True)
@@ -35,7 +40,10 @@ def guardar(raiz: Path, hipotesis: str, valores, activo='BTCUSD') -> None:
     (carpeta / 'corrida.json').write_text(json.dumps({
         'activo': activo, 'partida': {'capital': 3000.0, 'nivel_riesgo': 10}, 'ts_quemado': None,
         'datos': {'corte': '2022-03-01 00:00:00'}, 'reservado_desde': '2022-02-20',
-        'declaracion': {'cambio': f'cambio de {hipotesis}', 'mecanismo': 'm', 'comprobacion': 'c'}}), encoding='utf-8')
+        'declaracion': {'cambio': f'cambio de {hipotesis}', 'mecanismo': 'm', 'comprobacion': 'c', 'reglas': reglas(a, azar)},
+        **({'variantes': variantes} if variantes else {})}), encoding='utf-8')
+    if analisis is not None:
+        (carpeta / 'analisis.json').write_text(json.dumps(analisis), encoding='utf-8')
 
 
 @pytest.fixture
@@ -253,3 +261,83 @@ def test_la_linea_de_comandos_dice_que_publicar_y_anota_lo_publicado(origen, tmp
     capsys.readouterr()
     assert pn.main(['pendiente', '--salida', str(salida)]) == 0
     assert 'Nada que publicar' in capsys.readouterr().out
+
+
+# ─── Confiabilidad de la ganadora ([X5V5-C3]) ────────────────────────────────────────────────────
+
+def kpi(promedio, desvio, n, a=3.0, tol=0.10) -> dict:
+    """El bloque `confiabilidad` de `analisis.json` de una hipótesis que corrió `n` semillas de una combinación."""
+    ee = desvio / n ** 0.5
+    ganadora = mt.confiabilidad(np.linspace(-1, 1, n) / np.linspace(-1, 1, n).std(ddof=1) * desvio + promedio, tol)
+    assert ganadora['ee'] == pytest.approx(ee)
+    return {'tol': tol, 'combinacion': 0, 'segunda': None,
+            'opciones': {'n': 180, 'a': a, 'factor_b': 0.5, 'perdida_max': 250.0, 'delta_h': 168.0, 'd': None},
+            'ganadora': {**ganadora, 'valor_final': {'promedio': 2400.0, 'desvio': 900.0}, 'peor_caida': {'promedio': 0.8, 'desvio': 0.05}}}
+
+
+def con_semillas(raiz, h, valores, a=3.0, azar=True, n=20, desvio=0.6, promedio=-1.1, **extra):
+    k = kpi(promedio, desvio, n, a)
+    guardar(raiz, h, valores, a=a, azar=azar, variantes={'semillas_por_combinacion': n, 'opciones': k['opciones'], 'puntaje_promedio': promedio},
+            analisis={'semillas_por_combinacion': n, 'confiabilidad': k, **extra})
+
+
+def hipotesis_de(tmp_path, origen):
+    pn.armar(origen, salida=tmp_path / 'panel')
+    return {h['hipotesis']: h for h in leer(tmp_path / 'panel', 'hipotesis.json')}
+
+
+def test_sin_semillas_el_panel_dice_una_sola_corrida(origen, tmp_path):
+    filas = hipotesis_de(tmp_path, origen)
+    assert filas['H000']['confiabilidad'] == {'una_corrida': True}
+    assert filas['H002']['confiabilidad'] == {'una_corrida': True}
+
+
+def test_una_hipotesis_con_variantes_sin_semillas_tambien_es_una_sola_corrida(tmp_path):
+    t = np.arange(HORAS)
+    guardar(tmp_path, 'H000', 3000 + t, variantes={'semillas_por_combinacion': 1, 'puntaje_promedio': -0.5},
+            analisis={'semillas_por_combinacion': 1, 'confiabilidad': None})
+    assert hipotesis_de(tmp_path, tmp_path)['H000']['confiabilidad'] == {'una_corrida': True}
+
+
+def test_con_semillas_trae_el_kpi_con_la_cuenta_de_cada_numero(tmp_path):
+    t = np.arange(HORAS)
+    con_semillas(tmp_path, 'H000', 3000 + t)
+    c = hipotesis_de(tmp_path, tmp_path)['H000']['confiabilidad']
+    g = c['ganadora']
+    assert c['una_corrida'] is False and c['tol'] == 0.10 and c['antes'] == []
+    assert g['n'] == 20 and g['promedio'] == pytest.approx(-1.1) and g['desvio'] == pytest.approx(0.6)
+    assert g['ee'] == pytest.approx(0.6 / 20 ** 0.5) and g['t'] == pytest.approx(0.10 / g['ee']) and g['grados_libertad'] == 19
+    assert g['suma'] == pytest.approx(-22.0) and g['suma_cuadrados'] == pytest.approx(0.36 * 19)
+    assert 0 < g['confiabilidad'] < 1 and g['semillas_para_confiable'] > 20
+
+
+def test_si_profundiza_la_combinacion_de_otra_va_junto_a_lo_que_esa_tenia(tmp_path):
+    t = np.arange(HORAS)
+    guardar(tmp_path, 'H000', 3000 + t, azar=False)                             # misma combinación, pero con grilla
+    con_semillas(tmp_path, 'H001', 3000 + t, n=20, desvio=0.6, promedio=-1.1)
+    con_semillas(tmp_path, 'H002', 3000 + t, a=4.0, n=20)                       # otra decisión
+    con_semillas(tmp_path, 'H003', 3000 + t, n=150, desvio=0.6, promedio=-1.2)  # profundiza H001
+    filas = hipotesis_de(tmp_path, tmp_path)
+    assert filas['H001']['confiabilidad']['antes'] == [], 'H000 tiene los mismos valores pero sin azar: no es la misma combinación'
+    assert filas['H002']['confiabilidad']['antes'] == []
+    antes = filas['H003']['confiabilidad']['antes']
+    assert [a['hipotesis'] for a in antes] == ['H001']
+    assert antes[0]['n'] == 20 and antes[0]['promedio'] == pytest.approx(-1.1) and antes[0]['confiabilidad'] == pytest.approx(
+        filas['H001']['confiabilidad']['ganadora']['confiabilidad'])
+    assert filas['H003']['confiabilidad']['ganadora']['n'] == 150
+
+
+def test_lo_que_se_profundiza_de_una_corrida_sin_semillas_trae_su_puntaje_y_sin_desvio(tmp_path):
+    t = np.arange(HORAS)
+    guardar(tmp_path, 'H000', 3000 + t, azar=True)
+    con_semillas(tmp_path, 'H001', 3000 + t, n=20)
+    antes = hipotesis_de(tmp_path, tmp_path)['H001']['confiabilidad']['antes']
+    assert len(antes) == 1 and antes[0]['hipotesis'] == 'H000' and antes[0]['n'] == 1 and antes[0]['desvio'] is None
+    assert antes[0]['promedio'] == pytest.approx(mt.historial('BTCUSD', tmp_path)['H000']['puntaje'])
+
+
+def test_un_analisis_de_antes_del_kpi_queda_sin_calcular(tmp_path):
+    t = np.arange(HORAS)
+    guardar(tmp_path, 'H000', 3000 + t, azar=True, variantes={'semillas_por_combinacion': 20, 'puntaje_promedio': -0.5},
+            analisis={'semillas_por_combinacion': 20})
+    assert hipotesis_de(tmp_path, tmp_path)['H000']['confiabilidad'] is None

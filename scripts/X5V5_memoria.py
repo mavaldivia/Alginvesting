@@ -12,7 +12,8 @@ corte. Un archivo por activo, `resources/x5/v5/{ACTIVO}/memoria.json` (fuera de 
 Qué guarda:
   - `hipotesis`: todas las que se formularon, también las malas y las quemadas. Cada una con qué cambió, su paso, las
     métricas de su corrida (solo del tramo de aprendizaje: `reservado/` no se abre aquí, igual que en `X5V5_metricas`),
-    el resumen de sus variantes si las tenía (con el efecto de cada decisión y cuánto pesa la semilla, de `analisis.json`)
+    el resumen de sus variantes si las tenía (con el efecto de cada decisión, cuánto pesa la semilla y la confiabilidad
+    de la ganadora, de `analisis.json`)
     y su análisis.
   - `mejor`: la de mayor puntaje según el criterio vigente (`mt.evaluar`), con la `frontera` al lado y la lista de
     `mejores` que hubo en el tiempo. Una corrida peor no la cambia: se vuelve a evaluar todo el historial y la mejor es la
@@ -198,10 +199,11 @@ def _poner_corrida(mem: dict, id_: str, carpeta: Path) -> None:
     e = mem['hipotesis'].get(id_) or _entrada(corrida['declaracion'])
     e['corrida'] = {'registrada': _ahora(), 'huella_hipotesis': corrida['huella_hipotesis'],
                     'version_codigo': corrida['version_codigo'], 'metricas': _resumen(mt.de_corrida(carpeta)),
-                    'variantes': corrida.get('variantes'), 'efecto_por_decision': None, 'semilla': None}
+                    'variantes': corrida.get('variantes'), 'efecto_por_decision': None, 'semilla': None,
+                    'confiabilidad': None}
     if (carpeta / 'analisis.json').exists():   # lo que dejó una hipótesis con variantes: qué decisión mueve el puntaje y cuánto la semilla
         analisis = json.loads((carpeta / 'analisis.json').read_text(encoding='utf-8'))
-        e['corrida'].update({k: analisis.get(k) for k in ('efecto_por_decision', 'semilla')})
+        e['corrida'].update({k: analisis.get(k) for k in ('efecto_por_decision', 'semilla', 'confiabilidad')})
     if e['paso'] == 'formulada':
         e['paso'] = 'corrida'
     mem['hipotesis'][id_] = e

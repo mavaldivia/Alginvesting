@@ -4,6 +4,7 @@ X5V5_correr.py
 Corre una hipótesis de X5 v5 sobre todo el periodo y guarda lo necesario para reconstruirla (`[X5V5-B2]`).
 
     caffeinate -i python scripts/X5V5_correr.py --activo BTCUSD --hipotesis H000
+    caffeinate -i python scripts/X5V5_correr.py --activo BTCUSD --hipotesis H002 --reanalizar   # sin correr: rehace analisis.json
 
 Qué hace: carga la hipótesis y la sella (`X5V5_hipotesis`), parte con una cuenta de 3.000 USD y los valores `inicial` que
 declara, y corre su política (con la guardia de límites) en el motor (`X5V5_motor`, con el `Reloj` de su `delta_h`) sobre
@@ -20,6 +21,8 @@ Qué se guarda, en `resources/x5/v5/{ACTIVO}/{H}/` (fuera de git):
     los niveles puestos y cuántos quedaron en O0, OE y OA, y por qué cada O0 no es OE.
   - `eventos.parquet`: las compras (OE → OA) y los cierres (OA → OC, con su motivo y ganancia); `operacion` une la compra
     con su cierre. Lo que el simulador no anota (poner y sacar OE) no está.
+  - `corridas.parquet` y `analisis.json` (solo con variantes, `[X5V5-B5]`): una fila por corrida y las conclusiones de la
+    hipótesis; en ellas, la confiabilidad de la combinación ganadora (`[X5V5-C3]`).
   - `reservado/`: las mismas tres tablas con lo que cae desde `reservado_desde` de la ficha, más `estado.json` con el
     resultado final de toda la cuenta. Lo que formula hipótesis no abre esa carpeta. Esta orden tampoco imprime nada de él.
   - `ejecucion.json`: hora, duración y versiones. Es lo único que cambia entre dos corridas iguales.
@@ -259,10 +262,31 @@ def _python(x):
     return x.item() if hasattr(x, 'item') else x
 
 
-def analizar(corridas: pd.DataFrame, declaracion: dict) -> dict:
+def _confiabilidad_de(corridas: pd.DataFrame, comb: pd.DataFrame, g: int, opciones_de, tol: float) -> dict | None:
+    """El KPI de la combinación ganadora (`[X5V5-C3]`): su confiabilidad (`X5V5_metricas.confiabilidad`), el promedio y el
+    desvío de su valor final y de su peor caída, y cuánto se separa de la segunda combinación (en errores estándar).
+    None si sus semillas no alcanzan para medir un desvío (una sola corrida por combinación)."""
+    de = lambda i: corridas[corridas['combinacion'] == i]
+    kpi = met.confiabilidad(de(g)['puntaje'], tol)
+    if kpi is None:
+        return None
+    segunda = None
+    otras = comb['puntaje_promedio'].drop(g).sort_values(ascending=False, kind='stable')
+    if len(otras):
+        s = int(otras.index[0])
+        kpi_s = met.confiabilidad(de(s)['puntaje'], tol)
+        segunda = {'combinacion': s, 'opciones': opciones_de(s), 'n': kpi_s['n'], 'promedio': kpi_s['promedio'],
+                   'ee': kpi_s['ee'], 'separacion': met.separacion(kpi, kpi_s)}
+    return {'tol': float(tol), 'combinacion': g, 'opciones': opciones_de(g),
+            'ganadora': {**kpi, 'valor_final': met.resumen_semillas(de(g)['valor_final']),
+                         'peor_caida': met.resumen_semillas(de(g)['peor_caida'])},
+            'segunda': segunda}
+
+
+def analizar(corridas: pd.DataFrame, declaracion: dict, tol: float) -> dict:
     """Las conclusiones de una hipótesis con variantes: cuál combinación gana (por el promedio de sus semillas), qué
-    decisión mueve el resultado (puntaje promedio por opción) y cuánto se mueve el puntaje solo por la semilla. Usa solo
-    el tramo de aprendizaje."""
+    decisión mueve el resultado (puntaje promedio por opción), cuánto se mueve el puntaje solo por la semilla y qué tan
+    confiable es el promedio de la ganadora (`tol`, de la ficha del activo). Usa solo el tramo de aprendizaje."""
     decisiones = list(hip.DECISIONES)
     k = hip.semillas_por_combinacion(declaracion)
     por = corridas.groupby('combinacion')
@@ -315,6 +339,7 @@ def analizar(corridas: pd.DataFrame, declaracion: dict) -> dict:
                      'puntaje_guardada': float(guardada['puntaje'])},
         'efecto_por_decision': efecto,
         'semilla': semilla,
+        'confiabilidad': _confiabilidad_de(corridas, comb, g, opciones_de, tol),
         'mejores': [ficha(i) for i in comb['puntaje_promedio'].sort_values(ascending=False, kind='stable').index[:10]],
     }
 
@@ -328,6 +353,12 @@ def resumen_analisis(a: dict) -> str:
         lineas.append(f'  {d}: ' + ' | '.join(f'{f["opcion"]} -> {f["puntaje_promedio"]:.3f}' for f in filas))
     if a['semilla']:
         lineas.append(f'  la semilla explica el {a["semilla"]["parte_de_la_varianza"]:.0%} de la varianza del puntaje')
+    c = a['confiabilidad']
+    if c:
+        k = c['ganadora']
+        lineas.append(f'  confiabilidad {k["confiabilidad"]:.0%} (promedio {k["promedio"]:.3f}, desvío {k["desvio"]:.3f}, '
+                      f'EE {k["ee"]:.3f}, {k["n"]} semillas, tol {c["tol"]}); para {met.NIVEL_CONFIABLE:.0%} harían falta '
+                      f'unas {k["semillas_para_confiable"]}')
     return '\n'.join(lineas)
 
 
@@ -411,7 +442,7 @@ def correr(activo: str, id_: str, destino: Path = gc.CARPETA_X5_V5, carpeta_hipo
         analisis = corridas = None
         if multi:
             corridas = _correr_plan(tmp, cargada, plan, datos, corte, procesos)
-            analisis = analizar(corridas, cargada.declaracion)
+            analisis = analizar(corridas, cargada.declaracion, ficha.tol_confiabilidad)
         elegida = plan[analisis['ganadora']['corrida_guardada']] if multi else plan[0]
 
         sim, params, decl = _armar(cargada, elegida.valores, datos)
@@ -488,6 +519,22 @@ def correr(activo: str, id_: str, destino: Path = gc.CARPETA_X5_V5, carpeta_hipo
     return final
 
 
+def reanalizar(activo: str, id_: str, destino: Path = gc.CARPETA_X5_V5) -> dict:
+    """Vuelve a armar `analisis.json` de una corrida con variantes desde su `corridas.parquet`, sin correr nada: sirve cuando
+    cambia lo que se calcula del análisis (`tol` de la ficha o lo que agregó `[X5V5-C3]`). Deja en `corrida.json` la huella
+    nueva de `analisis.json`; el resto de la corrida no se toca. Devuelve el análisis."""
+    carpeta = Path(destino) / activo / id_
+    manifiesto = json.loads((carpeta / 'corrida.json').read_text(encoding='utf-8'))
+    if not (carpeta / 'corridas.parquet').exists():
+        raise FileNotFoundError(f'{activo} {id_}: no tuvo variantes, no hay análisis que rehacer.')
+    analisis = analizar(pd.read_parquet(carpeta / 'corridas.parquet'), manifiesto['declaracion'],
+                        activos.ficha_de(activo).tol_confiabilidad)
+    (carpeta / 'analisis.json').write_text(_json(analisis), encoding='utf-8')
+    manifiesto['archivos']['analisis.json'] = _huella_archivo(carpeta / 'analisis.json')
+    (carpeta / 'corrida.json').write_text(_json(manifiesto), encoding='utf-8')
+    return analisis
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description='Corre una hipótesis de X5 v5 y guarda la corrida.')
     ap.add_argument('--activo', default='BTCUSD')
@@ -495,11 +542,19 @@ def main(argv=None) -> int:
     ap.add_argument('--destino', type=Path, default=gc.CARPETA_X5_V5)
     ap.add_argument('--procesos', type=int, default=os.cpu_count() or 1,
                     help='procesos en paralelo cuando la hipótesis tiene variantes (por defecto, los núcleos del equipo)')
+    ap.add_argument('--reanalizar', action='store_true',
+                    help='no corre nada: vuelve a armar analisis.json de una corrida con variantes ya guardada')
     args = ap.parse_args(argv)
     try:
+        if args.reanalizar:
+            print(resumen_analisis(reanalizar(args.activo, args.hipotesis, args.destino)))
+            return 0
         correr(args.activo, args.hipotesis, args.destino, procesos=args.procesos)
     except KeyError as e:
         print(f'Error: {e.args[0]}', file=sys.stderr)
+        return 1
+    except FileNotFoundError as e:
+        print(f'Error: {e}', file=sys.stderr)
         return 1
     except hip.HipotesisInvalida as e:
         print(f'{args.activo} {args.hipotesis}: {len(e.problemas)} problemas', file=sys.stderr)
