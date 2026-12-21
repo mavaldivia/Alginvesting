@@ -3345,3 +3345,13 @@ Claude: agregó una línea `Skills:` a los 35 pendientes y la convención en `to
 Mauricio: pidió instalar firecrawl.
 Claude: instaló `firecrawl-cli` 1.32.0 (ya autenticado, lectura de prueba OK) y agregó `.firecrawl/` a `.gitignore`.
 (Cierre: 2026-12-21 18:02)
+
+## SECCIÓN 416
+Mauricio: Pidió ver los 3 próximos ítems de X5_V5 (`/todos main`), después `/no_estoy`, y dijo que dejáramos los reportes al celular para el final. Más tarde, "no entiendo qué debo decidir... avanza en lo que puedas sin mí".
+Claude: E1 y E2 (celular y Orca) pasaron al final de la Etapa 1; D4 y G1 dejaron de depender de ellos. Decidí lo técnico (`--procesos 4`, rangos intactos) y corrí el loop de BTCUSD hasta 20 hipótesis (H008 a H019, de 92 s a 689 s cada una). Cerré D3 y D4 con informe en `X5/verificaciones_v5/D4/`.
+Claude: Resultado de D4: mejor H019 (piso 95 % del tramo, 7.498 USD guardados, peor caída 54,1 %). Contra ticks el orden es el mismo que en minutos, unos 14 USD/mes de diferencia. Hallazgo nuevo `[X5V5-D4b]`: `correr_ticks` no aplica el reloj Δ, así que de H015 en adelante no compra en ticks; en D4 se resolvió con una envoltura. Los cuatro parámetros con más efecto (pérdida máxima 400, N 40, A 3, factor_B 0,2) quedaron en el borde de su rango.
+Mauricio: Consultó varias veces el estado ("sigues ejecutando?", "en cuál vas?", "terminaste el ítem?").
+Claude: Respondí con estado corto cada vez; el loop siguió sin pararse.
+Claude: Hice `[X5V5-C4]`: colores del panel asignados entre las hipótesis marcadas (8 de la paleta, después tonos por ángulo áureo con trazo de rayas y puntos). 11 pruebas con node, panel actualizado en claude.ai (versión 1797889525-4d5b) y visto con las 20 marcadas: ninguna gris ni repetida. No miré el modo oscuro.
+Claude: Adelanté la parte de Claude de `[X5V5-D5]` (`X5/verificaciones_v5/D5/`): con 105 candidatas, la misma gana con v2 y sus variantes de peso, v3, Calmar y v0 (H019 `piso50_95`, 7.600 USD, caída 55,5 %). Con tope de 55 % gana H013; con 50 % nadie cumple (menor caída 52,7 %). La caída tendría que pesar unas 15 veces el valor final para que cambie. D5 sigue abierto: falta que Mauricio elija cuánta caída acepta y v2 o v3. Sin `review-loop` de egm.
+(Cierre: 2026-12-21 18:50)

@@ -14,6 +14,7 @@
   --s1: #257de0; --s2: #f47230; --s3: #00b894; --s4: #f2a600;
   --s5: #ee7fac; --s6: #008a17; --s7: #6a4ce2; --s8: #ec4647;
   --gris: #9a9fa6;
+  --x-s: 62%; --x-l: 46%;  /* tonos extra (`colorDe`): saturación y luminosidad */
   --bueno: #0b7a1c;
   --malo: #b3261e;
   --f-texto: 'IBM Plex Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
@@ -33,6 +34,7 @@
     --s1: #338ced; --s2: #e76624; --s3: #00a888; --s4: #d28e05;
     --s5: #e24d8b; --s6: #0aac23; --s7: #9887ef; --s8: #eb6263;
     --gris: #70757c;
+  --x-s: 70%; --x-l: 64%;
     --bueno: #4cc25e;
     --malo: #f08a84;
   }
@@ -51,6 +53,7 @@
   --s1: #338ced; --s2: #e76624; --s3: #00a888; --s4: #d28e05;
   --s5: #e24d8b; --s6: #0aac23; --s7: #9887ef; --s8: #eb6263;
   --gris: #70757c;
+  --x-s: 70%; --x-l: 64%;
   --bueno: #4cc25e;
   --malo: #f08a84;
 }

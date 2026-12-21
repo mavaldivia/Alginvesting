@@ -13,7 +13,7 @@
     peor_caida: 'Cuánto está la cuenta por debajo de su máximo anterior. Los 3.000 del inicio cuentan como primer máximo.',
   };
 
-  const S = { meta: null, hip: [], cur: [], res: [], activo: null, ver: new Set(), ficha: null, orden: { col: 'puntaje', dir: -1 }, ancho: 0 };
+  const S = { meta: null, hip: [], cur: [], res: [], activo: null, ver: new Set(), colores: new Map(), ficha: null, orden: { col: 'puntaje', dir: -1 }, ancho: 0 };
   let pref = leerPref();
   let idUnico = 0;
 
@@ -37,11 +37,29 @@
     if (u === 'fracción') return v => pct(v, 1);
     return v => num(v, 2).replace(/,00$/, '') + ' ' + u;
   }
-  function colorDe(h) {
-    const m = h.match(/\d+/);
-    const n = m ? +m[0] : -1;
-    return n >= 0 && n < 8 ? 'var(--s' + (n + 1) + ')' : 'var(--gris)';
+  // Colores (`[X5V5-C4]`): se reparten entre las hipótesis marcadas, no por su número, para que las que se ven se
+  // distingan lo más posible. Las primeras 8 usan la paleta; de la 9.ª en adelante se suman tonos repartidos en el
+  // círculo de color (ángulo áureo) con trazo de rayas y después de puntos. Ningún trazo es el '6 4' del tramo reservado.
+  // COLORES-INICIO
+  const PALETA = 8;
+  const TRAZOS_EXTRA = ['14 3', '2 6'];
+  const numeroDe = h => { const m = h.match(/\d+/); return m ? +m[0] : Infinity; };
+  function asignarColores(marcadas) {
+    const mapa = new Map();
+    marcadas.slice().sort((p, q) => numeroDe(p) - numeroDe(q) || p.localeCompare(q)).forEach((h, i) => {
+      if (i < PALETA) { mapa.set(h, { color: 'var(--s' + (i + 1) + ')', trazo: '' }); return; }
+      const k = i - PALETA;
+      mapa.set(h, {
+        color: 'hsl(' + Math.round((20 + k * 137.508) % 360) + ' var(--x-s) var(--x-l))',
+        trazo: TRAZOS_EXTRA[Math.floor(k / PALETA) % TRAZOS_EXTRA.length],
+      });
+    });
+    return mapa;
   }
+  const colorDe = h => (S.colores.get(h) || { color: 'var(--gris)' }).color;
+  const trazoDe = h => (S.colores.get(h) || { trazo: '' }).trazo;
+  function recolorear() { S.colores = asignarColores(Array.from(S.ver)); }
+  // COLORES-FIN
   const limitar = (v, a, b) => Math.max(a, Math.min(b, v));
 
   // ─── Preferencias de quien mira (solo comodidad; sin ellas todo funciona igual) ───────────────
@@ -77,11 +95,13 @@
     S.activo = a;
     const guardadas = ((pref.ver || {})[a] || []).filter(h => hipsDe().some(x => x.hipotesis === h));
     S.ver = guardadas.length ? new Set(guardadas) : porDefecto();
+    recolorear();
     const f = (pref.ficha || {})[a];
     S.ficha = hipsDe().some(h => h.hipotesis === f) ? f : (info().mejor || hipsDe()[0].hipotesis);
     pref.activo = a; guardarPref();
   }
   function guardarVer() {
+    recolorear();
     pref.ver = Object.assign(pref.ver || {}, { [S.activo]: Array.from(S.ver) });
     guardarPref();
   }
@@ -233,7 +253,7 @@
     const puntos = c => { const t0 = parseDia(c.desde); return c[comp.clave].map((v, i) => ({ t: d3.utcDay.offset(t0, i), v: v })); };
     dibujo.forEach(c => {
       svg.append('path').datum(puntos(c)).attr('fill', 'none').attr('stroke-linejoin', 'round').attr('stroke-linecap', 'round')
-        .attr('stroke-width', grosor(c)).style('stroke', colorDe(c.hipotesis)).attr('d', trazo);
+        .attr('stroke-width', grosor(c)).attr('stroke-dasharray', trazoDe(c.hipotesis) || null).style('stroke', colorDe(c.hipotesis)).attr('d', trazo);
     });
     reservadas.slice().sort((p, q) => grosor(p) - grosor(q)).forEach(c => {
       svg.append('path').datum(puntos(c)).attr('fill', 'none').attr('stroke-linecap', 'round').attr('stroke-dasharray', '6 4')
