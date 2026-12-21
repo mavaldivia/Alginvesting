@@ -35,3 +35,6 @@ X5_otros/
 
 # Bitácora personal de prompts: solo local
 docs/context/prompts.md
+
+# Caché de firecrawl
+.firecrawl/

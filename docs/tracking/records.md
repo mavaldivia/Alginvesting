@@ -3338,3 +3338,10 @@ Claude: agregó el apartado 15 a `x5v5_plan.md`. Los grises salen porque `colorD
 Mauricio: pidió que la skill lo use y que todo quede en los TO DO, salvo que estos referencien al plan.
 Claude: la skill `x5v5-loop` ahora permite modelos, con reglas contra ver el futuro (entrenar solo con los `Estado` recibidos y borrar lo guardado cuando `ts` no avanza). Creó `[X5V5-C4]` (colores) y `[X5V5-D7]` (comprobar los modelos), antes de D4. Esa regla no está probada todavía, y un loop ya abierto en otra sesión tiene que invocar de nuevo la skill.
 (Cierre: 2026-12-21 17:46)
+
+## SECCIÓN 415
+Mauricio: pidió anotar en cada to do dónde aportan egm y firecrawl, y usar esas skills al ejecutar cada ítem.
+Claude: agregó una línea `Skills:` a los 35 pendientes y la convención en `todos.md`. Los comandos de egm solo los puede invocar Mauricio. Avisó que el ítem X4.py parece obsoleto (no se tocó).
+Mauricio: pidió instalar firecrawl.
+Claude: instaló `firecrawl-cli` 1.32.0 (ya autenticado, lectura de prueba OK) y agregó `.firecrawl/` a `.gitignore`.
+(Cierre: 2026-12-21 18:02)
