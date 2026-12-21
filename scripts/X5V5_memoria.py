@@ -7,7 +7,7 @@ corte. Un archivo por activo, `resources/x5/v5/{ACTIVO}/memoria.json` (fuera de 
     caffeinate -i python scripts/X5V5_memoria.py --activo BTCUSD
     python scripts/X5V5_memoria.py --activo BTCUSD analizar H001 --que-paso "..." --aprendizaje "..." [--sigue "..."]
     python scripts/X5V5_memoria.py --activo BTCUSD leccion "..." --origen "..."
-    python scripts/X5V5_memoria.py --activo BTCUSD recalcular [--criterio 2]
+    python scripts/X5V5_memoria.py --activo BTCUSD recalcular [--criterio 3]
 
 Qué guarda:
   - `hipotesis`: todas las que se formularon, también las malas y las quemadas. Cada una con qué cambió, su paso, las
@@ -188,6 +188,7 @@ def _formular(mem: dict, declaracion: dict) -> bool:
 
 def _resumen(m: dict) -> dict:
     r = {k: m[k] for k in CAMPOS_RESUMEN}
+    r.update({k: m[k] for k in ('f1', 'f2', 'f3', 'puntaje_v2') if k in m})
     r['hasta'] = str(m['hasta'])
     r['por_anio'] = {str(a): v for a, v in m['por_anio'].items()}
     return r

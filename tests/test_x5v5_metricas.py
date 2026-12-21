@@ -193,52 +193,84 @@ def test_si_todas_se_quemaron_en_v1_tampoco_hay_frontera():
     assert ev.mejor is None and ev.frontera == [] and ev.quemadas == ['H000']
 
 
-# ─── Puntaje (criterio v2) ───────────────────────────────────────────────────────────────────────
+# ─── Puntaje (criterio v3) ───────────────────────────────────────────────────────────────────────
 
 def hip2(valor_final, peor_caida, quemada=False, **pesos) -> dict:
     return {**hip(valor_final, peor_caida, quemada), 'puntaje': mt.puntaje(valor_final, peor_caida, **pesos)}
 
 
-def test_el_puntaje_es_el_logaritmo_del_valor_sobre_el_capital_menos_la_caida():
-    assert mt.puntaje(3000, 0.0) == 0.0, 'terminar donde partió, sin caída'
-    assert mt.puntaje(6000, 0.5) == pytest.approx(math.log(2) - 0.5)
-    assert mt.puntaje(6000, 0.0) == pytest.approx(-mt.puntaje(1500, 0.0)), 'duplicar y partir a la mitad pesan lo mismo'
-    assert mt.puntaje(1090.95, 0.8892) == pytest.approx(-1.9007, abs=1e-3), 'H_0 de BTCUSD'
+def test_el_puntaje_por_semilla_es_el_valor_sobre_el_capital_menos_la_caida():
+    assert mt.puntaje(3000, 0.0) == 1.0, 'terminar donde partió, sin caída'
+    assert mt.puntaje(6000, 0.5) == pytest.approx(1.5)
+    assert mt.puntaje_v2(1090.95, 0.8892) == pytest.approx(-1.9007, abs=1e-3), 'H_0 de BTCUSD con el criterio anterior'
 
 
 def test_los_pesos_multiplican_cada_termino():
-    assert mt.puntaje(6000, 0.5, peso_valor=2.0, peso_caida=3.0) == pytest.approx(2 * math.log(2) - 1.5)
+    assert mt.puntaje(6000, 0.5, peso_valor=2.0, peso_caida=3.0) == pytest.approx(2 * 2 - 1.5)
 
 
 def test_una_cuenta_quemada_puntua_como_si_hubiera_terminado_con_el_1_por_ciento():
-    assert mt.puntaje(0, 1.0) == pytest.approx(math.log(mt.PISO_VALOR) - 1.0)
+    assert mt.puntaje(0, 1.0) == pytest.approx(mt.PISO_VALOR - 1.0)
     assert mt.puntaje(-50, 1.0) == mt.puntaje(0, 1.0)
+
+
+def test_el_puntaje_de_una_combinacion_descuenta_el_error_estandar_de_sus_semillas():
+    o = mt.objetivos([3000, 6000], [0.4, 0.6], peso_valor=2.0, peso_caida=1.0, peso_error=3.0)
+    s = [2 * 1 - 0.4, 2 * 2 - 0.6]
+    ee = np.std(s, ddof=1) / math.sqrt(2)
+    assert o['f1'] == pytest.approx(1.5) and o['f2'] == pytest.approx(0.5) and o['f3'] == pytest.approx(ee)
+    assert o['puntaje'] == pytest.approx(2 * 1.5 - 0.5 - 3 * ee)
+    una = mt.objetivos([6000], [0.5])
+    assert una['f3'] == 0.0 and una['puntaje'] == pytest.approx(1.5)
+
+
+def test_con_el_mismo_promedio_y_mas_semillas_distintas_baja_el_error_y_sube_el_puntaje():
+    # `[X5V5-D5]`, idea de Mauricio: profundizar una combinación ya corrida tiene que subir su puntaje.
+    valores, caidas = [5000, 7000] * 15, [0.55] * 30
+    pocas = mt.objetivos(valores, caidas, peso_error=20.0)
+    muchas = mt.objetivos(valores * 4, caidas * 4, peso_error=20.0)
+    assert muchas['f1'] == pytest.approx(pocas['f1']) and muchas['f2'] == pytest.approx(pocas['f2'])
+    assert muchas['f3'] < pocas['f3'] / 1.9 and muchas['puntaje'] > pocas['puntaje']
+
+
+def test_los_pesos_de_btcusd_son_uno_sobre_el_promedio_de_cada_objetivo():
+    f = activos.ficha_de('BTCUSD')
+    pesos = (f.peso_valor, f.peso_caida, f.peso_error)
+    assert pesos == pytest.approx([1 / x for x in f.promedios_criterio])
+    assert [round(x, 2) for x in pesos[:2]] == [0.65, 1.5] and round(pesos[2], 1) == 20.2
 
 
 def test_calcular_trae_el_puntaje_con_el_capital_de_la_cuenta():
     m = metricas(curva([3000, 3300, 2700, 3600]))
-    assert m['puntaje'] == pytest.approx(math.log(3600 / 3000) - 600 / 3300)
-    assert metricas(curva([1000, 1200]), capital=1000.0)['puntaje'] == pytest.approx(math.log(1.2))
+    assert m['puntaje'] == pytest.approx(3600 / 3000 - 600 / 3300) and m['f3'] == 0.0
+    assert m['puntaje_v2'] == pytest.approx(math.log(3600 / 3000) - 600 / 3300)
+    assert metricas(curva([1000, 1200]), capital=1000.0)['puntaje'] == pytest.approx(1.2)
 
 
 def test_los_pesos_de_la_ficha_llegan_al_puntaje_de_la_corrida(hipotesis, tmp_path, monkeypatch):
     final = correr(hipotesis, tmp_path / 'salida')
-    base = mt.de_corrida(final)
-    assert base['puntaje'] == pytest.approx(mt.puntaje(base['valor_final'], base['peor_caida']))
+    base, f = mt.de_corrida(final), activos.ficha_de('BTCUSD')
+    assert base['puntaje'] == pytest.approx(mt.puntaje(base['valor_final'], base['peor_caida'],
+                                                      peso_valor=f.peso_valor, peso_caida=f.peso_caida))
     monkeypatch.setitem(activos.FICHAS, 'BTCUSD', replace(activos.FICHAS['BTCUSD'], peso_valor=2.0, peso_caida=3.0))
     otro = mt.de_corrida(final)
     assert otro['puntaje'] == pytest.approx(mt.puntaje(otro['valor_final'], otro['peor_caida'], peso_valor=2.0, peso_caida=3.0))
     assert otro['valor_final'] == base['valor_final'] and otro['peor_caida'] == base['peor_caida']
 
 
-def test_criterio_v2_es_el_de_hoy_y_elige_la_de_mayor_puntaje_entre_las_no_quemadas():
-    assert mt.VERSION_CRITERIO == 2
+def test_criterio_v3_es_el_de_hoy_y_elige_la_de_mayor_puntaje_entre_las_no_quemadas():
+    assert mt.VERSION_CRITERIO == 3
     h = {'H000': hip2(3500, .30), 'H001': hip2(3400, .10), 'H002': hip2(3600, .50), 'H003': hip2(3300, .20),
          'H004': hip2(9000, 1.0, quemada=True)}
     ev = mt.evaluar(h)
-    assert ev.version == 2 and ev.mejor == 'H001', 'poco valor pero casi sin caída; H004 se quemó'
+    assert ev.version == 3 and ev.mejor == 'H001', 'poco valor pero casi sin caída; H004 se quemó'
     assert ev.frontera == ['H001', 'H000', 'H002'] and ev.quemadas == ['H004']
     assert mt.evaluar(h, 1).mejor is None, 'el v1 sigue sin una sola mejor'
+
+
+def test_el_v2_sigue_disponible_con_su_propio_puntaje():
+    h = {'H000': {**hip(9000, .60), 'puntaje': 1.0, 'puntaje_v2': 0.5}, 'H001': {**hip(4000, .10), 'puntaje': 0.9, 'puntaje_v2': 0.6}}
+    assert mt.evaluar(h).mejor == 'H000' and mt.evaluar(h, 2).mejor == 'H001'
 
 
 def test_en_v2_una_caida_muy_mala_pesa_aunque_el_valor_final_sea_mayor():
@@ -312,7 +344,7 @@ def test_la_linea_de_comandos_muestra_la_tabla_y_la_frontera(hipotesis, tmp_path
     correr(hipotesis, salida)
     assert mt.main(['--activo', 'BTCUSD', '--destino', str(salida)]) == 0
     texto = capsys.readouterr().out
-    assert 'criterio v2' in texto and 'puntaje' in texto and 'H000' in texto and 'frontera' in texto and 'mejor' in texto
+    assert 'criterio v3' in texto and 'puntaje' in texto and 'H000' in texto and 'frontera' in texto and 'mejor' in texto
     assert mt.main(['--activo', 'BTCUSD', '--criterio', '0', '--destino', str(salida)]) == 0
     assert 'criterio v0' in capsys.readouterr().out
     assert mt.main(['--activo', 'ETHUSD', '--destino', str(salida)]) == 0

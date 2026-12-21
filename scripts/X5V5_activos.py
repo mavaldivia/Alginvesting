@@ -42,10 +42,17 @@ class Ficha:
     spread_compra_usd: float # costo estimado de comprar, en USD de precio por compra (solo para la estimación de costo)
     umbral_aviso_usd: float  # mejora del valor final sobre la mejor vigente que justifica un aviso (`[X5V5-D3]`)
     nivel_riesgo: int        # `NIVEL_RIESGO` fijo de todas las hipótesis del activo (0 a 100, como en config.py); `MAX_OA` sale de él
-    peso_valor: float = 1.0  # `w1` del puntaje (criterio v2, `X5V5_metricas.puntaje`): peso de ln(valor final / capital)
-    peso_caida: float = 1.0  # `w2` del puntaje: peso de la peor caída de la cuenta (fracción). Cambiarlos es otra versión del criterio
+    peso_valor: float = 1.0  # `w1` del puntaje (criterio v3, `X5V5_metricas.puntaje`): peso de F1 = valor final / capital
+    peso_caida: float = 1.0  # `w2` del puntaje: peso de F2 = peor caída de la cuenta (fracción)
+    peso_error: float = 1.0  # `w3` del puntaje: peso de F3 = error estándar entre semillas. Cambiar pesos es otra versión del criterio
+    promedios_criterio: tuple = ()  # (F1, F2, F3) promedio con que se fijaron los pesos (`w_i = 1 / promedio(F_i)`)
     resumen_cada: int = 5    # cada cuántas iteraciones cerradas se avisa un resumen al celular (`[X5V5-D3]`, `X5V5_resumen`)
     tol_confiabilidad: float = 0.10  # `tol` de la confiabilidad (`[X5V5-C3]`): cuánto puede errar el promedio de las semillas, en puntaje (~10 % del valor final)
+
+
+# Criterio v3 de BTCUSD (`[X5V5-D5]`): promedio de cada componente sobre las 105 candidatas de H000 a H019 (F3 sin H000 y
+# H001, que tienen una sola corrida y no miden dispersión). Quedan fijos: recalcularlos movería el puntaje de todas.
+_PROMEDIOS_BTCUSD = (1.53848, 0.667455, 0.0495755)
 
 
 FICHAS = {
@@ -67,9 +74,11 @@ FICHAS = {
         umbral_aviso_usd=300.0,
         # Tope 0,85 (verde), el de la demo hoy. Propio del loop: subirlo en la demo (config.py) no lo mueve.
         nivel_riesgo=10,
-        # Provisorios (Mauricio, 2026-12-20): los dos pesan igual. Puntaje de H_0 = ln(0,364) − 0,889 = −1,90.
-        peso_valor=1.0,
-        peso_caida=1.0,
+        # Mauricio, 2026-12-21: `w_i = 1 / promedio(F_i)`, para que los tres queden al mismo nivel.
+        peso_valor=1 / _PROMEDIOS_BTCUSD[0],
+        peso_caida=1 / _PROMEDIOS_BTCUSD[1],
+        peso_error=1 / _PROMEDIOS_BTCUSD[2],
+        promedios_criterio=_PROMEDIOS_BTCUSD,
         # Confirmado por Mauricio (2026-12-20): un resumen cada 5 iteraciones.
         resumen_cada=5,
         # Confirmado por Mauricio (2026-12-20): 0,10 de puntaje es más o menos un 10 % del valor final.

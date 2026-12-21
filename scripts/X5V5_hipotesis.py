@@ -33,9 +33,9 @@ es (x, x). `inicial` es el valor con que parte la cuenta.
 
 Variantes (`[X5V5-B5]`): cada decisión puede traer `opciones` (una lista; `inicial` es una de ellas y todas caen dentro del
 `rango`), y `d` una lista de nombres de distribución. Se corre cada combinación entre decisiones, hasta 500, y la
-hipótesis queda con la de mayor puntaje. Con niveles al azar (`d.azar`) la hipótesis elige cuántas semillas corre cada
-combinación (`d.semillas`; `d.semilla` es la primera, las otras son la siguiente, la siguiente...) y su puntaje es el
-promedio; sin azar corre una sola vez. Elegir es repartir entre profundidad (pocas combinaciones, muchas semillas: cuánto
+hipótesis queda con la de mayor puntaje (criterio v3, `X5V5_metricas`). Con niveles al azar (`d.azar`) la hipótesis elige cuántas semillas corre cada
+combinación (`d.semillas`; `d.semilla` es la primera, las otras son la siguiente, la siguiente...) y su puntaje sale del
+promedio de sus semillas menos el descuento por dispersión entre ellas; sin azar corre una sola vez. Elegir es repartir entre profundidad (pocas combinaciones, muchas semillas: cuánto
 pesa la suerte) y amplitud (muchas combinaciones, pocas semillas: cuántas ideas distintas). El tope es combinaciones por
 semillas <= 5.000 corridas; no es una meta, una hipótesis que valida algo rápido corre pocas. Con más de una corrida la política recibe también la combinación:
 `politica(e, p)`, con `p.n`, `p.a`, `p.factor_b`, `p.perdida_max`, `p.delta_h`, `p.d` y `p.semilla`. Con una sola

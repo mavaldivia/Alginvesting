@@ -1,6 +1,6 @@
 """
 [X5V5-B5] Hipótesis con variantes (scripts/X5V5_correr.py): se corren todas las combinaciones, la hipótesis queda con la de
-mayor puntaje promedio, el paralelo da lo mismo que el serie, una corrida cortada retoma y el análisis no mira el reservado.
+mayor puntaje, el paralelo da lo mismo que el serie, una corrida cortada retoma y el análisis no mira el reservado.
 
     conda run -n revenAI python -m pytest tests -q
 """
@@ -8,6 +8,7 @@ mayor puntaje promedio, el paralelo da lo mismo que el serie, una corrida cortad
 import json
 import multiprocessing
 import sys
+from dataclasses import replace
 from pathlib import Path
 
 import pandas as pd
@@ -85,10 +86,33 @@ def test_con_azar_cada_combinacion_corre_todas_las_semillas_y_se_promedian(hipot
     filas = pd.read_parquet(final / 'corridas.parquet')
     assert len(filas) == 12 and set(filas['semilla']) == {5, 6}
     analisis = json.loads((final / 'analisis.json').read_text())
-    por_comb = filas.groupby('combinacion')['puntaje'].mean()
-    assert analisis['ganadora']['puntaje_promedio'] == pytest.approx(por_comb.max())
+    f = activos.ficha_de('BTCUSD')
+    por_comb = filas.groupby('combinacion').apply(lambda g: met.objetivos(
+        g['valor_final'], g['peor_caida'], 3000.0, f.peso_valor, f.peso_caida, f.peso_error)['puntaje'])
+    assert analisis['ganadora']['puntaje'] == pytest.approx(por_comb.max())
+    assert analisis['ganadora']['combinacion'] == por_comb.idxmax()
     assert met.de_corrida(final)['puntaje'] == pytest.approx(por_comb.max())
     assert analisis['semilla'] is not None
+
+
+def test_tras_un_cambio_de_pesos_realinear_rehace_la_corrida_guardada_de_la_nueva_ganadora(hipotesis, tmp_path, monkeypatch):
+    d = decl_con(a=(3.0, 4.0), perdida_max=(200.0, 250.0, 300.0))
+    d['reglas']['d'].update(azar=True, semilla=5, semillas=2)
+    escribir(hipotesis, declaracion=d, politica=POLITICA_P.replace('oa=e.niveles_oa', "modo='azar', semilla=p.semilla, oa=e.niveles_oa"))
+    final = correr(hipotesis, tmp_path / 'salida')
+    antes = json.loads((final / 'corrida.json').read_text())['variantes']
+    filas = pd.read_parquet(final / 'corridas.parquet')
+    peor = filas.groupby('combinacion')['valor_final'].mean().idxmin()
+    # Con el valor final pesando al revés, gana la combinación que peor terminaba.
+    monkeypatch.setitem(activos.FICHAS, 'BTCUSD', replace(activos.FICHAS['BTCUSD'], peso_valor=-100.0, peso_caida=0.0, peso_error=0.0))
+    assert c.realinear('BTCUSD', 'H000', tmp_path / 'salida', hipotesis, datos=(velas(), None, None), huella={}, version='v')
+    man = json.loads((final / 'corrida.json').read_text())
+    assert man['variantes']['combinacion_ganadora'] == peor != antes['combinacion_ganadora']
+    assert man['realineada']['combinacion_anterior'] == antes['combinacion_ganadora']
+    fila = filas[(filas['combinacion'] == peor) & (filas['semilla'] == man['variantes']['semilla_guardada'])].iloc[0]
+    assert pd.read_parquet(final / 'curva.parquet')['valor'].iloc[-1] == pytest.approx(fila['valor_final'])
+    assert not list(final.parent.glob('.H000.*'))
+    assert not c.realinear('BTCUSD', 'H000', tmp_path / 'salida', hipotesis, datos=(velas(), None, None), huella={}, version='v')
 
 
 def test_con_semillas_el_analisis_trae_la_confiabilidad_de_la_ganadora_y_su_separacion_de_la_segunda(hipotesis, tmp_path):

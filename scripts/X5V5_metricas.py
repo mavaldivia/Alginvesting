@@ -1,9 +1,9 @@
 """
 X5V5_metricas.py
 
-Métricas de cada hipótesis y criterio provisorio de "mejor" de X5 v5 (`[X5V5-B3]`).
+Métricas de cada hipótesis y criterio de "mejor" de X5 v5 (`[X5V5-B3]`).
 
-    caffeinate -i python scripts/X5V5_metricas.py --activo BTCUSD [--criterio 2]
+    caffeinate -i python scripts/X5V5_metricas.py --activo BTCUSD [--criterio 3]
 
 Las métricas salen de lo que `X5V5_correr` dejó guardado (`curva.parquet`, `eventos.parquet` y `corrida.json`), solo del
 tramo de aprendizaje: la carpeta `reservado/` no se abre aquí. `calcular` no lee nada: recibe las tablas, así que sirve
@@ -22,32 +22,29 @@ Por hipótesis:
   - `nivel_riesgo` con su `zona` (colores de `config.py`) y `en_juego_max`: la mayor fracción de la cuenta que se
     perdería si todas las OA del momento llegaran a su `PERDIDA_MAX` (el tope de OA es el límite de esa fracción).
   - `quemada`: el valor de la cuenta llegó a 0 o menos.
-  - `puntaje`: el número con que termina la combinación activo-hipótesis (`puntaje`, criterio v2).
+  - `f1`, `f2`, `f3` y `puntaje`: los tres objetivos del criterio v3 y el número con que termina la combinación
+    activo-hipótesis. `puntaje_v2` es el del criterio anterior, para poder comparar.
 
-Componentes del criterio (`COMPONENTES`): hoy dos, `valor_final` (más es mejor) y `peor_caida` (menos es mejor). Cada uno
-se mide por hipótesis y por separado, y lleva la serie en el tiempo que se grafica (`X5V5_graficos.py`). Sumar un
-componente es una entrada nueva en `COMPONENTES` y su clave en `calcular`: el criterio v1 y los gráficos lo toman solos.
-Los componentes se miran por separado y además se resumen en el puntaje.
+Componentes (`COMPONENTES`): `valor_final` (más es mejor) y `peor_caida` (menos es mejor). Cada uno se mide por hipótesis y
+por separado, y lleva la serie en el tiempo que se grafica (`X5V5_graficos.py`). Sumar un componente a la frontera es una
+entrada nueva en `COMPONENTES` y su clave en `calcular`.
 
-Puntaje (v2, el de hoy; Mauricio, 2026-12-20): cada hipótesis termina con un solo número,
+Puntaje (v3, el de hoy; Mauricio, 2026-12-21, `[X5V5-D5]`): una suma ponderada de objetivos, sin tope de caída.
 
-    puntaje = w1 · ln(valor final / capital) − w2 · peor caída
+    puntaje = w1 · F1 − w2 · F2 − w3 · F3
 
-El valor final se normaliza contra el capital inicial (3.000) y se mide en logaritmo natural: la cuenta crece por
-multiplicación, así que duplicar y partir a la mitad pesan lo mismo (+0,69 y −0,69), y una hipótesis con suerte que termina
-en 10 veces el capital no aplasta a `w2` (en lineal, el valor final no tiene techo y la caída deja de importar). La peor caída
-ya es una fracción entre 0 y 1 y queda tal cual. Con `w1` = `w2` = 1 (provisorio, en la ficha del activo): una cuenta que termina
-en 3.000 sin caída saca 0, una que duplica con 50 % de caída saca 0,19 y H_0 de BTCUSD saca −1,90. Una cuenta quemada se
-puntúa como si hubiera terminado con el 1 % del capital (`PISO_VALOR`, así el logaritmo existe), queda al fondo y no compite
-como mejor. La mejor es la de mayor puntaje (a igual puntaje, la más antigua); como los dos pesos son positivos, siempre está
-en la frontera.
+`F1` = valor final / capital (sin logaritmo), `F2` = peor caída y `F3` = error estándar, entre semillas, del puntaje de los
+dos primeros (`w1 · F1 − w2 · F2` de cada semilla: desvío / √n). `F1` y `F2` son los promedios de las semillas. Los pesos
+son `w_i = 1 / promedio(F_i)` y están fijos en la ficha del activo; sumar un objetivo es agregar su término y su peso. Con
+una sola corrida no hay dispersión (`F3` = 0): así es sin azar, porque el resultado no cambia con la semilla. Una cuenta
+quemada se puntúa como si hubiera terminado con el 1 % del capital (`PISO_VALOR`), queda al fondo y no compite como mejor.
+La mejor es la de mayor puntaje (a igual puntaje, la más antigua). Como `F3` descuenta, puede no estar en la frontera de
+valor final y peor caída. Más semillas con el mismo desvío bajan `F3` y suben el puntaje.
 
-Criterio (con versión). El v1 es biobjetivo: no hay una sola mejor, las mejores son las de la frontera, las
-que ninguna otra supera a la vez en valor final y en peor caída (`frontera` de `X5V4_objetivo`). Una caída muy mala
-cuenta aunque la cuenta no se queme. Una hipótesis nueva mejora si entra a la frontera; una peor que alguna no la cambia.
-El v0 da por mejor la de mayor `valor_final` entre las que no se quemaron (la caída solo desempata) y muestra la frontera.
-Cambiar de criterio es agregar una versión a `CRITERIOS` y volver a evaluar: las métricas se leen de lo guardado, no hay
-que repetir ninguna corrida.
+Criterio (con versión). El v2 era `ln(valor final / capital) − peor caída`, sin mirar la dispersión. El v1 es biobjetivo: no
+hay una sola mejor, las mejores son las de la frontera, las que ninguna otra supera a la vez en valor final y en peor caída.
+El v0 da por mejor la de mayor `valor_final` entre las no quemadas (la caída solo desempata). Cambiar de criterio es agregar
+una versión a `CRITERIOS` y volver a evaluar: las métricas se leen de lo guardado, no hay que repetir ninguna corrida.
 """
 
 import argparse
@@ -67,7 +64,7 @@ import X5V4_objetivo as objetivo
 import X5V5_activos as activos
 
 CAPITAL = 3000.0
-VERSION_CRITERIO = 2
+VERSION_CRITERIO = 3
 PISO_VALOR = 0.01   # fracción del capital con que puntúa una cuenta quemada (el logaritmo pide un valor mayor que 0)
 ZONAS = ((14, 'verde'), (21, 'amarilla'), (100, 'roja'))  # hasta qué `NIVEL_RIESGO` llega cada zona (tabla de config.py)
 
@@ -78,8 +75,25 @@ def zona(nivel_riesgo: int) -> str:
 
 def puntaje(valor_final: float, peor_caida: float, capital: float = CAPITAL, peso_valor: float = 1.0,
             peso_caida: float = 1.0) -> float:
-    """`w1 · ln(valor final / capital) − w2 · peor caída` (criterio v2), con el valor final con piso en `PISO_VALOR` del capital."""
-    return peso_valor * math.log(max(valor_final, PISO_VALOR * capital) / capital) - peso_caida * peor_caida
+    """`w1 · F1 − w2 · F2` de una corrida (criterio v3 sin el término de dispersión), con `F1` = valor final / capital con
+    piso en `PISO_VALOR` y `F2` = peor caída. Es el puntaje por semilla."""
+    return peso_valor * max(valor_final, PISO_VALOR * capital) / capital - peso_caida * peor_caida
+
+
+def puntaje_v2(valor_final: float, peor_caida: float, capital: float = CAPITAL) -> float:
+    """`ln(valor final / capital) − peor caída`, el criterio anterior (con los dos pesos en 1)."""
+    return math.log(max(valor_final, PISO_VALOR * capital) / capital) - peor_caida
+
+
+def objetivos(valores, caidas, capital: float = CAPITAL, peso_valor: float = 1.0, peso_caida: float = 1.0,
+              peso_error: float = 1.0) -> dict:
+    """`{f1, f2, f3, puntaje}` de una combinación a partir del valor final y la peor caída de cada una de sus semillas."""
+    v = np.maximum(np.asarray(valores, dtype=float), PISO_VALOR * capital) / capital
+    c = np.asarray(caidas, dtype=float)
+    s = peso_valor * v - peso_caida * c
+    f1, f2 = float(v.mean()), float(c.mean())
+    f3 = float(s.std(ddof=1) / math.sqrt(len(s))) if len(s) > 1 else 0.0
+    return {'f1': f1, 'f2': f2, 'f3': f3, 'puntaje': peso_valor * f1 - peso_caida * f2 - peso_error * f3}
 
 
 NIVEL_CONFIABLE = 0.95   # confiabilidad a la que se pide cuántas semillas harían falta
@@ -185,7 +199,8 @@ def calcular(curva: pd.DataFrame, eventos: pd.DataFrame, *, nivel_riesgo: int, s
     return {
         'valor_final': float(valor[-1]), 'resultado': float(valor[-1] - capital),
         **caida,
-        'puntaje': puntaje(float(valor[-1]), caida['peor_caida'], capital, peso_valor, peso_caida),
+        **objetivos([valor[-1]], [caida['peor_caida']], capital, peso_valor, peso_caida),
+        'puntaje_v2': puntaje_v2(float(valor[-1]), caida['peor_caida'], capital),
         'por_anio': {int(a): float(x) for a, x in por_anio.items()},
         'max_oa': int(curva['n_oa'].max()), 'compras': compras,
         'costo_spread_usd': compras * spread_compra_usd * unidades_por_oa,
@@ -207,15 +222,27 @@ def de_tablas(activo: str, curva: pd.DataFrame, eventos: pd.DataFrame, *, capita
 
 def de_corrida(carpeta: Path) -> dict:
     """Métricas de una corrida guardada, solo del tramo de aprendizaje. Si la hipótesis tenía variantes (`[X5V5-B5]`),
-    la corrida guardada es una sola de la combinación ganadora y el `puntaje` es el promedio de sus semillas."""
+    la corrida guardada es una sola de la combinación ganadora, y los objetivos y el puntaje son los de la mejor
+    combinación de `corridas.parquet` (sin ese archivo, el `puntaje` que dejó anotado la corrida)."""
     carpeta = Path(carpeta)
     corrida = json.loads((carpeta / 'corrida.json').read_text(encoding='utf-8'))
     m = de_tablas(
         corrida['activo'], pd.read_parquet(carpeta / 'curva.parquet'), pd.read_parquet(carpeta / 'eventos.parquet'),
         capital=corrida['partida']['capital'], nivel_riesgo=corrida['partida']['nivel_riesgo'],
         quemada=corrida['ts_quemado'] is not None)
-    if 'variantes' in corrida:
+    if 'variantes' not in corrida:
+        return m
+    ruta = carpeta / 'corridas.parquet'
+    if not ruta.exists():
         m['puntaje'] = corrida['variantes']['puntaje_promedio']
+        return m
+    ficha = activos.ficha_de(corrida['activo'])
+    capital = corrida['partida']['capital']
+    combos = [g for _, g in pd.read_parquet(ruta).groupby('combinacion')]
+    m.update(max((objetivos(g['valor_final'], g['peor_caida'], capital, ficha.peso_valor, ficha.peso_caida,
+                            ficha.peso_error) for g in combos), key=lambda o: o['puntaje']))
+    m['puntaje_v2'] = max(float(np.mean([puntaje_v2(v, c, capital) for v, c in zip(g['valor_final'], g['peor_caida'])]))
+                          for g in combos)
     return m
 
 
@@ -265,20 +292,28 @@ def criterio_v1(tabla: pd.DataFrame) -> tuple:
     return (None, frontera_n(vivas)) if not vivas.empty else (None, [])
 
 
-def criterio_v2(tabla: pd.DataFrame) -> tuple:
-    """La de mayor `puntaje` entre las no quemadas (a igual puntaje, la primera por nombre, o sea la más antigua) y la frontera."""
+def _mayor(tabla: pd.DataFrame, columna: str) -> tuple:
+    """La de mayor `columna` entre las no quemadas (a igual valor, la primera por nombre, o sea la más antigua) y la frontera."""
     vivas = tabla[~tabla['quemada']].sort_index()
     if vivas.empty:
         return None, []
-    return vivas['puntaje'].astype(float).idxmax(), frontera_n(vivas)
+    return vivas[columna].astype(float).idxmax(), frontera_n(vivas)
 
 
-CRITERIOS = {0: criterio_v0, 1: criterio_v1, 2: criterio_v2}
+def criterio_v2(tabla: pd.DataFrame) -> tuple:
+    return _mayor(tabla, 'puntaje_v2' if 'puntaje_v2' in tabla else 'puntaje')
+
+
+def criterio_v3(tabla: pd.DataFrame) -> tuple:
+    return _mayor(tabla, 'puntaje')
+
+
+CRITERIOS = {0: criterio_v0, 1: criterio_v1, 2: criterio_v2, 3: criterio_v3}
 
 
 def evaluar(metricas: dict, version: int = VERSION_CRITERIO) -> Evaluacion:
     """Aplica el criterio `version` a {hipótesis: métricas}. Con otra versión se recalcula sin repetir corridas."""
-    columnas = [*COMPONENTES, 'quemada', *(['puntaje'] if all('puntaje' in m for m in metricas.values()) else [])]
+    columnas = [*COMPONENTES, 'quemada', *(c for c in ('puntaje', 'puntaje_v2') if all(c in m for m in metricas.values()))]
     tabla = pd.DataFrame({h: {c: m[c] for c in columnas} for h, m in metricas.items()}).T
     tabla['quemada'] = tabla['quemada'].astype(bool)
     tabla[list(COMPONENTES)] = tabla[list(COMPONENTES)].astype(float)
@@ -292,9 +327,10 @@ def _tabla(metricas: dict, ev: Evaluacion) -> str:
     cab = f'{"hipótesis":<10}{"puntaje":>9}{"valor final":>13}{"peor caída":>12}{"días":>8}{"recup.":>8}{"max OA":>8}' \
           f'{"compras":>9}{"costo USD":>11}{"riesgo":>14}  nota'
     filas = [cab]
-    for h, m in sorted(metricas.items(), key=lambda x: -x[1]['puntaje']):
+    clave = 'puntaje_v2' if ev.version == 2 else 'puntaje'
+    for h, m in sorted(metricas.items(), key=lambda x: -x[1][clave]):
         nota = ' '.join(n for n, c in (('mejor', h == ev.mejor), ('frontera', h in ev.frontera), ('quemada', h in ev.quemadas)) if c)
-        filas.append(f'{h:<10}{m["puntaje"]:>9.3f}{m["valor_final"]:>13,.2f}{m["peor_caida"]:>11.1%}{m["caida_dias"]:>9.1f}'
+        filas.append(f'{h:<10}{m[clave]:>9.3f}{m["valor_final"]:>13,.2f}{m["peor_caida"]:>11.1%}{m["caida_dias"]:>9.1f}'
                      f'{"sí" if m["recuperada"] else "no":>8}{m["max_oa"]:>8}{m["compras"]:>9}{m["costo_spread_usd"]:>11.2f}'
                      f'{m["nivel_riesgo"]:>8} {m["zona"]:<5}  {nota}')
     return '\n'.join(filas)
@@ -316,7 +352,7 @@ def main(argv=None) -> int:
     ev = evaluar(metricas, args.criterio)
     print(f'{args.activo}, criterio v{ev.version}, solo tramo de aprendizaje (hasta {max(m["hasta"] for m in metricas.values())})')
     print(_tabla(metricas, ev))
-    if ev.version != 2 and ev.mejor is None and ev.frontera:
+    if ev.mejor is None and ev.frontera:
         print('Las mejores son las de la frontera: ninguna otra tiene a la vez más valor final y menos caída.')
     return 0
 

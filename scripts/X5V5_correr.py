@@ -276,7 +276,7 @@ def _confiabilidad_de(corridas: pd.DataFrame, comb: pd.DataFrame, g: int, opcion
     if kpi is None:
         return None
     segunda = None
-    otras = comb['puntaje_promedio'].drop(g).sort_values(ascending=False, kind='stable')
+    otras = comb['puntaje'].drop(g).sort_values(ascending=False, kind='stable')
     if len(otras):
         s = int(otras.index[0])
         kpi_s = met.confiabilidad(de(s)['puntaje'], tol)
@@ -288,16 +288,26 @@ def _confiabilidad_de(corridas: pd.DataFrame, comb: pd.DataFrame, g: int, opcion
             'segunda': segunda}
 
 
-def analizar(corridas: pd.DataFrame, declaracion: dict, tol: float) -> dict:
-    """Las conclusiones de una hipótesis con variantes: cuál combinación gana (por el promedio de sus semillas), qué
+def _puntaje_por_semilla(corridas: pd.DataFrame, ficha) -> list:
+    return [met.puntaje(v, c, met.CAPITAL, ficha.peso_valor, ficha.peso_caida)
+            for v, c in zip(corridas['valor_final'], corridas['peor_caida'])]
+
+
+def analizar(corridas: pd.DataFrame, declaracion: dict, ficha) -> dict:
+    """Las conclusiones de una hipótesis con variantes: cuál combinación gana (por su puntaje: el promedio de sus semillas
+    menos el descuento por dispersión, `X5V5_metricas.objetivos`, con los pesos de `ficha`), qué
     decisión mueve el resultado (puntaje promedio por opción), cuánto se mueve el puntaje solo por la semilla y qué tan
-    confiable es el promedio de la ganadora (`tol`, de la ficha del activo). Usa solo el tramo de aprendizaje."""
+    confiable es el promedio de la ganadora (`tol_confiabilidad` de la ficha). Usa solo el tramo de aprendizaje."""
+    tol = ficha.tol_confiabilidad
+    corridas = corridas.assign(puntaje=_puntaje_por_semilla(corridas, ficha))
     decisiones = list(hip.DECISIONES)
     k = hip.semillas_por_combinacion(declaracion)
     por = corridas.groupby('combinacion')
     comb = por[decisiones].first()
     comb['puntaje_promedio'] = por['puntaje'].mean()
     comb['puntaje_desvio'] = por['puntaje'].std(ddof=1).fillna(0.0) if k > 1 else 0.0
+    comb['puntaje'] = [met.objetivos(g['valor_final'], g['peor_caida'], met.CAPITAL, ficha.peso_valor, ficha.peso_caida,
+                                     ficha.peso_error)['puntaje'] for _, g in por]
     comb['quemadas'] = por['quemada'].mean()
     comb['valor_final_promedio'] = por['valor_final'].mean()
     comb['peor_caida_promedio'] = por['peor_caida'].mean()
@@ -307,10 +317,10 @@ def analizar(corridas: pd.DataFrame, declaracion: dict, tol: float) -> dict:
 
     def ficha(i):
         return {'combinacion': int(i), 'opciones': opciones_de(i),
-                **{c: float(comb.loc[i, c]) for c in ('puntaje_promedio', 'puntaje_desvio', 'quemadas',
+                **{c: float(comb.loc[i, c]) for c in ('puntaje', 'puntaje_promedio', 'puntaje_desvio', 'quemadas',
                                                       'valor_final_promedio', 'peor_caida_promedio')}}
 
-    g = int(comb['puntaje_promedio'].idxmax())
+    g = int(comb['puntaje'].idxmax())
     de_g = corridas[corridas['combinacion'] == g]
     media = float(comb.loc[g, 'puntaje_promedio'])
     guardada = de_g.loc[(de_g['puntaje'] - media).abs().idxmin()]
@@ -326,7 +336,7 @@ def analizar(corridas: pd.DataFrame, declaracion: dict, tol: float) -> dict:
             en_comb = comb[d] == o
             filas.append({'opcion': o, 'puntaje_promedio': float(corridas.loc[en_corridas, 'puntaje'].mean()),
                           'diferencia_con_el_promedio': float(corridas.loc[en_corridas, 'puntaje'].mean() - media_total),
-                          'mejor_combinacion': float(comb.loc[en_comb, 'puntaje_promedio'].max()),
+                          'mejor_combinacion': float(comb.loc[en_comb, 'puntaje'].max()),
                           'corridas': int(en_corridas.sum()), 'quemadas': float(corridas.loc[en_corridas, 'quemada'].mean())})
         efecto[d] = filas
 
@@ -345,14 +355,14 @@ def analizar(corridas: pd.DataFrame, declaracion: dict, tol: float) -> dict:
         'efecto_por_decision': efecto,
         'semilla': semilla,
         'confiabilidad': _confiabilidad_de(corridas, comb, g, opciones_de, tol),
-        'mejores': [ficha(i) for i in comb['puntaje_promedio'].sort_values(ascending=False, kind='stable').index[:10]],
+        'mejores': [ficha(i) for i in comb['puntaje'].sort_values(ascending=False, kind='stable').index[:10]],
     }
 
 
 def resumen_analisis(a: dict) -> str:
     g = a['ganadora']
     lineas = [f'Ganadora (combinación {g["combinacion"]}): ' + ', '.join(f'{d}={o}' for d, o in g['opciones'].items() if o is not None)
-              + f' -> puntaje {g["puntaje_promedio"]:.3f} (desvío entre semillas {g["puntaje_desvio"]:.3f}, '
+              + f' -> puntaje {g["puntaje"]:.3f} (promedio por semilla {g["puntaje_promedio"]:.3f}, desvío entre semillas {g["puntaje_desvio"]:.3f}, '
               f'{g["quemadas"]:.0%} quemadas)']
     for d, filas in a['efecto_por_decision'].items():
         lineas.append(f'  {d}: ' + ' | '.join(f'{f["opcion"]} -> {f["puntaje_promedio"]:.3f}' for f in filas))
@@ -447,7 +457,8 @@ def correr(activo: str, id_: str, destino: Path = gc.CARPETA_X5_V5, carpeta_hipo
         analisis = corridas = None
         if multi:
             corridas = _correr_plan(tmp, cargada, plan, datos, corte, procesos)
-            analisis = analizar(corridas, cargada.declaracion, ficha.tol_confiabilidad)
+            corridas['puntaje'] = _puntaje_por_semilla(corridas, ficha)
+            analisis = analizar(corridas, cargada.declaracion, ficha)
         elegida = plan[analisis['ganadora']['corrida_guardada']] if multi else plan[0]
 
         sim, params, decl = _armar(cargada, elegida.valores, datos)
@@ -470,7 +481,8 @@ def correr(activo: str, id_: str, destino: Path = gc.CARPETA_X5_V5, carpeta_hipo
                          'semillas_por_combinacion': analisis['semillas_por_combinacion'],
                          'combinacion_ganadora': g['combinacion'], 'opciones': g['opciones'],
                          'semilla_guardada': g['semilla_guardada'], 'puntaje_promedio': g['puntaje_promedio'],
-                         'puntaje_desvio': g['puntaje_desvio'], 'puntaje_guardada': g['puntaje_guardada']}
+                         'puntaje': g['puntaje'], 'puntaje_desvio': g['puntaje_desvio'],
+                         'puntaje_guardada': g['puntaje_guardada']}
 
         quemada = res['ts_quemado']
         (tmp / 'reservado' / 'estado.json').write_text(_json({
@@ -532,12 +544,81 @@ def reanalizar(activo: str, id_: str, destino: Path = gc.CARPETA_X5_V5) -> dict:
     manifiesto = json.loads((carpeta / 'corrida.json').read_text(encoding='utf-8'))
     if not (carpeta / 'corridas.parquet').exists():
         raise FileNotFoundError(f'{activo} {id_}: no tuvo variantes, no hay análisis que rehacer.')
-    analisis = analizar(pd.read_parquet(carpeta / 'corridas.parquet'), manifiesto['declaracion'],
-                        activos.ficha_de(activo).tol_confiabilidad)
+    analisis = analizar(pd.read_parquet(carpeta / 'corridas.parquet'), manifiesto['declaracion'], activos.ficha_de(activo))
     (carpeta / 'analisis.json').write_text(_json(analisis), encoding='utf-8')
     manifiesto['archivos']['analisis.json'] = _huella_archivo(carpeta / 'analisis.json')
     (carpeta / 'corrida.json').write_text(_json(manifiesto), encoding='utf-8')
     return analisis
+
+
+def realinear(activo: str, id_: str, destino: Path = gc.CARPETA_X5_V5, carpeta_hipotesis: Path = gc.CARPETA_X5_V5_HIPOTESIS,
+              datos: tuple | None = None, huella: dict | None = None, version: str | None = None) -> bool:
+    """Tras un cambio de criterio o de pesos (`[X5V5-D5]`): vuelve a analizar una hipótesis con variantes y, si la corrida
+    completa guardada ya no es la de la combinación ganadora, rehace solo esa corrida (las demás filas no se repiten).
+    Comprueba que dé el mismo valor final y la misma peor caída que en la tanda. True si cambió la corrida guardada."""
+    carpeta = Path(destino) / activo / id_
+    manifiesto = json.loads((carpeta / 'corrida.json').read_text(encoding='utf-8'))
+    if not (carpeta / 'corridas.parquet').exists():
+        return False
+    ficha = activos.ficha_de(activo)
+    corridas = pd.read_parquet(carpeta / 'corridas.parquet')
+    corridas['puntaje'] = _puntaje_por_semilla(corridas, ficha)
+    analisis = analizar(corridas, manifiesto['declaracion'], ficha)
+    g = analisis['ganadora']
+
+    tmp = carpeta.with_name(f'.{id_}.realineando')
+    shutil.rmtree(tmp, ignore_errors=True)
+    shutil.copytree(carpeta, tmp)
+    fila = corridas[corridas['indice'] == g['corrida_guardada']].iloc[0]
+    anterior = manifiesto['variantes']
+    cambia = (anterior['combinacion_ganadora'], anterior['semilla_guardada']) != (g['combinacion'], g['semilla_guardada'])
+    if cambia:
+        cargada = hip.cargar(activo, id_, carpeta_hipotesis)
+        if cargada.huella != manifiesto['huella_hipotesis']:
+            raise RuntimeError(f'{activo} {id_}: el archivo de la hipótesis cambió desde la corrida')
+        datos = datos if datos is not None else _cargar(activo, ficha.inicio)
+        velas = datos[0]
+        corte = pd.Timestamp(manifiesto['reservado_desde'])
+        valores = hip.plan_de(cargada.declaracion)[g['corrida_guardada']].valores
+        sim, params, decl = _armar(cargada, valores, datos)
+        res = sim.correr(velas)
+        aprendizaje, reservado = _tablas(sim, res, corte)
+        m = _metricas(activo, aprendizaje, res, corte, params, decl)
+        if abs(m['valor_final'] - fila['valor_final']) > 1e-6 or abs(m['peor_caida'] - fila['peor_caida']) > 1e-9:
+            raise RuntimeError(f'{activo} {id_}: la corrida rehecha no calza con la de la tanda ({m["valor_final"]} contra '
+                               f'{fila["valor_final"]}): ¿cambiaron los datos o el código?')
+        for nombre in TABLAS:
+            aprendizaje[nombre].to_parquet(tmp / f'{nombre}.parquet', index=False)
+            reservado[nombre].to_parquet(tmp / 'reservado' / f'{nombre}.parquet', index=False)
+        quemada = res['ts_quemado']
+        (tmp / 'reservado' / 'estado.json').write_text(_json({
+            'resultado_usd': res['resultado_usd'], 'cerrado_usd': res['cerrado_usd'], 'abierto_usd': res['abierto_usd'],
+            'max_oa': res['max_oa'], 'tope_activado': res['tope_activado'], 'ts_quemado': quemada,
+            'velas': int((velas.index >= corte).sum())}), encoding='utf-8')
+        reglas = decl['reglas']
+        manifiesto['partida'] = {'capital': params.capital, 'a': params.a, 'factor_b': reglas['factor_b']['inicial'],
+                                 'perdida_max': params.perdida_max, 'nivel_riesgo': decl['nivel_riesgo'],
+                                 'tope': params.tope, 'delta_h': reglas['delta_h']['inicial']}
+        manifiesto['semillas'] = {'d': valores.semilla}
+        manifiesto['ts_quemado'] = quemada if quemada is not None and quemada < corte else None
+        manifiesto['realineada'] = {
+            'cuando': datetime.now(timezone.utc).isoformat(timespec='seconds'), 'criterio': met.VERSION_CRITERIO,
+            'version_codigo': version or recolector.version_codigo(),
+            'datos': huella if huella is not None else activos.huella_datos(activo),
+            'combinacion_anterior': anterior['combinacion_ganadora']}
+
+    manifiesto['variantes'] = {**anterior, 'combinacion_ganadora': g['combinacion'], 'opciones': g['opciones'],
+                               **{k: g[k] for k in ('semilla_guardada', 'puntaje', 'puntaje_promedio', 'puntaje_desvio',
+                                                    'puntaje_guardada')}}
+    corridas.to_parquet(tmp / 'corridas.parquet', index=False)
+    (tmp / 'analisis.json').write_text(_json(analisis), encoding='utf-8')
+    manifiesto['archivos'] = {a: _huella_archivo(tmp / a) for a in manifiesto['archivos']}
+    (tmp / 'corrida.json').write_text(_json(manifiesto), encoding='utf-8')
+    viejo = carpeta.with_name(f'.{id_}.anterior')
+    carpeta.rename(viejo)
+    tmp.rename(carpeta)
+    shutil.rmtree(viejo)
+    return cambia
 
 
 def main(argv=None) -> int:
@@ -549,8 +630,14 @@ def main(argv=None) -> int:
                     help='procesos en paralelo cuando la hipótesis tiene variantes (por defecto, los núcleos del equipo)')
     ap.add_argument('--reanalizar', action='store_true',
                     help='no corre nada: vuelve a armar analisis.json de una corrida con variantes ya guardada')
+    ap.add_argument('--realinear', action='store_true',
+                    help='tras un cambio de criterio: reanaliza y rehace la corrida guardada si cambió la ganadora')
     args = ap.parse_args(argv)
     try:
+        if args.realinear:
+            cambia = realinear(args.activo, args.hipotesis, args.destino)
+            print(f'{args.activo} {args.hipotesis}: ' + ('corrida guardada rehecha' if cambia else 'sin cambios en la guardada'))
+            return 0
         if args.reanalizar:
             print(resumen_analisis(reanalizar(args.activo, args.hipotesis, args.destino)))
             return 0

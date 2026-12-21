@@ -48,7 +48,9 @@ def candidatas() -> pd.DataFrame:
 
 
 def puntajes(fila, w1=1.0, w2=1.0) -> np.ndarray:
-    return np.array([mt.puntaje(v, c, CAPITAL, w1, w2) for v, c in zip(fila['valor'], fila['caida'])])
+    # El v2 escrito aquí: estas tablas son las que se miraron antes de pasar `mt.puntaje` al criterio v3.
+    return np.array([w1 * math.log(max(v, mt.PISO_VALOR * CAPITAL) / CAPITAL) - w2 * c
+                     for v, c in zip(fila['valor'], fila['caida'])])
 
 
 def describir(f) -> str:

@@ -207,7 +207,8 @@ def armar_activo(activo: str, origen: Path = gc.CARPETA_X5_V5) -> dict | None:
         'activo': activo, 'capital': capital,
         'desde': min(c['desde'] for c in curvas), 'aprendizaje_hasta': _fecha(max(m['hasta'] for m in metricas.values())),
         'reservado_desde': reservado_desde, 'corte': _fecha(corte),
-        'criterio': {'version': ev.version, 'peso_valor': ficha.peso_valor, 'peso_caida': ficha.peso_caida},
+        'criterio': {'version': ev.version, 'peso_valor': ficha.peso_valor, 'peso_caida': ficha.peso_caida,
+                     'peso_error': ficha.peso_error},
         'mejor': ev.mejor, 'frontera': ev.frontera, 'quemadas': ev.quemadas, 'avisos': avisos,
         'referencias': {c: k.referencia(capital) for c, k in mt.COMPONENTES.items() if k.referencia is not None},
     }

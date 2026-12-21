@@ -126,8 +126,9 @@
         (rs.length
           ? ' y la línea punteada llega hasta el ' + hastaRes + '. No entra a las cifras de la tabla. Se publica aparte, y mirarla para decidir qué probar le quita su valor para validar.'
           : ' y no se grafica ni entra a las cifras: se abre una sola vez por candidata.'),
-      'Criterio v' + c.version + ': puntaje = w1 · ln(valor final / capital) − w2 · peor caída, con w1 = ' + num(c.peso_valor, 1) +
-        ' y w2 = ' + num(c.peso_caida, 1) + '. La mejor es la de mayor puntaje.',
+      'Criterio v' + c.version + ': puntaje = w1 · F1 − w2 · F2 − w3 · F3, con F1 = valor final / capital, F2 = peor caída y ' +
+        'F3 = error estándar entre semillas. w1 = ' + num(c.peso_valor, 2) + ', w2 = ' + num(c.peso_caida, 2) + ' y w3 = ' +
+        num(c.peso_error, 1) + '. La mejor es la de mayor puntaje.',
       'Datos armados el ' + S.meta.generado.replace('T', ' ').replace('Z', ' UTC') + '.',
       (a.avisos || []).length ? 'No se pudo leer la corrida de ' + a.avisos.map(v => v.hipotesis).join(', ') + '. Se reintenta con la siguiente.' : null,
     ].filter(Boolean).forEach(t => { const p = document.createElement('p'); p.textContent = t; pie.appendChild(p); });

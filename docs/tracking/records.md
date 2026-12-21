@@ -3368,3 +3368,10 @@ Mauricio: Cerró la sesión con `/guardar`.
 Mauricio: pidió agregar al TO DO que el panel muestre siempre solo las 8 mejores hipótesis, cada una con color distinto, y que el resto quede en un desplegable "Otros", con líneas grises y su información disponible para leerla.
 Claude: agregó `[X5V5-C5]` a X5_V5 (entre D6 y D4b, sin dependencias, con labores de Claude y Mauricio y línea de Skills) y actualizó la línea de orden de ejecución. Decidió por defecto que "mejor" es el criterio vigente de `X5V5_metricas` (sigue a D5 si cambia), que H_0 no tiene lugar fijo y que cada hipótesis conserva su color mientras siga entre las 8. Anotó el pedido en el apartado 15 del plan (`x5v5_plan.md`) porque contradice el filtro del apartado 12; ese apartado se actualiza al implementar. Sin código ni commit.
 (Cierre: 2026-12-21 20:14)
+
+## SECCIÓN 419
+Mauricio: corrida sin estar presente (`/no_estoy` desde el lote `independencia`, un ítem) en la rama auto/20261221-2040.
+Claude: cerró `[X5V5-D5]`. Criterio v3 aplicado (`w1·F1 − w2·F2 − w3·F3`, pesos en la ficha); la mejor de BTCUSD es H015 `comb 0` (puntaje 0,244) y la memoria y los datos del panel muestran la misma. 591 pruebas pasan, 1 omitida.
+Claude: en 13 hipótesis cambió la combinación ganadora y rehizo su corrida completa, que calza con la tanda (copia previa en `resources/x5/v5_respaldo_D5/`, fuera de git). Agregó `X5V5_correr.py --realinear` y en la skill del loop que profundizar una hipótesis anterior es válido.
+Claude: pendiente: publicar el panel (sigue en v2), el aviso de "H015 nueva mejor", el `review-loop` de egm, y que una hipótesis con azar y una sola semilla no paga descuento por error estándar. Quedan desbloqueados `[X5V5-C6]` y `[X5V5-D6]`.
+(Cierre: 2026-12-21 20:52)

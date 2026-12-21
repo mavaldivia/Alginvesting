@@ -53,7 +53,7 @@ def origen(tmp_path) -> Path:
     guardar(tmp_path, 'H001', 3000 + 1 * t)                                      # sube menos, sin caída
     guardar(tmp_path, 'H002', 3000 + 0.5 * t - 1500 * (t > 300))                 # peor que H001 en las dos medidas
     (tmp_path / 'BTCUSD' / 'memoria.json').write_text(json.dumps({
-        'criterio': 2,
+        'criterio': 3,
         'hipotesis': {'H000': {'cambio': 'la base', 'mecanismo': 'por qué', 'comprobacion': 'cómo', 'compara_con': None,
                                'paso': 'analizada', 'analisis': {'que_paso': 'subió', 'aprendizaje': 'base', 'sigue': 'H001'}},
                       'H001': {'cambio': 'solo Δ', 'compara_con': 'H000', 'paso': 'corrida'}}}), encoding='utf-8')
@@ -94,7 +94,7 @@ def test_mejor_frontera_y_texto_de_la_memoria(origen, tmp_path):
     ev = mt.evaluar(mt.historial('BTCUSD', origen))
     assert meta['mejor'] == ev.mejor and meta['frontera'] == ev.frontera and meta['quemadas'] == []
     assert meta['capital'] == 3000.0 and meta['referencias'] == {'valor_final': 3000.0}
-    assert meta['criterio']['version'] == 2
+    assert meta['criterio']['version'] == 3
     filas = {h['hipotesis']: h for h in leer(salida, 'hipotesis.json')}
     assert filas['H000']['mejor'] == (ev.mejor == 'H000') and sum(h['mejor'] for h in filas.values()) == 1
     assert [h for h, f in filas.items() if f['en_frontera']] == [h for h in filas if h in ev.frontera]
