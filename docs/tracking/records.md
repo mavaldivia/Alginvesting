@@ -3331,3 +3331,10 @@ Claude: publicó el panel en cada iteración (última versión 1797836610-379d),
 Mauricio: pidió `/guardar`.
 Claude: D3 queda pendiente (verificado a medias: falta el aviso al celular, que depende de `[X5V5-E1]`, y el reporte sin leer en medio). Dejó anotado en `todos.md`. Para decidir quedan: mover los límites de pérdida máxima (400) y de N (40), y fijar `--procesos 4` en la skill.
 (Cierre: 2026-12-21 11:18)
+
+## SECCIÓN 414
+Mauricio: con `/new_todo` pidió anotar solo en el plan de X5_V5 dos cosas: que las hipótesis filtradas en el panel se distingan por color (hoy salen grises) y que al formular se prueben modelos (random forests, RLM, logística, redes).
+Claude: agregó el apartado 15 a `x5v5_plan.md`. Los grises salen porque `colorDe` tiene 8 colores asignados por número de hipótesis. Avisó que la skill del loop no leía ese apartado.
+Mauricio: pidió que la skill lo use y que todo quede en los TO DO, salvo que estos referencien al plan.
+Claude: la skill `x5v5-loop` ahora permite modelos, con reglas contra ver el futuro (entrenar solo con los `Estado` recibidos y borrar lo guardado cuando `ts` no avanza). Creó `[X5V5-C4]` (colores) y `[X5V5-D7]` (comprobar los modelos), antes de D4. Esa regla no está probada todavía, y un loop ya abierto en otra sesión tiene que invocar de nuevo la skill.
+(Cierre: 2026-12-21 17:46)

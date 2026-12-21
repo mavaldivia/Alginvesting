@@ -7,7 +7,7 @@ description: Loop autónomo de X5 v5 para un activo (por defecto BTCUSD). Cada i
 
 Una sesión por activo. Argumentos: `[ACTIVO] [N]`. `ACTIVO` por defecto `BTCUSD`; `N` es cuántas iteraciones hacer antes de parar (sin `N`, sigue hasta que Mauricio diga que pares o haya un error sin resolver). Solo simulación: no envía órdenes ni toca X0/X1.
 
-Diseño completo en `docs/plans/x5v5_plan.md` (apartados 5, 7, 9 y 11). Esta skill es solo el procedimiento.
+Diseño completo en `docs/plans/x5v5_plan.md` (apartados 5, 7, 9, 11 y 15). Esta skill es solo el procedimiento.
 
 ## Dónde se gastan los tokens
 
@@ -30,6 +30,12 @@ Python siempre con `/opt/anaconda3/envs/revenAI/bin/python` y `caffeinate -i` de
 **2. Formular H_(k+1)** (lo único que piensa Claude). Escribe `X5/v5/hipotesis/ACTIVO/H00k.py` copiando el de la mejor vigente (`mejor` de la memoria) y cambiando solo esto:
 
 - **Una familia por hipótesis**, el resto igual a la mejor vigente: parámetros rápidos (`A`, `factor_B`, `PERDIDA_MAX`), `N`, distribución de `N` (forma y modo) o `Δ`. Así se sabe a qué atribuir el efecto. El `nivel_riesgo` no se toca (es el de la ficha).
+- **Modelos** (apartado 15 del plan): la política también puede usar regresión lineal múltiple, clasificación logística, random forests, redes neuronales u otros (`scikit-learn` está en el entorno). Con creatividad pero centrado: cada modelo responde una pregunta concreta, mueve una familia y trae su mecanismo. Primero lo simple. Reglas:
+  - Se entrena dentro de `politica`, solo con los `Estado` que ya recibió (hasta `t−1`), reentrenando cada cierto tiempo simulado. La política no lee archivos de datos.
+  - Lo acumulado se borra cuando `e.ts` no avanza (`e.ts <=` el último visto). El mismo módulo corre varias combinaciones y semillas seguidas, y sin eso la segunda corrida ve el futuro.
+  - Semilla fija. Mientras no hay datos suficientes, se comporta como la mejor vigente.
+  - La `comprobacion` dice contra qué se compara. Antes del paso 3, mira cuánto demora el entrenamiento para no alargar la corrida por horas.
+  - Si no se puede sin cambiar los scripts `X5V5_*`, no los cambies: avisa a Mauricio.
 - **Lo que ya se descartó no se repite**: mira el historial y las lecciones de la memoria antes de elegir. Una idea que repite otra ya corrida solo se justifica si dice qué cambió en el supuesto.
 - **Combinaciones y semillas**: la hipótesis puede traer `opciones` por decisión (hasta 500 combinaciones) y, con niveles al azar, `d.semillas` por combinación (combinaciones por semillas hasta 5.000; es un tope, no una meta). Elige según lo que necesita saber: profundidad (pocas combinaciones, muchas semillas: cuánto pesa la suerte, el promedio de H002 tenía 52 % de confiabilidad con 20 semillas) o amplitud (muchas combinaciones, pocas semillas: cuántas ideas distintas). Una validación rápida corre pocas. Cada corrida toma unos 10 s de computador; 500 corridas son unas 1,4 h.
 - **Texto** (`cambio`, `mecanismo`, `comprobacion`, y las lecciones que agregues) en el estilo de Mauricio: frases cortas, lenguaje sencillo, un caso con números antes de la regla, sin remates ni títulos dramáticos, sin "es importante destacar". Si no sabes algo, dilo ("no se sabe cuánto de esto es suerte"). El `mecanismo` es donde va la lectura de por qué pasó la hipótesis anterior, porque el script solo anota los números.

@@ -205,3 +205,19 @@ Mauricio entrega: símbolo, los dos archivos de precios (`Data/{ACTIVO}.parquet`
 | PA4: H_0, H_1 y H_2 con memoria, recuperar la mejor y reanudar | `[X5V5-D1]`, `[X5V5-D2]` |
 | PA5: consultar o no leer no detiene ni altera otro activo | `[X5V5-E2]`, `[X5V5-F1]` |
 | Todas juntas, de extremo a extremo | `[X5V5-G1]` |
+
+## 15. Anotado para después (Mauricio, 2026-12-21)
+
+Solo anotado, sin código todavía.
+
+**Colores del panel**
+- Problema: `colorDe` (`X5/v5/panel/panel.js`) da color según el número de la hipótesis y solo tiene 8. De H008 en adelante salen todas grises.
+- Qué quiero: que las hipótesis que estén filtradas se distingan lo más posible entre sí. Con 5 marcadas, 5 colores bien distintos.
+- Propuesta: asignar el color de forma dinámica según las marcadas, no según el número. Los primeros 8 salen de la paleta actual y, si hay más, se suman tonos repartidos en el círculo de color y trazos distintos (continuo, rayas, puntos), sin usar el trazo punteado que ya marca el tramo reservado. El mismo color en chips, líneas, planos, tooltip y tabla. En claro y en oscuro.
+
+**Modelos en las hipótesis**
+- Qué quiero: que al formular también se prueben random forests, regresión lineal múltiple (RLM), clasificación logística, redes neuronales y similares. Con creatividad, pero centrado: cada modelo responde a una pregunta concreta y a un mecanismo esperado, como cualquier hipótesis.
+- Dónde calzan: en la política, decidiendo `A`, `factor_B`, `PERDIDA_MAX`, tope, `N`, distribución de `N` o `Δ` desde el estado `S_t`.
+- Cuidados: el modelo se entrena dentro de la simulación solo con datos hasta `t−1` (reentrenando hacia adelante en el tiempo), nunca con el periodo completo ni con el tramo reservado; semilla fija; partir por lo simple (RLM, logística) antes de random forests o redes; comparar contra la mejor vigente. Con cinco años de un activo hay pocos episodios independientes, así que el sobreajuste es el riesgo principal.
+- Cómo entrenar hoy: la política recibe solo el `Estado` de cada hora, así que tiene que ir guardando lo que ve. El mismo módulo corre varias combinaciones y semillas seguidas: lo guardado se borra cuando `ts` no avanza, o la segunda corrida ve el futuro.
+- La skill del loop ya apunta a este apartado. Falta comprobarlo con una prueba y medir cuánto alarga la corrida (`[X5V5-D7]`). Los colores son `[X5V5-C4]`.
