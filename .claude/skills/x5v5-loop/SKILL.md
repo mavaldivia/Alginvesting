@@ -1,0 +1,66 @@
+---
+name: x5v5-loop
+description: Loop autónomo de X5 v5 para un activo (por defecto BTCUSD). Cada iteración formula una hipótesis nueva, la corre en simulación, la analiza, actualiza el panel y la memoria y sigue sola. Usar cuando el usuario invoque /x5v5-loop, pida "sigue el loop", "retoma el loop de BTCUSD" o "corre N hipótesis".
+---
+
+# x5v5-loop
+
+Una sesión por activo. Argumentos: `[ACTIVO] [N]`. `ACTIVO` por defecto `BTCUSD`; `N` es cuántas iteraciones hacer antes de parar (sin `N`, sigue hasta que Mauricio diga que pares o haya un error sin resolver). Solo simulación: no envía órdenes ni toca X0/X1.
+
+Diseño completo en `docs/plans/x5v5_plan.md` (apartados 5, 7, 9 y 11). Esta skill es solo el procedimiento.
+
+## Dónde se gastan los tokens
+
+Solo en el paso 2, formular la hipótesis. Todo lo demás lo hace `scripts/X5V5_iteracion.py` con computador. Lo único que queda en esta sesión fuera del paso 2 son dos llamadas mecánicas que Python no puede hacer (publicar en claude.ai y mandar el aviso al celular), sin análisis. No releas lo que el script ya hizo ni repitas sus números.
+
+Python siempre con `/opt/anaconda3/envs/revenAI/bin/python` y `caffeinate -i` delante.
+
+## Reglas que no se rompen
+
+- No abrir `resources/x5/v5/{ACTIVO}/*/reservado/`, no correr `scripts/X5V5_panel_reservado.py` y no mirar precios desde el 2026-06-19 para pensar hipótesis: ese tramo es para validar (`[X5V5-D6]`).
+- No editar una hipótesis sellada que ya tiene corrida. Una idea nueva va en otra hipótesis.
+- No tocar otro activo, `X0`, `X1`, `config.py` ni los scripts `X5V5_*`. Si algo del código parece mal, pararlo y avisar a Mauricio.
+- Nunca hacer push, y no hacer commit a mano. El único commit del loop lo hace `X5V5_iteracion.py` cuando hay un aviso para el celular (Mauricio lo pidió el 2026-12-20): local, solo `H*.py` y `sellos.json` del activo. Lo demás que cambie en el repo lo guarda Mauricio con `/guardar`.
+- Una pregunta de Mauricio mientras corre se responde corta y el loop sigue. Solo una instrucción explícita ("pausa", "para", "cambia a ...") lo frena o lo reorienta, y lo que se haga por eso se anota como lección o en el resumen.
+
+## Una iteración
+
+**1. Estado.** `caffeinate -i /opt/anaconda3/envs/revenAI/bin/python scripts/X5V5_memoria.py --activo ACTIVO` dice al final `Sigue: formular|correr|analizar H00k`. Si sigue `correr` o `analizar` (un corte anterior), salta al paso 3: el script retoma desde ahí. Lee además `resources/x5/v5/ACTIVO/resumen.md`.
+
+**2. Formular H_(k+1)** (lo único que piensa Claude). Escribe `X5/v5/hipotesis/ACTIVO/H00k.py` copiando el de la mejor vigente (`mejor` de la memoria) y cambiando solo esto:
+
+- **Una familia por hipótesis**, el resto igual a la mejor vigente: parámetros rápidos (`A`, `factor_B`, `PERDIDA_MAX`), `N`, distribución de `N` (forma y modo) o `Δ`. Así se sabe a qué atribuir el efecto. El `nivel_riesgo` no se toca (es el de la ficha).
+- **Lo que ya se descartó no se repite**: mira el historial y las lecciones de la memoria antes de elegir. Una idea que repite otra ya corrida solo se justifica si dice qué cambió en el supuesto.
+- **Combinaciones y semillas**: la hipótesis puede traer `opciones` por decisión (hasta 500 combinaciones) y, con niveles al azar, `d.semillas` por combinación (combinaciones por semillas hasta 5.000; es un tope, no una meta). Elige según lo que necesita saber: profundidad (pocas combinaciones, muchas semillas: cuánto pesa la suerte, el promedio de H002 tenía 52 % de confiabilidad con 20 semillas) o amplitud (muchas combinaciones, pocas semillas: cuántas ideas distintas). Una validación rápida corre pocas. Cada corrida toma unos 10 s de computador; 500 corridas son unas 1,4 h.
+- **Texto** (`cambio`, `mecanismo`, `comprobacion`, y las lecciones que agregues) en el estilo de Mauricio: frases cortas, lenguaje sencillo, un caso con números antes de la regla, sin remates ni títulos dramáticos, sin "es importante destacar". Si no sabes algo, dilo ("no se sabe cuánto de esto es suerte"). El `mecanismo` es donde va la lectura de por qué pasó la hipótesis anterior, porque el script solo anota los números.
+- Si de la hipótesis anterior sale algo que sirve más allá de ella, agrégalo: `X5V5_memoria.py --activo ACTIVO leccion "..." --origen "ACTIVO H00k"`.
+- Verifica: `X5V5_hipotesis.py revisar ACTIVO H00k`. Si no pasa, corrige y repite. Un archivo recién escrito y sin sellar se puede corregir.
+
+**3. Cerrar la iteración (sin tokens).**
+
+```
+caffeinate -i /opt/anaconda3/envs/revenAI/bin/python scripts/X5V5_iteracion.py --activo ACTIVO
+```
+
+Corre la hipótesis, anota el análisis con los números (contra H000, la hipótesis base y la mejor de antes, por año, efecto de cada decisión y confiabilidad si tenía semillas), arma el panel y reescribe `resumen.md`. Hasta 20 corridas va en primer plano; con más, con `run_in_background` y espera el aviso de que terminó, sin consultarlo a cada rato.
+
+Si hay algún aviso, el mismo script guarda las hipótesis del activo en git con un commit local (sin push) y lo dice en la última línea del informe (`Git: ...`); una falla de git se informa y no frena el loop.
+
+El informe que imprime es lo único que se lee. Sale con código 1 si hubo un error técnico o la hipótesis no pasa la revisión (ver "Errores").
+
+**4. Publicar y avisar (mecánico).** Del informe:
+
+- Si dice `Panel: falta publicar ...`: `publish_files` con `slug` del panel, `mode: patch`, los `files` que imprime y `base_version` de `get_artifact`; después `X5V5_panel.py publicado --version V`. Si hay conflicto de versión, `get_artifact` y reintenta una vez. Si falla, se anota y la iteración sigue: aparece de nuevo la próxima vez.
+- Por cada línea `AVISO [tipo]: texto`: una notificación al celular con ese texto tal cual, que ya viene de menos de 200 caracteres, en una línea y sin markdown (herramienta `PushNotification`, se carga una vez con `ToolSearch select:PushNotification`). Llega al celular solo si Remote Control está conectado, y la herramienta la salta si Mauricio está mirando la terminal: "no enviada" es un resultado normal, no un error. El resumen completo queda siempre en `resumen.md`.
+
+**5. Seguir.** Si hay `N` y ya se hicieron, parar y decir en una línea qué quedó. Si no, vuelve al paso 1 sin esperar respuesta ni aprobación.
+
+## Errores
+
+- **La hipótesis no pasa la revisión**: corrige el archivo (sin sello, se puede) y repite el paso 3.
+- **Error técnico de la hipótesis** (la política devuelve algo fuera de su rango, `FueraDeLimites`): el error queda en `resources/x5/v5/ACTIVO/errores/`. Si aún no hay corrida, nadie vio un resultado: corrige el archivo, borra su entrada de `X5/v5/hipotesis/ACTIVO/sellos.json` y repite el paso 3.
+- **Cualquier otro error** (datos, código, disco), o la misma hipótesis fallando dos veces: para el loop y cuéntale a Mauricio qué pasó, en pocas líneas, con la ruta del archivo de error. No corrijas scripts.
+
+## Cuando se corta
+
+Las sesiones tienen un tope de uso del plan, y el contexto se compacta solo. Nada depende de lo que recuerde la sesión: la memoria (`memoria.json`) y el disco guardan el punto de reanudación. Al volver, empieza otra vez por el paso 1.
