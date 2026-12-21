@@ -46,6 +46,7 @@ _YF_TICKER = {
     'NVDA': 'NVDA',
     'AMZN': 'AMZN',
     'MSFT': 'MSFT',
+    'ANT': 'ANT',
 }
 
 _CG_ID = {

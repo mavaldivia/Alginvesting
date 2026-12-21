@@ -40,7 +40,7 @@ X5V4_BLOQUES_VALIDACION = 3           # `[X5V4-B4]`: bloques de tiempo (por `t`)
 
 # ─── Activos y universo de soportes ───────────────────────────────────────────
 
-VALORES = ['BTCUSD', 'ETHUSD', 'TSLA', 'GOOGL', 'NVDA', 'AMZN', 'MSFT']
+VALORES = ['BTCUSD', 'ETHUSD', 'TSLA', 'GOOGL', 'NVDA', 'AMZN', 'MSFT', 'ANT']
 
 # Cantidad de soportes evaluados por activo en el grid search de X0
 """
@@ -68,6 +68,7 @@ n_sizes = {
     'NVDA':   [180],
     'AMZN':   [180],
     'MSFT': [180],
+    'ANT': [180],
 }
 
 # Cantidad de soportes activos en producción, usada por X1
@@ -79,6 +80,7 @@ n_sizes_ejecucion = {
     'NVDA': 180,
     'AMZN': 180,
     'MSFT': 180,
+    'ANT': 180,
 }
 
 # ─── Datos históricos ─────────────────────────────────────────────────────────
@@ -208,6 +210,7 @@ A = {
     'NVDA':   3,
     'AMZN':   3,
     'MSFT': 3.0,
+    'ANT': 3.0,
 }
 
 B = {
@@ -218,6 +221,7 @@ B = {
     'NVDA':   1.5,
     'AMZN':   1.5,
     'MSFT': 1.5,
+    'ANT': 1.5,
 }
 
 TS = 0.01  # segundos de espera entre ciclos cuando no hay posiciones activas en seguimiento
@@ -266,6 +270,7 @@ PERDIDA_MAX = {
     'NVDA':   200,
     'AMZN':   200,
     'MSFT': 200.0,
+    'ANT': 200.0,
 }
 
 # Tope de Órdenes Abiertas (OA) de X1: fracción de la cuenta que se perdería si todas las OA llegaran a su
@@ -311,6 +316,7 @@ MIN_LOTAJES = {
     'NVDA':   0.01,
     'AMZN':   0.01,
     'MSFT': 0.01,
+    'ANT': 0.01,
 }
 
 # Multiplicador de lote por activo
@@ -322,6 +328,7 @@ LOTAJES_M = {
     'NVDA':   1,
     'AMZN':   1,
     'MSFT':   1,
+    'ANT': 1.0,
 }
 
 # Lote efectivo: LOTAJES[v] = LOTAJES_M[v] * MIN_LOTAJES[v]
@@ -336,6 +343,7 @@ UNITS = {
     'NVDA':   100,
     'AMZN':   100,
     'MSFT': 100.0,
+    'ANT': 100.0,
 }
 
 # Distancia de precio entre el máximo de una OA desde que su trailing stop está
@@ -349,11 +357,12 @@ OFFSET_TRAILING = {v: B[v] / (MIN_LOTAJES[v] * UNITS[v]) for v in VALORES}
 APALANCAMIENTO = {
     'BTCUSD': 400,
     'ETHUSD': 400,
-    'TSLA':   5,
+    'TSLA':   20,
     'GOOGL':  5,
     'NVDA':   5,
     'AMZN':   5,
     'MSFT': 5.0,
+    'ANT': 20.0,
 }
 
 # Ícono/emoji por activo para el monitor de X1 (cosmético, display en todos los prints
@@ -366,6 +375,7 @@ ICONOS_VALOR = {
     'NVDA': '\U0001F3AE',
     'GOOGL': '\U0001F50D',
     'MSFT': '\U0001F4BB',
+    'ANT': '\U00002733',
 }
 
 # ─── Modo de ejecución ────────────────────────────────────────────────────────
