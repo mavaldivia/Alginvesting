@@ -3323,3 +3323,11 @@ Claude: dejó fijas las decisiones en el TO DO, `decisiones.md`, el plan y CLAUD
 Mauricio: pidió guardar y ordenar lo pendiente.
 Claude: D3 quedó parcial, así que no se movió a `done.md`; corrió `/guardar`.
 (Cierre: 2026-12-20 22:47)
+
+## SECCIÓN 413
+Mauricio: pidió `/todos main` y eligió el ítem 1 de X5_V5, `[X5V5-D3]` (loop que sigue solo). Preguntó en medio si seguía trabajando y si había terminado.
+Claude: revisó que D2 y C3 estuvieran cerrados y siguió la skill `x5v5-loop` sobre BTCUSD: H003 a H007, cinco iteraciones seguidas. H003 (5 Δ por 20 desfases de la grilla): el desfase 0 reproduce H001 y H000; la suerte de la grilla mueve el valor final entre 600 y 4.960 USD, y el efecto real de Δ de 7 días sobre 24 horas es de unos 1.300 USD, no los 3.044 aparentes. H004 (A, factor_B y pérdida máxima, 27 combinaciones): domina la pérdida máxima (400 mejor que 250 y 150) y quedó en el borde del rango permitido. H005 (reparto de los niveles): la grilla pareja en dólares gana a las otras tres formas. H006 (N 40, 80, 120, 180): N 40 es la mejor (peor caída 55,4 %), también en el borde del rango. H007 (Δ con N 40): 7 y 14 días siguen mejores; le ganó a H006 por 0,005 de puntaje, que es ruido.
+Claude: publicó el panel en cada iteración (última versión 1797836610-379d), guardó las lecciones L006 a L012, corrigió una frase de L010 con las funciones del módulo de memoria y mandó los avisos (llegaron solo a la terminal, Remote Control inactivo). H005 y H006 tardaron 79 min cada una con 8 procesos y H007, con 4, 48 min por 50 corridas; el Mac tiene 8 GB y 3,7 GB de swap, causa sin comprobar.
+Mauricio: pidió `/guardar`.
+Claude: D3 queda pendiente (verificado a medias: falta el aviso al celular, que depende de `[X5V5-E1]`, y el reporte sin leer en medio). Dejó anotado en `todos.md`. Para decidir quedan: mover los límites de pérdida máxima (400) y de N (40), y fijar `--procesos 4` en la skill.
+(Cierre: 2026-12-21 11:18)
