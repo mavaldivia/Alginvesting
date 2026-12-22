@@ -3393,3 +3393,8 @@ Claude: verificó con los datos reales: en H015 `comb 0` la cuenta da 0,6500 × 
 Claude: hallazgo, el "Qué se aprendió" de H015 en la memoria cita el puntaje 0,270 del criterio v2; es texto histórico y no se tocó.
 Mauricio: lo vio en el PC y confirma que se ve bien; preguntó si la URL es la misma (sí). Falta su revisión en el celular, por eso `[X5V5-C6]` queda pendiente en el TO DO con su Estado al día; se cierra con `/cerrado` después.
 (Cierre: 2026-12-21 21:48)
+
+## SECCIÓN 422
+Mauricio: pidió `/todos main`, eligió el ítem 1 de X5_V5 (`[X5V5-C6]`, pesos y tres objetivos en el panel), pidió el link del panel y dijo que lo ve bien. Pidió cerrar el ítem y `/guardar`.
+Claude: mostró los próximos 3 (12 pendientes en X5_V5), verificó que `[X5V5-D5]` estuviera en `done.md` y dio el link del panel (misma URL, versión `1797900181-3572`, confirmada con `get_artifact`). Cerró `[X5V5-C6]`: lo sacó de `todos.md` junto con su Estado y labores, lo agregó a `done.md` bajo "X5V5 — X5V5_panel.py", quitó C6 del "Orden de ejecución" (ahora parte en D6) y lo sumó a la lista de ítems hechos del encabezado. Quedó anotado como sin hacer el `lite` de egm (solo Mauricio invoca egm) y el hallazgo del puntaje 0,270 del criterio v2 en el texto de H015.
+(Cierre: 2026-12-21 21:54)
