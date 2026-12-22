@@ -148,7 +148,7 @@ El panel muestra la curva completa, con el tramo reservado sombreado. Si Maurici
 | Velocidad | 5 años de BTCUSD con 180 niveles fijos: 43 s en un núcleo (medido el 2026-12-17; el Mac tiene 8). | Medirlo con niveles que cambian cada día. |
 | Datos | BTCUSD, ETHUSD y TSLA, hora y minuto, hasta el 2026-12-12. Ticks de BTCUSD de 2026-01-01 a 2026-12-01. Nada por ahora: cada corrida usa lo que haya (apartado 9). |
 | X3 | Las funciones existen y se calculan desde las velas. | Historia completa de BTCUSD, sin las tres variables que dependen de soportes. |
-| X2 | Historia diaria desde el 2026-06-25. | No hay X2 en el tramo de aprendizaje: la tabla lo lleva con su antigüedad, pero el loop no puede aprender de él. |
+| X2 | Historia diaria desde el 2026-06-25. Son varias métricas por activo (BTCUSD: 7, en `raw`), no solo el `score`. | No hay X2 en el tramo de aprendizaje: la tabla lo lleva con su antigüedad, pero el loop no puede aprender de él. Hoy `S_t` solo lleva el `score` y sus derivados, sin las métricas; `[X5V5-O1]` las reconstruye una por una y las agrega como columnas. |
 | Orca | App 1.4.309 corriendo en el Mac, con comandos para leer una sesión sin escribirle (`orca agent read`, `orca terminal read`) y para programar tareas (`orca automations`). | Mauricio ya tiene la app en el celular (2026-12-17). Falta emparejarla con el Mac y probar avisos. |
 
 **Dos cuidados que salen de X5_V4**

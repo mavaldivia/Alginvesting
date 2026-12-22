@@ -328,6 +328,7 @@ python scripts/X2_fundamentals.py --forzar
 
 ## Changelog
 
+- **2026-12-22** — docs(x5-v5): define O1 como reconstrucción de X2 métrica por métrica (7 de BTCUSD), con columnas propias en S_t
 - **2026-12-21** — docs(x5-v5): cierra C6 (panel con pesos y objetivos) en done.md y registro de sesión 422
 - **2026-12-21** — docs(records): sesión 420, decisiones del criterio v3 de D5 y panel con pesos (C6)
 - **2026-12-21** — feat(x5-v5): criterio v3 de tres objetivos, con H015 como mejor de BTCUSD (D5)
