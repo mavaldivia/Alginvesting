@@ -328,6 +328,7 @@ python scripts/X2_fundamentals.py --forzar
 
 ## Changelog
 
+- **2026-12-22** — docs(x5-v5): registra el reemplazo de Data, Data_minuto y Data_ticks con 8 activos al 2026-12-22 (done y records)
 - **2026-12-22** — feat(x5-v5): ETHUSD entra al loop con alta por comando, ficha en JSON y panel que aísla cada activo (F1, F1b)
 - **2026-12-22** — fix(x5-v5): X5V5_ticks aplica el reloj Δ de la hipótesis y se quita la envoltura de D4 (D4b)
 - **2026-12-22** — feat(x5-v5): panel con las 8 mejores hipótesis en color y el resto en gris dentro de Otros (C5)
