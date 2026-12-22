@@ -63,7 +63,7 @@ import X5V5_metricas as mt
 
 CUENTAS = ('venia', 'nueva')
 CODIGO = ('X5V5_validar.py', 'X5V5_correr.py', 'X5V5_metricas.py', 'X5V5_motor.py', 'X5V5_activos.py', 'X5V5_niveles.py',
-          'X5V5_hipotesis.py', 'X5V5_estado.py', 'X4_v4_recolector.py', 'reglas_ordenes.py')
+          'X5V5_hipotesis.py', 'X5V5_estado.py', 'X5V5_sesion.py', 'X4_v4_recolector.py', 'reglas_ordenes.py')
 TOL_VALOR = 1e-6    # USD: cuánto puede separarse el valor final de una corrida rehecha de la guardada (como `realinear`)
 TOL_CAIDA = 1e-9
 ENSAYO_DESDE = '2026-01-01'

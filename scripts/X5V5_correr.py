@@ -64,6 +64,7 @@ import X5V5_estado as estado
 import X5V5_hipotesis as hip
 import X5V5_metricas as met
 import X5V5_motor as motor
+import X5V5_sesion as sesion
 
 CURVA = ['ts', 'saldo', 'valor', 'flotante', 'caida', 'n_oa', 'n_oe', 'precio', 'exposicion_usd', 'a', 'factor_b',
          'perdida_max']
@@ -156,15 +157,27 @@ def partir(tabla: pd.DataFrame, columna: str, corte: pd.Timestamp) -> tuple:
 _CTX: dict = {}   # lo que heredan los procesos de la pool (fork): hipótesis, plan, datos, corte y carpeta de corridas
 
 
+def sesion_de(activo: str, velas: pd.DataFrame) -> tuple:
+    """(aperturas, velas fuera de la sesión regular) del activo (`[X5V5-F2]`). Un activo 24/7 no tiene ni una cosa ni la otra."""
+    ficha = activos.ficha_de(activo)
+    if ficha.opera != 'sesion':
+        return None, frozenset()
+    if ficha.sesion is None:
+        raise ValueError(f'{activo} opera por sesión y su ficha no trae `sesion` (zona, apertura y cierre de la sesión regular)')
+    return (sesion.aperturas(velas.index, ficha.sesion),
+            frozenset(velas.index[~sesion.en_sesion(velas.index, ficha.sesion)]))
+
+
 def _armar(cargada: hip.Cargada, valores: hip.Combinacion, datos: tuple) -> tuple:
     """(Grabador listo para correr, parámetros, declaración con los valores de esta corrida)."""
-    _, minutos, mercado = datos
+    velas, minutos, mercado = datos
     decl = hip.fijar(cargada.declaracion, valores)
     reglas = decl['reglas']
     params = r.construir_params(cargada.activo, reglas['a']['inicial'], reglas['factor_b']['inicial'],
                                 reglas['perdida_max']['inicial'], tope_de(decl['nivel_riesgo']))
+    aperturas, fuera = sesion_de(cargada.activo, velas)
     sim = Grabador([], params, minutos, hip.vigilar(hip.politica_de(cargada, valores), decl), mercado,
-                   motor.Reloj(reglas['delta_h']['inicial']))
+                   motor.Reloj(reglas['delta_h']['inicial'], aperturas), fuera_de_sesion=fuera)
     return sim, params, decl
 
 

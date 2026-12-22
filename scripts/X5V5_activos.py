@@ -26,13 +26,14 @@ import argparse
 import hashlib
 import json
 import sys
-from dataclasses import asdict, dataclass, field
+from dataclasses import asdict, dataclass, field, replace
 from pathlib import Path
 
 import numpy as np
 import pandas as pd
 
 import config as gc
+from X5V5_sesion import SESION_USA, en_sesion
 
 # Tablas de velas que lee el loop: H1 (la cadencia del motor) y M1 (detalle dentro de la hora).
 COLUMNAS_PRECIO = ('Open', 'High', 'Low', 'Close')
@@ -61,6 +62,9 @@ class Ficha:
     rangos: dict = field(default_factory=dict, compare=False)
     notas: dict = field(default_factory=dict, compare=False)
     propuesta: bool = False
+    # Solo en activos por sesión (`opera == 'sesion'`, `[X5V5-F2]`): zona, apertura y cierre de la sesión regular
+    # (`X5V5_sesion.SESION_USA`). El reloj `Δ` solo regenera niveles en la vela de apertura de cada día.
+    sesion: dict | None = field(default=None, compare=False)
 
 
 # Criterio v3 de BTCUSD (`[X5V5-D5]`): promedio de cada componente sobre las 105 candidatas de H000 a H019 (F3 sin H000 y
@@ -202,6 +206,12 @@ def revisar(activo: str, carpeta_h1: Path = gc.CARPETA_DATA, carpeta_m1: Path = 
     else:
         faltan, rangos = pd.DatetimeIndex([]), []
 
+    if ficha.opera == 'sesion' and ficha.sesion is not None:
+        fuera = horas[~en_sesion(horas, ficha.sesion)]
+        if len(fuera):
+            avisos.append(f'{len(fuera)} velas H1 fuera de la sesión regular (desde {fuera[0]:%Y-%m-%d}): el reloj `Δ` no actualiza en ellas '
+                          f'y el motor no coloca ni llena OE ahí (los stops sí cierran), como el bróker (`[X5V5-F2]`)')
+
     cuenta_m1 = m1['DateTime'].dt.floor('h').value_counts()
     sin_minutos = horas.difference(pd.DatetimeIndex(cuenta_m1.index))
     if len(sin_minutos):
@@ -288,10 +298,26 @@ def h0_texto(activo: str, ficha: Ficha) -> str:
     return texto
 
 
-def _medidas(activo: str, base: Ficha, carpeta_h1: Path, carpeta_m1: Path) -> dict:
-    """Valor del lote mínimo (mediana), desvío del retorno por hora y rango mediano por minuto, solo en el aprendizaje."""
+def periodo(activo: str, carpeta_h1: Path = gc.CARPETA_DATA) -> tuple:
+    """(inicio, reservado_desde) del activo: el loop aprende con el primer 90 % de sus datos y reserva el 10 % final.
+    Cada activo es independiente: el corte sale solo de sus velas, el 10 % de los días entre su primera y su última
+    vela (redondeado, con mínimo de un día) contado desde el final. Es una fecha fija: se mide al dar de alta el activo
+    y no se mueve si llegan datos nuevos. (La ficha de BTCUSD, dada de alta antes, ya la trae escrita.)"""
+    velas = _leer(carpeta_h1, activo)['DateTime']
+    primera, ultima = velas.min().normalize(), velas.max().normalize()
+    dias = (ultima - primera).days + 1
+    reservados = max(1, round(dias / 10))
+    return str(primera.date()), str((ultima - pd.Timedelta(days=reservados - 1)).date())
+
+
+def _exige_config(activo: str) -> None:
     if activo not in gc.MIN_LOTAJES or activo not in gc.UNITS:
         raise KeyError(f'{activo} no está en config.py (MIN_LOTAJES, UNITS): primero hay que darlo de alta en la demo')
+
+
+def _medidas(activo: str, base: Ficha, carpeta_h1: Path, carpeta_m1: Path) -> dict:
+    """Valor del lote mínimo (mediana), desvío del retorno por hora y rango mediano por minuto, solo en el aprendizaje."""
+    _exige_config(activo)
     inicio, reservado = pd.Timestamp(base.inicio), pd.Timestamp(base.reservado_desde)
     h1, m1 = _leer(carpeta_h1, activo), _leer(carpeta_m1, activo)
     h1 = h1[(h1['DateTime'] >= inicio) & (h1['DateTime'] < reservado)]
@@ -307,15 +333,19 @@ def _redondeo(x: float, paso: float) -> float:
 
 
 def proponer(activo: str, carpeta_h1: Path = gc.CARPETA_DATA, carpeta_m1: Path = gc.CARPETA_DATA_MINUTO) -> Ficha:
-    """Ficha propuesta para `activo`: lo del bróker sale de `config.py`, el corte y el tramo reservado son los de BTCUSD
-    (así todos los activos se validan sobre los mismos meses) y lo demás escala desde BTCUSD. Cada número lleva en
-    `notas` de dónde salió, para que Mauricio la revise después."""
+    """Ficha propuesta para `activo`: lo del bróker sale de `config.py`, el corte y el tramo reservado salen de sus propios
+    datos (`periodo`) y lo demás es una primera propuesta que escala desde BTCUSD. Cada número lleva en `notas` de dónde
+    salió, para que Mauricio la revise después."""
     import X5_sampleo_config as muestreo
     base = FICHAS[BASE]
     base_a, base_pm = muestreo.de_activo(BASE)['A_RANGO'], muestreo.de_activo(BASE)['PERDIDA_MAX_RANGO']
-    mide, mide_base = _medidas(activo, base, carpeta_h1, carpeta_m1), _medidas(BASE, base, carpeta_h1, carpeta_m1)
+    _exige_config(activo)
+    inicio, reservado_desde = periodo(activo, carpeta_h1)
+    mide, mide_base = _medidas(activo, replace(base, inicio=inicio, reservado_desde=reservado_desde), carpeta_h1, carpeta_m1), \
+        _medidas(BASE, base, carpeta_h1, carpeta_m1)
     notas = {}
-
+    notas['periodo'] = (f'El primer 90 % de sus propios datos: aprende desde {inicio} hasta el {pd.Timestamp(reservado_desde) - pd.Timedelta(days=1):%Y-%m-%d} '
+                        f'y reserva el 10 % final, desde el {reservado_desde}. Fecha fija aunque lleguen datos nuevos.')
     if activo in muestreo.POR_ACTIVO:
         a_rango = tuple(muestreo.POR_ACTIVO[activo]['A_RANGO'])
         pm_rango = tuple(muestreo.POR_ACTIVO[activo]['PERDIDA_MAX_RANGO'])
@@ -341,6 +371,10 @@ def proponer(activo: str, carpeta_h1: Path = gc.CARPETA_DATA, carpeta_m1: Path =
         notas['rangos'] += f' Se amplió para que quepa la receta de la demo de H000: {", ".join(ampliado)}.'
 
     opera = '24/7' if mide['finde'] > UMBRAL_FINDE else 'sesion'
+    sesion = None if opera == '24/7' else dict(SESION_USA)
+    if sesion is not None:
+        notas['sesion'] = ('Horario regular de Nueva York (9:30 a 16:00), el de `market_status.py`, con las velas H1 en UTC. El reloj `Δ` '
+                           'solo regenera niveles en la vela de apertura de cada día; el pre-market y la noche no cuentan. Ver `X5V5_sesion.py`.')
     ruta_ticks = Path(gc.CARPETA_DATA_TICKS) / f'{activo}.parquet'
     ticks_desde = str(pd.read_parquet(ruta_ticks, columns=['DateTime'])['DateTime'].min().date()) if ruta_ticks.exists() else ''
     notas['ticks_desde'] = ('Primer día con ticks.' if ticks_desde else 'Sin ticks en `Data_ticks/`: el motor no se controló contra ticks en este activo. '
@@ -353,7 +387,7 @@ def proponer(activo: str, carpeta_h1: Path = gc.CARPETA_DATA, carpeta_m1: Path =
     notas['pesos'] = ('Provisorios: los de BTCUSD. Los de este activo se fijan con el promedio de sus propias hipótesis, como se hizo '
                       'en BTCUSD (`[X5V5-D5]`), y eso es otra versión del criterio.')
     return Ficha(
-        activo=activo, inicio=base.inicio, reservado_desde=base.reservado_desde, ticks_desde=ticks_desde,
+        activo=activo, inicio=inicio, reservado_desde=reservado_desde, ticks_desde=ticks_desde,
         a_minimo=round(base.a_minimo * escala_a, 2), opera=opera,
         spread_compra_usd=round(base.spread_compra_usd * escala_a, 2), umbral_aviso_usd=base.umbral_aviso_usd,
         nivel_riesgo=gc.NIVEL_RIESGO_ACTIVO.get(activo, gc.NIVEL_RIESGO),
@@ -361,7 +395,7 @@ def proponer(activo: str, carpeta_h1: Path = gc.CARPETA_DATA, carpeta_m1: Path =
         promedios_criterio=base.promedios_criterio,
         origen_pesos=f'Provisorio: los pesos de {BASE}. {base.origen_pesos}',
         resumen_cada=base.resumen_cada, tol_confiabilidad=base.tol_confiabilidad,
-        rangos={'A_RANGO': a_rango, 'PERDIDA_MAX_RANGO': pm_rango}, notas=notas, propuesta=True)
+        rangos={'A_RANGO': a_rango, 'PERDIDA_MAX_RANGO': pm_rango}, notas=notas, propuesta=True, sesion=sesion)
 
 
 def alta(activo: str, carpeta_h1: Path = gc.CARPETA_DATA, carpeta_m1: Path = gc.CARPETA_DATA_MINUTO,

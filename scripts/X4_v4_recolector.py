@@ -108,6 +108,11 @@ class Simulador:
         self.tope_activado = False
         self.ts_quemado = None
         self._maximo_previo = None
+        # Velas H1 sin sesión regular (`[X5V5-F2]`, acciones): el bróker no coloca ni llena órdenes pendientes ahí, pero los
+        # stops y los cierres siguen. Vacío = todas las velas operan, como siempre.
+        self.fuera_de_sesion: frozenset = frozenset()
+        self._operable = True
+        self._venia_de_fuera = False
 
     # ─── Cuenta ───────────────────────────────────────────────────────────────
 
@@ -136,7 +141,10 @@ class Simulador:
         return False
 
     def _decidir(self, precio: float, precio_cuenta: float):
-        """O0 → OE (y cancelaciones del tope) con el precio `precio`; la cuenta se valora en `precio_cuenta`."""
+        """O0 → OE (y cancelaciones del tope) con el precio `precio`; la cuenta se valora en `precio_cuenta`. Fuera de la
+        sesión regular no se coloca ni se cancela nada."""
+        if not self._operable:
+            return
         p = self.p
         cupo = None
         if p.tope is not None:
@@ -156,6 +164,8 @@ class Simulador:
         self.por_soporte[soporte]['compras'] += 1
 
     def _llenar_oe(self, ts, apertura: float, minimo: float):
+        if not self._operable:
+            return
         salto = [s for s in self.oe if s >= apertura]
         if salto:
             precio = min(salto)
@@ -233,8 +243,9 @@ class Simulador:
         self._decidir(maximo, cierre)
         # Una OE no puede quedar sobre el precio: si el cierre está bajo ella, el precio ya la cruzó al bajar. Sin esto
         # la vela siguiente la compraría como parte de un salto que no existió.
-        for s in sorted((s for s in self.oe if s >= cierre), reverse=True):
-            self._abrir(s, s, ts, False)
+        if self._operable:
+            for s in sorted((s for s in self.oe if s >= cierre), reverse=True):
+                self._abrir(s, s, ts, False)
         self.max_oa = max(self.max_oa, len(self.oa))
 
     # ─── ¿Hace falta mirar los minutos? ───────────────────────────────────────
@@ -275,12 +286,19 @@ class Simulador:
 
     # ─── Avance ───────────────────────────────────────────────────────────────
 
+    def _situar(self, ts):
+        """Marca si la vela `ts` tiene sesión regular, antes de cualquier decisión que se tome en ella."""
+        self._operable = ts not in self.fuera_de_sesion
+
     def vela(self, ts, apertura: float, maximo: float, minimo: float, cierre: float,
              usar_minutos: bool | None = None):
         """Avanza una vela H1. `usar_minutos`: None = solo si `necesita_minutos`; True/False lo fuerza."""
-        # Como X1, las OE se ponen apenas el precio lo permite: al partir y cuando la hora abre más arriba.
-        if self._maximo_previo is None or apertura > self._maximo_previo:
+        self._situar(ts)
+        # Como X1, las OE se ponen apenas el precio lo permite: al partir, cuando la hora abre más arriba y al abrir la
+        # sesión (en una vela fuera de la sesión no se pudo poner ninguna).
+        if self._maximo_previo is None or apertura > self._maximo_previo or self._venia_de_fuera:
             self._decidir(apertura, apertura)
+        self._venia_de_fuera = not self._operable
         self._maximo_previo = maximo
 
         if usar_minutos is None:

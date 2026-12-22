@@ -5,6 +5,7 @@ Fichas y revisión de datos de X5 v5 (scripts/X5V5_activos.py): corte, tramo res
 """
 
 import dataclasses
+import json
 import sys
 from pathlib import Path
 
@@ -127,6 +128,18 @@ def test_activo_por_sesion_no_revisa_vacios(datos, monkeypatch):
     assert r['revisa_vacios'] is False and r['horas_sin_vela'] == 0 and r['avisos'] == []
 
 
+def test_activo_por_sesion_avisa_de_las_velas_fuera_de_la_sesion_regular(datos, monkeypatch):
+    """HORAS son 24 velas por día en UTC, en verano: la sesión regular de Nueva York es de las 13:00 a las 19:00, 7 por día."""
+    (c_h1, c_m1), h1, m1 = datos
+    _escribir(c_h1, c_m1, h1, m1, activo='TSLA')
+    monkeypatch.setitem(a.FICHAS, 'TSLA', dataclasses.replace(a.FICHAS['BTCUSD'], activo='TSLA', opera='sesion',
+                                                              sesion=dict(a.SESION_USA)))
+    r = a.revisar('TSLA', c_h1, c_m1)
+    assert len(r['avisos']) == 1
+    assert r['avisos'][0].startswith(f'{4 * 17} velas H1 fuera de la sesión regular (desde 2026-06-17)')
+    assert 'no coloca ni llena OE' in r['avisos'][0]
+
+
 def test_huella_igual_con_los_mismos_datos_aunque_cambie_el_orden(datos):
     (c_h1, c_m1), h1, m1 = datos
     antes = a.huella_datos('BTCUSD', c_h1, c_m1)
@@ -181,8 +194,8 @@ import config as gc  # noqa: E402
 import X5V5_hipotesis as hip  # noqa: E402
 import X5V5_memoria as memoria  # noqa: E402
 
-H1_ALTA = pd.date_range('2026-05-01 00:00', '2026-06-20 23:00', freq='h')
-M1_ALTA = pd.date_range('2026-06-17 00:00', '2026-06-20 23:59', freq='min')
+H1_ALTA = pd.date_range('2025-06-02 00:00', '2026-06-20 23:00', freq='h')   # 384 días: aprende hasta el 2026-05-13 y reserva 38
+M1_ALTA = pd.date_range('2026-05-01 00:00', '2026-06-20 23:59', freq='min')
 
 
 @pytest.fixture
@@ -251,7 +264,7 @@ def test_la_ficha_propuesta_dice_de_donde_sale_cada_numero(mundo):
     assert f.a_minimo == pytest.approx(3.0 * 0.45) and f.spread_compra_usd == pytest.approx(4.48 * 0.45, abs=0.01)
     assert (f.peso_valor, f.peso_caida, f.peso_error) == (a.FICHAS['BTCUSD'].peso_valor, a.FICHAS['BTCUSD'].peso_caida,
                                                            a.FICHAS['BTCUSD'].peso_error)
-    assert f.inicio == a.FICHAS['BTCUSD'].inicio and f.reservado_desde == a.FICHAS['BTCUSD'].reservado_desde
+    assert f.notas['periodo'] and (f.inicio, f.reservado_desde) == ('2025-06-02', '2026-05-14')   # los de sus datos, no los de BTCUSD
 
 
 def test_alta_no_pisa_una_ficha_existente(mundo):
@@ -455,6 +468,28 @@ def test_la_escala_multiplica_el_lote_por_el_rango_en_a_y_el_lote_por_la_volatil
     assert 'volatilidad por hora (1.50)' in f.notas['rangos']
 
 
+def test_un_activo_por_sesion_trae_el_horario_de_la_sesion_regular_en_la_ficha_y_se_lee_de_vuelta(mundo, monkeypatch):
+    monkeypatch.setattr(a, 'UMBRAL_FINDE', 2.0)   # ninguna parte de las velas pasa de 1: se toma como activo por sesión
+    f = mundo.alta()['ficha']
+    assert f.opera == 'sesion' and f.sesion == a.SESION_USA and 'Nueva York' in f.notas['sesion']
+    assert a.ficha_de('ETHUSD').sesion == a.SESION_USA and a.ficha_de('ETHUSD').sesion is not a.SESION_USA
+
+
+def test_un_activo_24_7_no_trae_horario_de_sesion(mundo):
+    f = mundo.alta()['ficha']
+    assert f.opera == '24/7' and f.sesion is None and 'sesion' not in f.notas
+
+
+def test_una_ficha_guardada_antes_de_f2_se_lee_sin_horario(mundo):
+    """Las fichas en JSON de antes (ETHUSD) no traen `sesion`: se leen igual."""
+    mundo.alta()
+    ruta = a.ruta_ficha('ETHUSD')
+    datos = json.loads(ruta.read_text(encoding='utf-8'))
+    datos.pop('sesion')
+    ruta.write_text(json.dumps(datos), encoding='utf-8')
+    assert a.ficha_de('ETHUSD').sesion is None
+
+
 def test_un_activo_por_sesion_con_rangos_escalados_pide_revisarlos_a_mano(mundo, monkeypatch):
     import X5_sampleo_config as muestreo
     monkeypatch.setattr(muestreo, 'POR_ACTIVO', {})
@@ -476,3 +511,59 @@ def test_si_no_se_puede_borrar_la_ficha_el_deshacer_sigue_y_no_tapa_el_error_ori
     with pytest.raises(hip.HipotesisInvalida, match='algo no calza'):
         mundo.alta()
     assert not (mundo.hipotesis / 'ETHUSD').exists()   # H000 y su carpeta se borraron pese al fallo anterior
+
+
+# ─── [X5V5-F3] Período de aprendizaje de cada activo: el primer 90 % de sus datos ─────────────────
+
+def _h1_desde(carpeta: Path, activo: str, desde: str, hasta: str):
+    carpeta.mkdir(exist_ok=True)
+    _velas(pd.date_range(desde, hasta, freq='h')).to_parquet(carpeta / f'{activo}.parquet')
+
+
+def test_un_activo_con_historia_completa_usa_su_propio_90_por_ciento_y_no_el_corte_de_btcusd(tmp_path):
+    """TSLA: 1.815 días desde el primer día hábil del 2022 hasta el 2026-12-22. Reserva 182 (el 10 %, redondeado): desde el
+    2026-06-24, no desde el 2026-06-19 de BTCUSD. Cada activo es independiente."""
+    _h1_desde(tmp_path, 'TSLA', '2022-01-03', '2026-12-22 14:00')
+    assert a.periodo('TSLA', tmp_path) == ('2022-01-03', '2026-06-24')
+
+
+def test_un_activo_con_historia_corta_aprende_el_90_por_ciento_de_sus_datos_y_reserva_el_resto(tmp_path):
+    """ANT: 36 días entre el 2026-11-17 y el 2026-12-22; 10 % = 3,6 días, que se redondea a 4: reserva del 19 al 22."""
+    _h1_desde(tmp_path, 'ANT', '2026-11-17 15:00', '2026-12-22 14:00')
+    assert a.periodo('ANT', tmp_path) == ('2026-11-17', '2026-12-19')
+
+
+@pytest.mark.parametrize('dias, reservados', [(100, 10), (36, 4), (30, 3), (5, 1), (2, 1)])
+def test_se_reserva_el_diez_por_ciento_de_los_dias_con_un_minimo_de_uno(tmp_path, dias, reservados):
+    hasta = pd.Timestamp('2026-12-22')
+    _h1_desde(tmp_path, 'ANT', str(hasta - pd.Timedelta(days=dias - 1)), str(hasta + pd.Timedelta(hours=14)))
+    inicio, reservado = a.periodo('ANT', tmp_path)
+    assert inicio == str((hasta - pd.Timedelta(days=dias - 1)).date())
+    assert (hasta - pd.Timestamp(reservado)).days + 1 == reservados
+
+
+def test_la_ficha_de_btcusd_es_el_90_por_ciento_de_sus_datos():
+    f = a.FICHAS['BTCUSD']
+    dias = (pd.Timestamp('2026-12-16') - pd.Timestamp(f.inicio)).days + 1
+    reservados = (pd.Timestamp('2026-12-16') - pd.Timestamp(f.reservado_desde)).days + 1
+    assert round(dias / 10) == reservados
+
+
+def test_el_alta_deja_el_corte_del_activo_medido_en_sus_datos_y_lo_dice(mundo):
+    """Los datos de la prueba parten el 2025-06-02 y llegan al 2026-06-20: 384 días, 38 reservados."""
+    f = mundo.alta()['ficha']
+    assert (f.inicio, f.reservado_desde) == ('2025-06-02', '2026-05-14')
+    assert 'propios datos' in f.notas['periodo'] and '2026-05-13' in f.notas['periodo'] and f.reservado_desde in f.notas['periodo']
+
+
+def test_el_alta_mide_las_medidas_de_la_ficha_solo_en_el_aprendizaje_del_activo(mundo, monkeypatch):
+    visto = {}
+    original = a._medidas
+
+    def espia(activo, base, *args, **kw):
+        visto[activo] = (base.inicio, base.reservado_desde)
+        return original(activo, base, *args, **kw)
+
+    monkeypatch.setattr(a, '_medidas', espia)
+    mundo.alta()
+    assert visto['ETHUSD'] == ('2025-06-02', '2026-05-14') and visto['BTCUSD'] == (a.FICHAS['BTCUSD'].inicio, a.FICHAS['BTCUSD'].reservado_desde)

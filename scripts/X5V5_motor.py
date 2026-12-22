@@ -99,33 +99,54 @@ class Reloj:
     devuelve `None`, el reloj espera). Desde ahí la hora prevista de cada actualización es la anterior más `Δ`, sin
     arrastrar atrasos. La efectiva es la primera vela que existe desde la prevista: si faltan velas, se actualiza en la
     siguiente que haya y las previstas que quedaron en el hueco se saltan (cuentan como una sola actualización). `Δ`
-    puede no ser múltiplo de una hora: la efectiva es la primera vela en o después de la prevista."""
+    puede no ser múltiplo de una hora: la efectiva es la primera vela en o después de la prevista.
 
-    def __init__(self, delta_h: float = 24.0):
+    Con `aperturas` (activos por sesión, `X5V5_sesion.aperturas`) solo se actualiza en la vela de apertura de la sesión
+    regular y `Δ` se cuenta en días calendario, redondeado hacia arriba (24 h = cada sesión, 168 h = una vez por semana,
+    36 h = cada 2 días): la prevista es un día y la efectiva es la apertura del primer día de mercado desde ahí. Se
+    compara por día y no por hora porque la apertura corre una hora con el cambio de hora (13:00 UTC en verano, 14:00 en
+    invierno) y una prevista a la hora de ayer saltaría la apertura de hoy."""
+
+    def __init__(self, delta_h: float = 24.0, aperturas: frozenset | None = None):
         self.delta = _validar_delta(delta_h)
+        self.aperturas = aperturas
         self.prevista: pd.Timestamp | None = None
 
+    def _desde(self, ts) -> pd.Timestamp:
+        return ts if self.aperturas is None else ts.normalize()
+
+    def _paso(self) -> pd.Timedelta:
+        if self.aperturas is None:
+            return self.delta
+        return pd.Timedelta(days=max(1, math.ceil(self.delta / pd.Timedelta(days=1))))
+
     def toca(self, ts) -> bool:
-        return self.prevista is None or ts >= self.prevista
+        if self.aperturas is not None and ts not in self.aperturas:
+            return False
+        return self.prevista is None or self._desde(ts) >= self.prevista
 
     def actualizar(self, ts, delta_h: float | None = None) -> pd.Timestamp:
-        """Anota una actualización efectiva en `ts` y devuelve su hora prevista."""
-        prevista = ts if self.prevista is None else self.prevista
+        """Anota una actualización efectiva en `ts` y devuelve su hora prevista (con aperturas, el día previsto)."""
+        desde = self._desde(ts)
+        prevista = desde if self.prevista is None else self.prevista
         if delta_h is not None:
             self.delta = _validar_delta(delta_h)
-        siguiente = prevista + self.delta
-        if siguiente <= ts:
-            siguiente = prevista + ((ts - prevista) // self.delta + 1) * self.delta
+        paso = self._paso()
+        siguiente = prevista + paso
+        if siguiente <= desde:
+            siguiente = prevista + ((desde - prevista) // paso + 1) * paso
         self.prevista = siguiente
         return prevista
 
 
 class Motor(r.Simulador):
     def __init__(self, soportes, params: r.Params, minutos: r.Minutos | None, politica: Politica | None = None,
-                 mercado: pd.DataFrame | None = None, reloj: Reloj | None = None):
+                 mercado: pd.DataFrame | None = None, reloj: Reloj | None = None,
+                 fuera_de_sesion: frozenset | None = None):
         super().__init__(soportes, params, minutos)
         self.politica = politica
         self.reloj = reloj
+        self.fuera_de_sesion = frozenset(fuera_de_sesion or ())
         self.actualizaciones: list = []  # con reloj: hora prevista y efectiva de cada regeneración, y si cambió algo
         if mercado is None:
             self._m_horas = self._m_filas = None
@@ -221,6 +242,7 @@ class Motor(r.Simulador):
              usar_minutos: bool | None = None):
         if self.terminado:
             return
+        self._situar(ts)  # la política también puede cambiar los niveles o `A`, y eso decide y llena órdenes
         if self.politica is not None:
             self._politica(ts, apertura)
         super().vela(ts, apertura, maximo, minimo, cierre, usar_minutos)

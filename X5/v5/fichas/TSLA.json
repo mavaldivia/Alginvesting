@@ -1,0 +1,48 @@
+{
+  "activo": "TSLA",
+  "inicio": "2022-01-03",
+  "reservado_desde": "2026-06-24",
+  "ticks_desde": "2026-06-01",
+  "a_minimo": 2.17,
+  "opera": "sesion",
+  "spread_compra_usd": 0.07,
+  "umbral_aviso_usd": 300.0,
+  "nivel_riesgo": 0,
+  "peso_valor": 0.6499922000935988,
+  "peso_caida": 1.4982283449820586,
+  "peso_error": 20.171253946001553,
+  "promedios_criterio": [
+    1.53848,
+    0.667455,
+    0.0495755
+  ],
+  "origen_pesos": "Provisorio: los pesos de BTCUSD. Promedio de cada F sobre las 105 candidatas de H000 a H019 (el de F3 sin H000 y H001, que tienen una sola corrida y no miden dispersión). Quedan fijos: recalcularlos movería el puntaje de todas.",
+  "resumen_cada": 5,
+  "tol_confiabilidad": 0.1,
+  "rangos": {
+    "A_RANGO": [
+      0.7,
+      14.5
+    ],
+    "PERDIDA_MAX_RANGO": [
+      75.0,
+      200.0
+    ]
+  },
+  "notas": {
+    "rangos": "Los de `X5_sampleo_config.POR_ACTIVO` (`[X5V4-F4a]`), escalados desde BTCUSD por valor del lote y volatilidad.",
+    "sesion": "Horario regular de Nueva York (9:30 a 16:00), el de `market_status.py`, con las velas H1 en UTC. El reloj `Δ` solo regenera niveles en la vela de apertura de cada día; el pre-market y la noche no cuentan. Ver `X5V5_sesion.py`.",
+    "ticks_desde": "Primer día con ticks.",
+    "a_minimo": "3 de BTCUSD (medido contra ticks) × 0.72, la escala de `A`. No se midió contra ticks: con ticks de este activo hay que repetir `X5V5_ticks.py medir`.",
+    "spread_compra_usd": "0,07 USD, de la demo: en las 9 compras de TSLA del 2026-12-15 al 2026-12-17 (`mt5/deals.csv`) el precio salió +0,05 a +0,07 sobre el soporte. Escalar desde BTCUSD daba 3,25 USD, absurdo para una acción de unos 370 USD. Solo cuenta en el costo de spread.",
+    "nivel_riesgo": "El de este activo en la demo (`NIVEL_RIESGO_ACTIVO` de `config.py`).",
+    "pesos": "Provisorios: los de BTCUSD. Los de este activo se fijan con el promedio de sus propias hipótesis, como se hizo en BTCUSD (`[X5V5-D5]`), y eso es otra versión del criterio.",
+    "periodo": "El primer 90 % de sus propios datos: aprende desde 2022-01-03 hasta el 2026-06-23 y reserva el 10 % final, desde el 2026-06-24. Fecha fija aunque lleguen datos nuevos."
+  },
+  "propuesta": true,
+  "sesion": {
+    "zona": "America/New_York",
+    "abre": "09:30",
+    "cierra": "16:00"
+  }
+}

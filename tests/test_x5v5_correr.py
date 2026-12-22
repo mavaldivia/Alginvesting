@@ -9,6 +9,7 @@ queda como buena); los errores técnicos quedan separados; y el sello y los par�
 """
 
 import copy
+import dataclasses
 import json
 import subprocess
 import sys
@@ -24,7 +25,9 @@ sys.path.insert(0, str(Path(__file__).parent.parent / 'scripts'))
 import X4_v4_recolector as r  # noqa: E402
 import X5V5_correr as c  # noqa: E402
 import X5V5_hipotesis as h  # noqa: E402
+import X5V5_activos as a  # noqa: E402
 import X5V5_motor as m  # noqa: E402
+import X5V5_sesion as sesion  # noqa: E402
 from test_x5v5_hipotesis import DECLARACION, escribir  # noqa: E402
 
 INICIO = pd.Timestamp('2026-06-10')
@@ -417,3 +420,40 @@ def test_una_hipotesis_invalida_no_corre_ni_deja_nada(hipotesis, tmp_path):
 def test_la_linea_de_comandos_devuelve_1_con_una_hipotesis_inexistente(tmp_path, capsys):
     assert c.main(['--activo', 'BTCUSD', '--hipotesis', 'H099', '--destino', str(tmp_path)]) == 1
     assert 'H099' in capsys.readouterr().err
+
+
+# ─── Activos por sesión (`[X5V5-F2]`) ────────────────────────────────────────────────────────────
+
+def como_activo_por_sesion(monkeypatch, **cambios):
+    ficha = dataclasses.replace(a.ficha_de('BTCUSD'), **{'opera': 'sesion', 'sesion': dict(sesion.SESION_USA), **cambios})
+    monkeypatch.setattr(c.activos, 'ficha_de', lambda activo: ficha)
+
+
+def test_un_activo_24_7_no_tiene_aperturas_ni_velas_fuera_de_sesion():
+    assert c.sesion_de('BTCUSD', velas()) == (None, frozenset())
+
+
+def test_un_activo_por_sesion_sin_horario_en_la_ficha_falla_con_un_mensaje_que_lo_dice(monkeypatch):
+    como_activo_por_sesion(monkeypatch, sesion=None)
+    with pytest.raises(ValueError, match='no trae `sesion`'):
+        c.sesion_de('TSLA', velas())
+
+
+def test_las_aperturas_y_las_velas_de_fuera_salen_de_la_ficha(monkeypatch):
+    como_activo_por_sesion(monkeypatch)
+    v = velas()   # 24 velas por día, en UTC, en verano: la sesión va de las 13:00 a las 19:00
+    aperturas, fuera = c.sesion_de('TSLA', v)
+    assert sorted(aperturas) == [pd.Timestamp(d) + pd.Timedelta(hours=13) for d in pd.date_range(INICIO, periods=21)]
+    assert len(fuera) == len(v) - 7 * 21 and all(not 13 <= t.hour <= 19 for t in fuera)
+
+
+def test_un_activo_por_sesion_regenera_en_la_apertura_y_solo_compra_dentro_de_la_sesion(hipotesis, tmp_path, monkeypatch):
+    como_activo_por_sesion(monkeypatch)
+    final = correr(hipotesis, tmp_path / 'salida')
+    act = pd.concat([leer(final, 'actualizaciones'), leer(final / 'reservado', 'actualizaciones')], ignore_index=True)
+    ev = pd.concat([leer(final, 'eventos'), leer(final / 'reservado', 'eventos')], ignore_index=True)
+    assert len(act) > 15 and (act['ts_efectiva'].dt.hour == 13).all()
+    assert (act['ts_efectiva'].diff().dropna() == pd.Timedelta(days=1)).all()   # Δ de 12 horas: una vez por sesión
+    compras = ev[ev['evento'] == 'compra']
+    assert len(compras) > 10 and compras['ts'].dt.hour.between(13, 19).all()
+    assert (~ev[ev['evento'] == 'cierre']['ts'].dt.hour.between(13, 19)).any()   # los stops sí cierran fuera de la sesión

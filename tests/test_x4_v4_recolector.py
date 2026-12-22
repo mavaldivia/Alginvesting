@@ -163,3 +163,63 @@ def test_cada_vela_se_recorre_segun_su_direccion(vela, cerrado, stops):
     hora(sim, 1, *vela)
     assert sim.balance - 3000 == pytest.approx(cerrado)
     assert [pos.stop for pos in sim.oa.values()] == pytest.approx(stops)
+
+
+# ─── Velas fuera de la sesión regular (`[X5V5-F2]`) ──────────────────────────────────────────────
+
+def fuera(sim, *horas):
+    sim.fuera_de_sesion = frozenset(TS + pd.Timedelta(hours=h) for h in horas)
+    return sim
+
+
+def test_fuera_de_la_sesion_no_se_llena_una_oe_aunque_el_precio_la_cruce():
+    """Hora 1 sin sesión: el precio baja a 59.900 y cruza la OE de 60.000. Con sesión la compraría ahí; sin ella la OE
+    sigue esperando y se llena al abrir la sesión, en la hora 2, que parte bajo ella."""
+    velas = [(60100, 60300, 60050, 60100), (60100, 60120, 59900, 59950), (59950, 60000, 59900, 59990)]
+    con = simulador([60000.0])
+    for n, v in enumerate(velas):
+        hora(con, n, *v)
+    assert con.operaciones == [] and set(con.oa) == {60000.0} and con.oa[60000.0].ts == TS + pd.Timedelta(hours=1)
+
+    sin = fuera(simulador([60000.0]), 1)
+    hora(sin, 0, *velas[0])
+    hora(sin, 1, *velas[1])
+    assert sin.oa == {} and sin.oe == {60000.0}
+    hora(sin, 2, *velas[2])
+    assert set(sin.oa) == {60000.0} and sin.oa[60000.0].ts == TS + pd.Timedelta(hours=2)
+
+
+def test_fuera_de_la_sesion_una_oe_sobre_el_cierre_no_se_compra_hasta_abrir():
+    sim = fuera(simulador([60000.0]), 1)
+    hora(sim, 0, 60100, 60300, 60050, 60100)
+    hora(sim, 1, 60100, 60120, 59900, 59950)   # cierra bajo la OE: con sesión se compraría al cierre
+    assert sim.oa == {}
+
+
+def test_fuera_de_la_sesion_el_stop_sigue_cerrando_la_posicion():
+    sim = fuera(simulador([60000.0]), 3)
+    hora(sim, 0, 60100, 60300, 60050, 60100)
+    hora(sim, 1, 60100, 60120, 59990, 60100)    # compra en 60.000
+    hora(sim, 2, 60100, 60500, 60100, 60450)    # el stop sube a 150 bajo el máximo: 60.350
+    assert set(sim.oa) == {60000.0} and sim.oa[60000.0].stop == 60350.0
+    hora(sim, 3, 60450, 60460, 60300, 60310)    # sin sesión: el precio toca el stop
+    assert sim.oa == {} and sim.operaciones[-1][4:6] == (60350.0, 'trailing_stop')
+
+
+def test_fuera_de_la_sesion_no_se_ponen_oe_y_al_abrir_se_ponen_todas():
+    sim = fuera(simulador([60000.0]), 1)
+    hora(sim, 0, 60000, 60100, 59900, 60000)
+    hora(sim, 1, 60000, 60400, 60000, 60400)    # el precio ya permite la OE (60.300), pero no hay sesión
+    assert sim.oe == set()
+    hora(sim, 2, 60400, 60410, 60390, 60400)
+    assert sim.oe == {60000.0}
+
+
+def test_sin_velas_fuera_de_la_sesion_el_simulador_es_el_de_siempre():
+    velas, minutos = horas_con_minutos(3)
+    a = r.Simulador([60000.0, 60500.0, 61000.0], r.Params('BTCUSD', 3.0, 1.5, 200.0, None, 0.01, 0.01, 1, 400, 3000.0), minutos)
+    b = r.Simulador([60000.0, 60500.0, 61000.0], r.Params('BTCUSD', 3.0, 1.5, 200.0, None, 0.01, 0.01, 1, 400, 3000.0), minutos)
+    b.fuera_de_sesion = frozenset({pd.Timestamp('1999-01-01')})   # una vela que no existe
+    ra, rb = a.correr(velas), b.correr(velas)
+    pd.testing.assert_frame_equal(ra['operaciones'], rb['operaciones'])
+    assert ra['resultado_usd'] == rb['resultado_usd']

@@ -3454,3 +3454,14 @@ Claude: explicó que el aviso era un reintento de la API, no necesariamente su r
 Mauricio: aceptó el criterio al pedir `exec` y después `/guardar`.
 Claude: implementó R7 a R16: prueba de la fórmula de escala, notas de ticks condicionales, sello de `X5V5_validar.py` con la huella de la ficha JSON, `congelar` que se niega con ficha en `propuesta: true`, dos pruebas de guarda del panel, texto del aviso y docs. Suite de X5V5: 557 pasan y 1 se salta; los mutantes de las pruebas nuevas se detectan. Llevó el hallazgo de `armar(lista=...)` a `[X5V5-G1]`, cerró F1b en `done.md` y dejó el criterio en `decisiones.md`. El protocolo real de H015 ya no verifica (cambió el código).
 (Cierre: 2026-12-22 15:36)
+
+## SECCIÓN 431
+Mauricio: pidió `/todos main` y partir por F2 (TSLA y el resto de las acciones). Recordó que cada activo formula sus hipótesis por separado, eligió el reloj por sesión (opción A) y, al ver que las velas eran UTC y las de 10/11 UTC eran pre-market, eligió que el simulador no llene OE fuera de sesión (opción 2).
+Claude: implementó `X5V5_sesion.py`, `Ficha.sesion`, `Reloj` con aperturas y `Simulador.fuera_de_sesion` (stops siguen operando), dio de alta TSLA con spread de 0,07 USD sacado de la demo y corrió H000 a H002 propias, con 714 pruebas pasando. Publicó el panel y cerró F2 en done.md.
+Mauricio: pidió abrir un ítem aparte para las otras acciones y dijo que faltaba ANT.
+Claude: abrió `[X5V5-F3]` (GOOGL, NVDA, AMZN, MSFT y ANT). Encontró que ANT solo tiene velas desde el 2026-11-17 y cotiza lunes a viernes casi 24 horas, no el horario de Nueva York.
+Mauricio: fijó que el loop siempre aprende el primer 90 % de los datos y reserva el 10 % final, y después que cada activo es independiente (no atar un activo al corte de otro).
+Claude: creó `X5V5_activos.periodo` (el corte sale de las velas de cada activo; ANT aprende hasta el 2026-12-18 y reserva 4 días), ajustó pruebas (724 pasan, 1 omitida) y dejó la regla en decisiones, plan, CLAUDE.md y memoria. Avisó que ETHUSD y TSLA habían quedado con el corte de BTCUSD.
+Mauricio: aceptó rehacerlos, cada uno con su propio corte.
+Claude: respaldó lo anterior fuera de git, puso el corte propio en ambas fichas (reserva desde el 2026-06-24) y rehizo TSLA H000 a H002 (H000 1.365 USD, H002 1.848 USD con caída de 59,0 %, misma conclusión). En ETHUSD retiró sus H001 y H002 copiadas de BTCUSD, corrió H000 (1.005 USD, caída 69,5 %) y formuló una H001 nueva con sus números: A casi no mueve el puntaje en ETHUSD. Actualizó el panel y los documentos.
+(Cierre: 2026-12-22 16:54)
