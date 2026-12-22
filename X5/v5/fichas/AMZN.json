@@ -1,0 +1,48 @@
+{
+  "activo": "AMZN",
+  "inicio": "2022-01-03",
+  "reservado_desde": "2026-06-24",
+  "ticks_desde": "2026-06-01",
+  "a_minimo": 0.98,
+  "opera": "sesion",
+  "spread_compra_usd": 0.11,
+  "umbral_aviso_usd": 300.0,
+  "nivel_riesgo": 10,
+  "peso_valor": 0.6499922000935988,
+  "peso_caida": 1.4982283449820586,
+  "peso_error": 20.171253946001553,
+  "promedios_criterio": [
+    1.53848,
+    0.667455,
+    0.0495755
+  ],
+  "origen_pesos": "Provisorio: los pesos de BTCUSD. Promedio de cada F sobre las 105 candidatas de H000 a H019 (el de F3 sin H000 y H001, que tienen una sola corrida y no miden dispersión). Quedan fijos: recalcularlos movería el puntaje de todas.",
+  "resumen_cada": 5,
+  "tol_confiabilidad": 0.1,
+  "rangos": {
+    "A_RANGO": [
+      0.3,
+      6.5
+    ],
+    "PERDIDA_MAX_RANGO": [
+      60,
+      200.0
+    ]
+  },
+  "notas": {
+    "periodo": "El primer 90 % de sus propios datos: aprende desde 2022-01-03 hasta el 2026-06-23 y reserva el 10 % final, desde el 2026-06-24. Fecha fija aunque lleguen datos nuevos.",
+    "rangos": "Escalados desde BTCUSD: A × valor del lote (0.30) × rango por minuto (1.06); pérdida máxima × valor del lote × volatilidad por hora (1.36). Medido en el aprendizaje. La volatilidad por hora de un activo por sesión incluye los saltos de la apertura: revisar a mano. Se amplió para que quepa la receta de la demo de H000: pérdida máxima (demo 200).",
+    "sesion": "Horario regular de Nueva York (9:30 a 16:00), el de `market_status.py`, con las velas H1 en UTC. El reloj `Δ` solo regenera niveles en la vela de apertura de cada día; el pre-market y la noche no cuentan. Ver `X5V5_sesion.py`.",
+    "ticks_desde": "Primer día con ticks.",
+    "a_minimo": "3 de BTCUSD (medido contra ticks) × 0.33, la escala de `A`. No se midió contra ticks: con ticks de este activo hay que repetir `X5V5_ticks.py medir`.",
+    "spread_compra_usd": "0,11 USD: mediana de Ask − Bid de los ticks dentro de la sesión regular (9:30 a 16:00 de Nueva York), del 2026-06-01 al 2026-12-22. En TSLA la mediana medida así es 0,08 y la demo dio 0,07 (`mt5/deals.csv`), así que sirve de estimación. Escalar desde BTCUSD daba 1,46 USD. Solo cuenta en el costo de spread.",
+    "nivel_riesgo": "El de este activo en la demo (`NIVEL_RIESGO_ACTIVO` de `config.py`).",
+    "pesos": "Provisorios: los de BTCUSD. Los de este activo se fijan con el promedio de sus propias hipótesis, como se hizo en BTCUSD (`[X5V5-D5]`), y eso es otra versión del criterio."
+  },
+  "propuesta": true,
+  "sesion": {
+    "zona": "America/New_York",
+    "abre": "09:30",
+    "cierra": "16:00"
+  }
+}

@@ -1677,3 +1677,19 @@ Pre-registro: (1) cada configuración se compara contra la actual (`A`=3, `facto
 
 **Riesgo abierto:** ANT con 32 días de aprendizaje y 4 de reserva es poco para validar. Falta definir su horario (no es el de Nueva York) y decidir si entra ahora o cuando tenga más datos (`[X5V5-F3]`).
 
+
+## 2026-12-22 — X5V5-F3: GOOGL, NVDA, AMZN y MSFT entran al loop
+
+**Contexto:** `[X5V5-F3]` suma las otras acciones. Cada una se dio de alta con `alta` (ficha propuesta, `H000.py` con la receta de la demo y memoria) y corrió su H000 con su propio corte (aprende desde el 2022-01-03 hasta el 2026-06-23 y reserva desde el 2026-06-24).
+
+**Decisión (Claude, técnico):**
+- **Spread de compra de las fichas:** mediana de Ask − Bid de los ticks dentro de la sesión regular, del 2026-06-01 al 2026-12-22: GOOGL 0,22, NVDA 0,11, AMZN 0,11 y MSFT 0,22 USD. En TSLA la misma medida da 0,08 y la demo dio 0,07. Escalar desde BTCUSD daba 0,90 a 2,35 USD (en TSLA 3,25).
+- **Guardia de niveles** (`_faltan_por_tick`, `X5V5_hipotesis.py`): si el rango visto no tiene `n` precios distintos con tick de 0,01 y la hipótesis entregó todos los que hay, la guardia lo acepta. Antes NVDA (28 precios) y AMZN (98) cortaban en su primera actualización, el 2022-01-03, cuando solo había pre-market. Se arregla en la guardia y no en cada hipótesis porque cualquier hipótesis de una acción habría fallado igual. Prueba en `tests/test_x5v5_hipotesis.py`.
+
+**Qué se descartó:** esperar en `politica` a que el rango tenga `n` precios (obligaba a repetirlo en cada hipótesis, y H000 de NVDA y AMZN ya estaban selladas); subir el rango declarado de `n` (dejaba pasar cualquier cantidad menor).
+
+**Salto en la apertura (medido con H000, solo aprendizaje, `X5/verificaciones_v5/F3/F3_salto_apertura.py`):** compras llenadas con el soporte en o sobre la apertura de la vela: GOOGL 28,7 % (70 días), NVDA 14,3 % (49), AMZN 17,4 % (39), MSFT 18,6 % (50). Sobre la apertura el simulador paga en promedio 0,48, 0,45, 0,53 y 1,57 USD más que el bróker, 99, 55, 55 y 226 USD en todo el aprendizaje (1 acción por OA) frente a ganancias de 2.370, 2.336, 1.555 y -653 USD. El simulador es conservador: en las cuatro resta ganancia, y en MSFT es una tercera parte del resultado. No se corrige por ahora (el orden entre hipótesis casi no cambia si todas ven el mismo salto); se revisa si una mejora de una hipótesis es del orden de estos montos. La vela que contiene la apertura mezcla pre-market y sesión, así que la apertura medida es la de esa vela.
+
+**Hecho:** las actualizaciones de niveles caen 100 % dentro de la sesión en las cuatro (1.120 a 1.121 días de mercado, una por día).
+
+**Riesgo abierto:** las fichas son propuestas hasta que Mauricio las revise (`a_minimo` sin medir contra ticks, pesos del criterio de BTCUSD, rangos de `A` y pérdida máxima escalados). `nivel_riesgo` es 10 (tope 0,85) porque la demo usa `NIVEL_RIESGO` en estas cuatro; TSLA y ETHUSD están en 0 por `[X5V4-F4]` (casi quema 22 a 27 % con 0,85). La peor caída de MSFT con H000 es 63,9 % sin recuperar. El sello de validación de BTCUSD cubre `X5V5_hipotesis.py`, que cambió. Faltan H001 en adelante de cada acción y la decisión sobre ANT.

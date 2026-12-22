@@ -492,10 +492,19 @@ def vigilar(politica: Politica, declaracion: dict) -> Politica:
     return vigilada
 
 
+def _faltan_por_tick(e, cantidad: int, rango_n: tuple) -> bool:
+    """Menos niveles que el mínimo de `n` porque el rango visto no tiene más precios distintos (una acción en su primera
+    hora de historia, con solo pre-market, abarca decenas de ticks de 0,01): se usaron todos los que hay."""
+    if e.minimo is None or e.maximo is None or cantidad >= rango_n[0]:
+        return False
+    capacidad = math.floor(e.maximo / niv.TICK + 1e-9) - math.ceil(e.minimo / niv.TICK - 1e-9) + 1
+    return cantidad >= capacidad
+
+
 def _vigilar_niveles(e, niveles: np.ndarray, rango_n: tuple):
     if not np.all(np.isfinite(niveles)):
         raise FueraDeLimites(f'{e.ts}: niveles con valores no finitos')
-    if not rango_n[0] <= len(niveles) <= rango_n[1]:
+    if not rango_n[0] <= len(niveles) <= rango_n[1] and not _faltan_por_tick(e, len(niveles), rango_n):
         raise FueraDeLimites(f'{e.ts}: {len(niveles)} niveles fuera de su rango declarado {tuple(rango_n)}')
     if e.minimo is None or e.maximo is None:
         raise FueraDeLimites(f'{e.ts}: niveles sin historia (no hay mínimo ni máximo vistos); la primera hora se deja en None')

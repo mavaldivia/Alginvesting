@@ -403,6 +403,20 @@ def test_la_guardia_corta_mas_niveles_que_n():
         vigilada(m.Ajuste(niveles=NIVELES_OK), d)(estado())
 
 
+def test_la_guardia_acepta_menos_niveles_si_el_rango_visto_no_tiene_mas_precios():
+    # Una acción en su primera hora: de 100,00 a 100,27 solo hay 28 precios distintos y n pide 180.
+    d = variante()
+    d['reglas']['n']['rango'] = (180, 180)
+    angosto = estado(minimo=100.0, maximo=100.27, precio=100.1)
+    todos = [round(100.0 + 0.01 * i, 2) for i in range(28)]
+    ajuste = m.Ajuste(niveles=todos)
+    assert vigilada(ajuste, d)(angosto) is ajuste
+    with pytest.raises(h.FueraDeLimites, match='fuera de su rango declarado'):
+        vigilada(m.Ajuste(niveles=todos[:20]), d)(angosto)   # caben 28 y dio 20: eso sí es un error
+    with pytest.raises(h.FueraDeLimites, match='fuera de su rango declarado'):
+        vigilada(m.Ajuste(niveles=todos[:20]), d)(estado())  # rango ancho: 180 sí caben
+
+
 def test_la_guardia_no_deja_dar_niveles_sin_historia():
     with pytest.raises(h.FueraDeLimites, match='sin historia'):
         vigilada(m.Ajuste(niveles=[100.0]), declaracion_con())(estado(minimo=None, maximo=None, precio=None))
