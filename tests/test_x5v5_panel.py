@@ -8,8 +8,10 @@ reservado; un componente nuevo en `COMPONENTES` aparece solo.
     conda run -n revenAI python -m pytest tests/test_x5v5_panel.py -q
 """
 
+import fcntl
 import json
 import sys
+import threading
 from pathlib import Path
 
 import numpy as np
@@ -159,7 +161,7 @@ def test_una_cuenta_quemada_termina_su_curva_y_queda_marcada(tmp_path):
 
 def test_sin_corridas_no_escribe_nada(tmp_path):
     assert pn.armar(tmp_path, salida=tmp_path / 'panel') == []
-    assert not (tmp_path / 'panel').exists()
+    assert not (tmp_path / 'panel' / 'datos').exists()   # el candado (`.panel.lock`) no es un dato
 
 
 def test_con_la_corrida_real_de_h000_calza_con_las_metricas():
@@ -666,3 +668,114 @@ def test_el_activo_conservado_no_pierde_sus_colores(dos_activos):
     _romper_corridas(origen, 'ETHUSD')
     pn.armar(origen, salida=salida)
     assert json.loads((salida / pn.ARCHIVO_COLORES).read_text(encoding='utf-8')) == colores
+
+
+# ─── [X5V5-G1] Dos cierres de iteración a la vez y rearmar un solo activo ──────────────
+
+def _hash_datos(salida: Path) -> dict:
+    return {n: (salida / 'datos' / n).read_bytes() for n in ('meta.json', 'hipotesis.json', 'curvas.json')}
+
+
+def test_rearmar_un_activo_deja_a_los_otros_como_estaban(dos_activos):
+    origen, salida = dos_activos
+    pn.armar(origen, salida=salida)
+    btc = [a for a in leer(salida, 'meta.json')['activos'] if a['activo'] == 'BTCUSD']
+    colores = json.loads((salida / pn.ARCHIVO_COLORES).read_text(encoding='utf-8'))
+    guardar(origen, 'H001', 3000 + 3 * np.arange(HORAS), activo='ETHUSD')
+    pn.armar(origen, lista=['ETHUSD'], salida=salida)
+    assert [a['activo'] for a in leer(salida, 'meta.json')['activos']] == ['BTCUSD', 'ETHUSD']
+    assert [a for a in leer(salida, 'meta.json')['activos'] if a['activo'] == 'BTCUSD'] == btc
+    assert _filas(salida, 'BTCUSD') == ['H000'] and _filas(salida, 'ETHUSD') == ['H000', 'H001']
+    assert {c['activo'] for c in leer(salida, 'curvas.json')} == {'BTCUSD', 'ETHUSD'}
+    assert json.loads((salida / pn.ARCHIVO_COLORES).read_text(encoding='utf-8'))['BTCUSD'] == colores['BTCUSD']
+
+
+def test_rearmar_con_los_mismos_datos_no_reescribe_nada(dos_activos):
+    origen, salida = dos_activos
+    pn.armar(origen, salida=salida)
+    antes = _hash_datos(salida)
+    pn.armar(origen, lista=['ETHUSD'], salida=salida)
+    pn.armar(origen, lista=['BTCUSD'], salida=salida)
+    assert _hash_datos(salida) == antes
+
+
+def test_lo_que_lista_no_nombra_y_nunca_estuvo_en_el_panel_no_entra(dos_activos):
+    origen, salida = dos_activos
+    pn.armar(origen, lista=['BTCUSD'], salida=salida)
+    assert [a['activo'] for a in leer(salida, 'meta.json')['activos']] == ['BTCUSD']
+
+
+def activos_conservados_de(salida: Path) -> list:
+    return pn.activos_conservados(salida)
+
+
+def test_un_activo_pedido_que_falla_deja_a_los_otros_y_a_si_mismo_como_estaban(dos_activos):
+    origen, salida = dos_activos
+    pn.armar(origen, salida=salida)
+    filas, curvas = leer(salida, 'hipotesis.json'), leer(salida, 'curvas.json')
+    _romper_corridas(origen, 'ETHUSD')
+    pn.armar(origen, lista=['ETHUSD'], salida=salida)
+    assert leer(salida, 'hipotesis.json') == filas and leer(salida, 'curvas.json') == curvas
+    assert activos_conservados_de(salida) == ['ETHUSD']
+
+
+def test_la_linea_de_comandos_con_activo_conserva_los_demas(dos_activos):
+    origen, salida = dos_activos
+    pn.armar(origen, salida=salida)
+    guardar(origen, 'H001', 3000 + 3 * np.arange(HORAS), activo='ETHUSD')
+    assert pn.main(['--activo', 'ETHUSD', '--origen', str(origen), '--salida', str(salida)]) == 0
+    assert _filas(salida, 'BTCUSD') == ['H000'] and _filas(salida, 'ETHUSD') == ['H000', 'H001']
+
+
+def test_escribir_no_deja_temporales_ni_con_un_error(tmp_path, monkeypatch):
+    pn._escribir(tmp_path / 'a.json', 'uno')
+    assert (tmp_path / 'a.json').read_text(encoding='utf-8') == 'uno'
+    monkeypatch.setattr(pn.os, 'replace', lambda *a: (_ for _ in ()).throw(OSError('disco')))
+    with pytest.raises(OSError):
+        pn._escribir(tmp_path / 'a.json', 'dos')
+    assert [p.name for p in tmp_path.iterdir()] == ['a.json']
+    assert (tmp_path / 'a.json').read_text(encoding='utf-8') == 'uno'
+
+
+def test_dos_escrituras_del_mismo_archivo_usan_temporales_distintos(tmp_path, monkeypatch):
+    usados = []
+    real = pn.os.replace
+    monkeypatch.setattr(pn.os, 'replace', lambda a, b: (usados.append(Path(a).name), real(a, b)))
+    pn._escribir(tmp_path / 'a.json', 'uno')
+    pn._escribir(tmp_path / 'a.json', 'dos')
+    assert len(set(usados)) == 2 and all(u.startswith('.a.json.') for u in usados)
+
+
+def test_armar_espera_mientras_otro_proceso_tiene_el_candado(dos_activos):
+    origen, salida = dos_activos
+    salida.mkdir(parents=True)
+    hilo = threading.Thread(target=pn.armar, args=(origen, None, salida))
+    with open(salida / '.panel.lock', 'w') as candado:
+        fcntl.flock(candado, fcntl.LOCK_EX)
+        hilo.start()
+        hilo.join(0.5)
+        assert hilo.is_alive() and not (salida / 'datos' / 'meta.json').exists()
+    hilo.join(30)
+    assert not hilo.is_alive() and (salida / 'datos' / 'meta.json').exists()
+
+
+def test_dos_cierres_a_la_vez_no_se_pierden_ni_dejan_basura(dos_activos):
+    origen, salida = dos_activos
+    pn.armar(origen, salida=salida)
+    errores = []
+
+    def cierre(activo, hipotesis, pendiente):
+        try:
+            guardar(origen, hipotesis, 3000 + pendiente * np.arange(HORAS), activo=activo)
+            for _ in range(15):
+                pn.armar(origen, lista=[activo], salida=salida)
+        except Exception as e:   # noqa: BLE001
+            errores.append(e)
+
+    hilos = [threading.Thread(target=cierre, args=('BTCUSD', 'H001', 3)), threading.Thread(target=cierre, args=('ETHUSD', 'H001', 4))]
+    [h.start() for h in hilos]
+    [h.join(120) for h in hilos]
+    assert errores == []
+    assert _filas(salida, 'BTCUSD') == ['H000', 'H001'] and _filas(salida, 'ETHUSD') == ['H000', 'H001']
+    assert [a['activo'] for a in leer(salida, 'meta.json')['activos']] == ['BTCUSD', 'ETHUSD']
+    assert not list((salida / 'datos').glob('.*.tmp'))

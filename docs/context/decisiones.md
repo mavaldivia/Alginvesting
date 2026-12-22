@@ -1710,3 +1710,30 @@ Pre-registro: (1) cada configuración se compara contra la actual (`A`=3, `facto
 **Salto en la apertura** (`F3_salto_apertura.py`): 40,7 % de las 194 compras caen en un salto (79, en 7 días; 35 compras el día del debut); el simulador paga 1,27 USD más por acción que el bróker, 100 USD en todo el aprendizaje, contra 680 USD de ganancia. Es más que en las otras acciones (14 a 29 %), pero sigue siendo conservador. No se corrige.
 
 **Riesgo abierto:** (1) 32 días y un solo régimen (un valle de 77 y una suba): es poco para separar una hipótesis buena de una afortunada y la reserva son 4 días. (2) La ficha sigue como propuesta: `a_minimo` 1,5 sin medir contra ticks (hay ticks de ANT: falta `X5V5_ticks.py medir`), pesos del criterio de BTCUSD y rangos escalados (pérdida máxima 95 a 250). (3) `market_status.py` no tiene a ANT en `ACCIONES_USA` y `config.py` ya lo trae en `VALORES`: si X1 lo opera en Windows, trata a ANT como un activo sin sesión. No afecta al loop (solo simula); sí a la demo.
+
+## 2026-12-22 — X5V5-G1: el panel se arma con un candado y sin pisar a los otros activos
+
+El loop corre una sesión por activo y cada cierre (`X5V5_iteracion.py`) arma el panel de todos. Con dos activos a la vez, dos `armar` podían leer lo mismo, escribir el mismo temporal (`.meta.json.tmp`) y perder el cambio del otro. Con el test del hilo doble sin el arreglo salió `FileNotFoundError` al reemplazar el temporal.
+
+- **Un `flock` por carpeta de salida** (`resources/x5/v5/panel/.panel.lock`), alrededor de todo `armar`: leer lo previo y escribir van juntos. Se suelta solo si el proceso muere. Se descartó un lock por archivo: lo que había que proteger es leer-y-escribir los tres archivos como un conjunto.
+- **Temporal propio de cada escritura** (`tempfile.mkstemp` en la misma carpeta, se borra si el reemplazo falla). Solo `X5V5_panel.py` y `X5V5_panel_reservado.py` escriben ahí.
+- **`armar(lista=[...])` y `--activo X` rearman solo lo pedido.** Los activos con corridas que `lista` no nombra quedan como estaban en el panel (meta, hipótesis, curvas y colores). Se descartó rechazar el flag: sirve para rearmar un activo y no tiene por qué borrar a los otros. Un activo con corridas que nunca estuvo en el panel y no se pide no entra.
+- **Lo que queda sin candado:** `marcar_publicado` (lo llama solo la sesión que publica) y `armar_reservado`/`armar_validacion` (los corre otra sesión, solo cuando Mauricio lo pide).
+
+## 2026-12-22 — X5V5-G1: cómo se junta la evidencia de la prueba de extremo a extremo
+
+Lo que la prueba pide (dos loops a la vez un día, un reinicio, un reporte sin leer, el panel al día) se ve en el disco salvo dos cosas, que se declaran en la lista final en vez de medirse: que no hubo intervención y que el reporte quedó sin leer.
+
+- **Un script de solo lectura** (`scripts/X5V5_g1_evidencia.py`) con tres órdenes: `inicio` y `corte` guardan una foto (memoria, huella de cada corrida, marcas de lo que el loop no debe tocar) y `informe` compara. No llama a `reanudar` porque esa función escribe la memoria. Se descartó juntar la evidencia a mano al final: el reinicio necesita la foto de antes, que después no se puede reconstruir.
+- **"A la vez" se mide por actividad, no por cómputo.** Cada corrida dura de segundos a minutos y el resto de la iteración es formular, así que dos corridas casi nunca se solapan aunque los dos loops estén activos. Se pide que las ventanas de actividad de los dos activos coincidan el 80 % del tiempo de la prueba; el solape del cálculo se informa pero no decide.
+- **El reinicio se prueba con la foto del corte**: lo analizado no cambia, el historial de mejores conserva lo que había, la mejor no pierde puntaje, lo que estaba abierto (o escrito y sin anotar) se cierra y el loop sigue cerrando iteraciones después.
+- **Los avisos sin leer se ven en el `git log`**: el loop solo hace commit cuando hay un aviso, así que cada commit es un aviso y se cuenta cuántas iteraciones cerró cada activo después del primero.
+- **PA1 a PA4 también se respaldan con `pytest`** (`--pruebas`) y PA2 con `--repetir`, que rehace una corrida sin variantes en una carpeta temporal; si los datos cambiaron desde que corrió, queda `no probado`. PA5 sigue en `[X5V5-E2]`: lo que sale aquí (lo anterior no cambia, los loops siguen tras un aviso) es evidencia para ella, no la cierra.
+
+## 2026-12-22 — X5V5-G1: el día completo corre sin `N` y los cortes del plan son el reinicio
+
+El ensayo mostró que una iteración dura unos 3 minutos y gasta entre 48.000 y 60.000 tokens, así que dos loops sin `N` agotan el tope del plan mucho antes de las 24 horas.
+
+- **Se eligió** correr el día sin `N` y tomar los cortes del plan como el reinicio de la prueba (Mauricio, 2026-12-22). Si en unas 12 horas no hubo ninguno, se corta una sesión a mano con `pkill`. Se descartó una jornada corta con `N`: prueba lo mismo pero deja `no probado` lo de "durante un día", que es lo que muestra cómo crecen el disco, la memoria y el panel.
+- **`corte` se saca después de cortar y antes de relanzar**, no antes de cortar (el tope del plan no avisa). Dice cuál sesión se cortó (`--cortado`) y deja un archivo por corte (`corte_1.json`, `corte_2.json`, ...). El informe revisa que la memoria y las mejores de los dos activos no cambien tras cada corte, y que el activo cortado cierre lo que tenía abierto y alguna iteración más.
+- **Relanzar cuenta como parte de la prueba**, no como intervención; queda declarado en la lista final.

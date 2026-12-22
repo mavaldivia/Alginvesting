@@ -35,11 +35,14 @@ publicada y la siguiente vez vuelve a aparecer como pendiente.
 """
 
 import argparse
+import fcntl
 import hashlib
 import json
 import math
 import os
 import sys
+import tempfile
+from contextlib import contextmanager
 from pathlib import Path
 
 import pandas as pd
@@ -112,11 +115,28 @@ def _limpiar(o):
 
 
 def _escribir(ruta: Path, texto: str) -> None:
-    """Archivo temporal y reemplazo: un corte no deja un archivo a medias."""
+    """Archivo temporal y reemplazo: un corte no deja un archivo a medias. El temporal es propio de cada llamada: dos
+    procesos que escriben el mismo archivo no se pisan el temporal."""
     ruta.parent.mkdir(parents=True, exist_ok=True)
-    tmp = ruta.with_name(f'.{ruta.name}.tmp')
-    tmp.write_text(texto, encoding='utf-8')
-    os.replace(tmp, ruta)
+    fd, tmp = tempfile.mkstemp(dir=ruta.parent, prefix=f'.{ruta.name}.', suffix='.tmp')
+    try:
+        with os.fdopen(fd, 'w', encoding='utf-8') as f:
+            f.write(texto)
+        os.replace(tmp, ruta)
+    except BaseException:
+        Path(tmp).unlink(missing_ok=True)
+        raise
+
+
+@contextmanager
+def _bloqueo(salida: Path):
+    """Un solo `armar` a la vez por carpeta de salida: dos cierres de iteración casi simultáneos (un activo cada uno)
+    se turnan en vez de leer lo mismo y pisarse al escribir. El candado se suelta solo si el proceso muere."""
+    salida = Path(salida)
+    salida.mkdir(parents=True, exist_ok=True)
+    with open(salida / '.panel.lock', 'w') as f:
+        fcntl.flock(f, fcntl.LOCK_EX)
+        yield
 
 
 def _escribir_si_cambia(ruta: Path, texto: str) -> None:
@@ -301,11 +321,17 @@ def activos_conservados(salida: Path = SALIDA) -> list:
 
 def armar(origen: Path = gc.CARPETA_X5_V5, lista: list = None, salida: Path = SALIDA) -> list:
     """Escribe los tres archivos con los activos pedidos (por defecto, todos los que tienen corridas); devuelve sus rutas.
+    Con `lista`, los activos con corridas que no nombra quedan como estaban en el panel (se rearma solo lo pedido).
     Lo que no cambió no se reescribe: así no aparece como pendiente de publicar. Un activo que falla (excepción o ninguna
     corrida legible) queda con lo que tenía escrito y no frena a los demás; sin datos previos queda fuera. Un activo sin
-    ninguna corrida se descarta."""
-    origen = Path(origen)
-    nombres = lista or [p.name for p in sorted(origen.iterdir()) if p.is_dir() and mt.corridas(p.name, origen)]
+    ninguna corrida se descarta. Un solo `armar` a la vez por carpeta de salida (`_bloqueo`)."""
+    with _bloqueo(salida):
+        return _armar(Path(origen), lista, Path(salida))
+
+
+def _armar(origen: Path, lista: list | None, salida: Path) -> list:
+    con_corridas = [p.name for p in sorted(origen.iterdir()) if p.is_dir() and mt.corridas(p.name, origen)]
+    nombres = lista or con_corridas
     ruta_colores = Path(salida) / ARCHIVO_COLORES
     colores = json.loads(ruta_colores.read_text(encoding='utf-8')) if ruta_colores.exists() else {}
     carpeta = Path(salida) / 'datos'
@@ -324,6 +350,11 @@ def armar(origen: Path = gc.CARPETA_X5_V5, lista: list = None, salida: Path = SA
             partes.append(parte)
     if not partes:
         return []
+    # Los que `lista` no nombra siguen en el panel tal como estaban: rearmar un activo no borra a los otros.
+    resto = [a for a in con_corridas if a not in nombres and a in previo['meta']]
+    partes += [{'meta': previo['meta'][a], 'colores': colores.get(a, {}),
+                'hipotesis': previo['hipotesis'].get(a, []), 'curvas': previo['curvas'].get(a, [])} for a in resto]
+    partes.sort(key=lambda p: p['meta']['activo'])
     _escribir_si_cambia(ruta_colores, _json({**colores, **{p['meta']['activo']: p['colores'] for p in partes}}))
     meta = {
         'generado': pd.Timestamp.now('UTC').strftime('%Y-%m-%dT%H:%M:%SZ'),
