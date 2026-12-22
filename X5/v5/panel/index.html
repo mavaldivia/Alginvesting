@@ -24,15 +24,19 @@
         <select id="activo"></select>
       </label>
       <div class="acciones">
-        <button type="button" id="todas" class="boton">Todas</button>
-        <button type="button" id="inicial" class="boton">Las del inicio</button>
+        <button type="button" id="todas" class="boton">Mostrar todas</button>
+        <button type="button" id="solo8" class="boton">Solo las 8</button>
       </div>
     </div>
     <div class="grupo-chips">
       <p class="etiqueta" id="et-chips">Hipótesis en los gráficos</p>
       <div id="chips" class="chips" role="group" aria-labelledby="et-chips"></div>
+      <details id="otros" class="otros" hidden>
+        <summary></summary>
+        <div id="chips-otros" class="chips" role="group" aria-label="Otras hipótesis, en gris"></div>
+      </details>
     </div>
-    <p class="nota">Al abrir se ven H000, la mejor y las tres últimas. Los gráficos muestran las hipótesis marcadas; la tabla las muestra todas.</p>
+    <p class="nota">Las 8 mejores según el criterio vigente van en color, de la mejor a la peor; el resto va en gris dentro de «Otros». Cada una conserva su color mientras siga entre las 8. Toca una para ocultar o mostrar su línea; la tabla las muestra todas.</p>
   </section>
 
   <main id="graficos" class="graficos"></main>

@@ -12,7 +12,8 @@ Arma los archivos que lee la página `X5/v5/panel/` y los deja en `resources/x5/
     datos), el criterio vigente (versión, fórmula y, por cada término, su peso, su promedio y de dónde salió; `[X5V5-C6]`),
     la mejor, la frontera, las quemadas y los avisos; y la lista de `COMPONENTES`.
   - `hipotesis.json`: una fila por hipótesis y activo, con las métricas de `X5V5_metricas` (`f1`, `f2`, `f3` y `aportes`, lo
-    que suma cada `w_i · F_i`), lo que dice la memoria
+    que suma cada `w_i · F_i`), su `puesto` según el criterio vigente (1 = la mejor; `[X5V5-C5]`) y su `color` (de 1 a 8 las
+    8 mejores, `null` el resto, que el panel pone en gris), lo que dice la memoria
     (qué cambió, qué pasó, qué se aprendió, qué sigue), si es la mejor, está en la frontera o se quemó, y su `confiabilidad`
     (`[X5V5-C3]`): la de su combinación ganadora con la cuenta de cada número (de `analisis.json`), o `una_corrida` si no tuvo
     semillas con qué medirla. Si una hipótesis profundiza la combinación de otra (mismos valores en las seis decisiones,
@@ -62,6 +63,8 @@ OBJETIVOS_V3 = (
 )
 FORMULA_V3 = 'puntaje = w1 · F1 − w2 · F2 − w3 · F3'
 REGLA_PESOS_V3 = 'Cada peso es 1 / el promedio de su F, para que los tres términos queden al mismo nivel.'
+PUESTOS_COLOR = 8   # las mejores que van en color; el resto, gris (`[X5V5-C5]`)
+ARCHIVO_COLORES = 'colores.json'   # {activo: {hipótesis: color}} de la última vez; solo lo lee este script
 
 
 def _criterio(version: int, ficha: activos.Ficha) -> dict:
@@ -76,6 +79,17 @@ def _criterio(version: int, ficha: activos.Ficha) -> dict:
 def _aportes(metricas: dict, ficha: activos.Ficha) -> dict:
     """Lo que suma cada término al puntaje (`w_i · F_i`, siempre positivo; el signo está en el criterio)."""
     return {c: getattr(ficha, peso) * metricas[c] for c, _, _, _, peso in OBJETIVOS_V3}
+
+
+def asignar_colores(mejores: list, previo: dict) -> dict:
+    """{hipótesis: color de 1 a `PUESTOS_COLOR`} para las `mejores` (de la mejor a la peor, hasta `PUESTOS_COLOR`). La que ya
+    tenía color en `previo` lo conserva mientras siga entre las mejores; las que entran toman los colores que dejaron las que
+    salieron (por orden de puesto), para que un color no salte de una hipótesis a otra entre una corrida y la siguiente."""
+    rango = range(1, PUESTOS_COLOR + 1)
+    conservan = {h: previo[h] for h in mejores if previo.get(h) in rango}
+    libres = [k for k in rango if k not in conservan.values()]
+    entran = [h for h in mejores if h not in conservan]
+    return {**conservan, **dict(zip(entran, libres))}
 
 
 def _fecha(valor) -> str | None:
@@ -184,9 +198,11 @@ def _resumen_previo(analisis: dict | None, puntaje: float) -> dict:
     return {'n': 1, 'promedio': puntaje, 'desvio': None, 'ee': None, 'confiabilidad': None}
 
 
-def armar_activo(activo: str, origen: Path = gc.CARPETA_X5_V5) -> dict | None:
-    """{meta, hipotesis, curvas} de un activo con lo que haya guardado; None si no tiene corridas legibles.
-    Una corrida que no se puede leer queda en `meta['avisos']` y no frena a las demás."""
+def armar_activo(activo: str, origen: Path = gc.CARPETA_X5_V5, colores_previos: dict = None) -> dict | None:
+    """{meta, hipotesis, curvas, colores} de un activo con lo que haya guardado; None si no tiene corridas legibles.
+    Una corrida que no se puede leer queda en `meta['avisos']` y no frena a las demás. `colores_previos`: los colores que
+    tenían las hipótesis la última vez (`colores` de este mismo resultado), para que las que siguen entre las mejores los
+    conserven."""
     carpetas = mt.corridas(activo, origen)
     legibles, avisos = [], []
     for c in carpetas:
@@ -202,6 +218,8 @@ def armar_activo(activo: str, origen: Path = gc.CARPETA_X5_V5) -> dict | None:
     version = memoria.get('criterio', mt.VERSION_CRITERIO)
     ev = mt.evaluar(metricas, version if version in mt.CRITERIOS else mt.VERSION_CRITERIO)
     ficha = activos.ficha_de(activo)
+    orden = mt.ordenar(metricas, ev.version)
+    colores = asignar_colores(orden[:PUESTOS_COLOR], colores_previos or {})
     hipotesis, curvas, previas = [], [], []
     capital, corte, reservado_desde = None, None, None
     for c, m, corrida, curva in legibles:
@@ -215,7 +233,7 @@ def armar_activo(activo: str, origen: Path = gc.CARPETA_X5_V5) -> dict | None:
         analisis_corrida, combinacion = _analisis(c), _combinacion(corrida)
         hipotesis.append({
             'activo': activo, 'hipotesis': h, **m, 'aportes': _aportes(m, ficha),
-            'mejor': h == ev.mejor, 'en_frontera': h in ev.frontera,
+            'mejor': h == ev.mejor, 'en_frontera': h in ev.frontera, 'puesto': orden.index(h) + 1, 'color': colores.get(h),
             'cambio': mem.get('cambio') or declarado.get('cambio'),
             'mecanismo': mem.get('mecanismo') or declarado.get('mecanismo'),
             'comprobacion': mem.get('comprobacion') or declarado.get('comprobacion'),
@@ -236,7 +254,7 @@ def armar_activo(activo: str, origen: Path = gc.CARPETA_X5_V5) -> dict | None:
         'mejor': ev.mejor, 'frontera': ev.frontera, 'quemadas': ev.quemadas, 'avisos': avisos,
         'referencias': {c: k.referencia(capital) for c, k in mt.COMPONENTES.items() if k.referencia is not None},
     }
-    return {'meta': meta, 'hipotesis': hipotesis, 'curvas': curvas}
+    return {'meta': meta, 'hipotesis': hipotesis, 'curvas': curvas, 'colores': colores}
 
 
 def armar(origen: Path = gc.CARPETA_X5_V5, lista: list = None, salida: Path = SALIDA) -> list:
@@ -244,10 +262,13 @@ def armar(origen: Path = gc.CARPETA_X5_V5, lista: list = None, salida: Path = SA
     Lo que no cambió no se reescribe: así no aparece como pendiente de publicar."""
     origen = Path(origen)
     nombres = lista or [p.name for p in sorted(origen.iterdir()) if p.is_dir() and mt.corridas(p.name, origen)]
-    partes = [x for x in (armar_activo(a, origen) for a in nombres) if x]
+    ruta_colores = Path(salida) / ARCHIVO_COLORES
+    colores = json.loads(ruta_colores.read_text(encoding='utf-8')) if ruta_colores.exists() else {}
+    partes = [x for x in (armar_activo(a, origen, colores.get(a)) for a in nombres) if x]
     if not partes:
         return []
     carpeta = Path(salida) / 'datos'
+    _escribir_si_cambia(ruta_colores, _json({**colores, **{p['meta']['activo']: p['colores'] for p in partes}}))
     meta = {
         'generado': pd.Timestamp.now('UTC').strftime('%Y-%m-%dT%H:%M:%SZ'),
         'activos': [p['meta'] for p in partes],

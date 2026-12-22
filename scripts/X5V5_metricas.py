@@ -321,6 +321,21 @@ def evaluar(metricas: dict, version: int = VERSION_CRITERIO) -> Evaluacion:
     return Evaluacion(version, mejor, frontera, sorted(tabla.index[tabla['quemada']]))
 
 
+def ordenar(metricas: dict, version: int = VERSION_CRITERIO) -> list:
+    """Las hipótesis de la mejor a la peor según el criterio `version` (`[X5V5-C5]`): las no quemadas por su clave de
+    orden, y detrás las quemadas por nombre. A igual valor va primero la más antigua (por nombre), como en `_mayor`. La
+    primera es `evaluar(...).mejor` cuando el criterio tiene una sola mejor. El criterio v1 no ordena (es biobjetivo) y se
+    ordena por puntaje."""
+    quemadas = sorted(h for h, m in metricas.items() if m['quemada'])
+    vivas = sorted(h for h in metricas if h not in quemadas)
+    if version == 0:
+        vivas.sort(key=lambda h: (-metricas[h]['valor_final'], metricas[h]['peor_caida']))
+    else:
+        clave = 'puntaje_v2' if version == 2 and all('puntaje_v2' in m for m in metricas.values()) else 'puntaje'
+        vivas.sort(key=lambda h: -metricas[h][clave])
+    return vivas + quemadas
+
+
 # ─── Línea de comandos ───────────────────────────────────────────────────────────────────────────
 
 def _tabla(metricas: dict, ev: Evaluacion) -> str:

@@ -1616,3 +1616,14 @@ Pre-registro: (1) cada configuración se compara contra la actual (`A`=3, `facto
 
 **Riesgo abierto:** la columna usa una sola semilla por hipótesis (la corrida guardada, la más cercana al promedio del aprendizaje, no del tramo), así que puede diferir del promedio de semillas de la validación (H015: -12,1 % contra -17,7 %).
 
+
+
+## 2026-12-22 — X5V5-C5: el panel muestra las 8 mejores en color y el resto en gris
+
+**Contexto:** con 20 hipótesis de BTCUSD el panel repartía tonos y trazos extra entre las marcadas (`[X5V5-C4]`) y partía mostrando solo H000, la mejor y las tres últimas. Mauricio pidió ver siempre las 8 mejores, cada una con un color, y el resto agrupado en un desplegable "Otros" con sus líneas en gris.
+
+**Qué se decidió:** `X5V5_panel.py` marca en `hipotesis.json` el `puesto` de cada hipótesis (`X5V5_metricas.ordenar`, con la clave del criterio vigente: la primera es `evaluar(...).mejor`, y las quemadas van al final) y su `color` de 1 a 8 (`null` para el resto). El color se conserva mientras la hipótesis siga entre las 8: lo que se repartió la última vez queda en `resources/x5/v5/panel/colores.json` y la que entra toma el color de la que sale. La página no calcula nada: lee `color` y pinta (`panel.js`, bloque COLORES). Al abrir se ven todas (las grises finas y debajo); lo que se oculta se guarda por activo en el navegador, como lista de ocultas para que una hipótesis nueva aparezca sola. El tooltip lleva las 8 primero y las grises debajo en dos columnas.
+
+**Qué se descartó:** repartir los colores en la página con `localStorage` (el color dependería del navegador y cambiaría entre el Mac y el celular); dar el color por puesto (se movería cada vez que una hipótesis nueva entra por arriba); dejar el reparto de más de 8 tonos de `[X5V5-C4]` (con "Otros" en gris ya no hace falta).
+
+**Riesgo abierto:** si se borra `colores.json`, el reparto parte de cero y los colores cambian una vez. Con las grises debajo el gráfico de líneas se ve más cargado; Mauricio lo miró en el celular (2026-12-22) y se lee bien.

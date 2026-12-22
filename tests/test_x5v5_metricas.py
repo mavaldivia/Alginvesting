@@ -409,3 +409,25 @@ def test_la_separacion_se_mide_en_errores_estandar():
     assert mt.separacion({'promedio': 1.0, 'ee': 0.0}, {'promedio': 0.0, 'ee': 0.0}) is None
     assert mt.resumen_semillas([2.0, 4.0]) == {'promedio': 3.0, 'desvio': pytest.approx(math.sqrt(2))}
     assert mt.resumen_semillas([2.0])['desvio'] is None
+
+
+# ─── Orden de las hipótesis ([X5V5-C5]) ──────────────────────────────────────────────────────────
+
+def test_ordenar_va_de_la_mejor_a_la_peor_y_las_quemadas_al_final():
+    h = {'H000': hip2(3500, .30), 'H001': hip2(3400, .10), 'H002': hip2(3600, .50), 'H003': hip2(3300, .20),
+         'H004': hip2(9000, 1.0, quemada=True)}
+    orden = mt.ordenar(h)
+    assert orden[0] == mt.evaluar(h).mejor == 'H001' and orden[-1] == 'H004'
+    puntajes = [h[x]['puntaje'] for x in orden[:-1]]
+    assert puntajes == sorted(puntajes, reverse=True) and sorted(orden) == sorted(h)
+
+
+def test_ordenar_a_igual_puntaje_gana_la_mas_antigua_como_la_mejor():
+    h = {'H002': hip2(3600, .20), 'H000': hip2(3600, .20), 'H001': hip2(3600, .20)}
+    assert mt.ordenar(h) == ['H000', 'H001', 'H002'] and mt.evaluar(h).mejor == 'H000'
+
+
+def test_ordenar_con_el_criterio_v0_va_por_valor_final_y_con_el_v2_por_su_puntaje():
+    h = {'H000': {**hip(9000, .60), 'puntaje': 1.0, 'puntaje_v2': 0.5}, 'H001': {**hip(4000, .10), 'puntaje': 0.9, 'puntaje_v2': 0.6}}
+    assert mt.ordenar(h, 0) == ['H000', 'H001'] == [mt.evaluar(h, 0).mejor, 'H001']
+    assert mt.ordenar(h, 2) == ['H001', 'H000'] and mt.ordenar(h, 3) == ['H000', 'H001']

@@ -381,3 +381,105 @@ def test_con_semillas_f3_se_mide_y_la_cuenta_sigue_dando_el_puntaje(tmp_path):
     c = leer(tmp_path / 'panel', 'meta.json')['activos'][0]['criterio']
     assert fila['f3'] > 0 and fila['aportes']['f3'] == pytest.approx(c['objetivos'][2]['peso'] * fila['f3'])
     assert sum(o['signo'] * fila['aportes'][o['clave']] for o in c['objetivos']) == pytest.approx(fila['puntaje'])
+
+
+# ─── Las 8 mejores en color y el resto en gris ([X5V5-C5]) ───────────────────────────────────────
+
+def muchas(raiz: Path, n: int, pendiente=lambda k: 1.0) -> None:
+    """`n` hipótesis que suben cada una a su ritmo: a más número, más pendiente (= mejor puntaje), salvo `pendiente`."""
+    t = np.arange(HORAS)
+    for k in range(n):
+        guardar(raiz, f'H{k:03d}', 3000 + pendiente(k) * k * t)
+
+
+def filas_por_hipotesis(salida: Path) -> dict:
+    return {h['hipotesis']: h for h in leer(salida, 'hipotesis.json')}
+
+
+def test_el_puesto_sigue_al_criterio_y_la_mejor_es_la_primera(tmp_path):
+    muchas(tmp_path, 12)
+    pn.armar(tmp_path, salida=tmp_path / 'panel')
+    filas = filas_por_hipotesis(tmp_path / 'panel')
+    meta = leer(tmp_path / 'panel', 'meta.json')['activos'][0]
+    assert sorted(f['puesto'] for f in filas.values()) == list(range(1, 13))
+    assert filas[meta['mejor']]['puesto'] == 1
+    por_puesto = sorted(filas.values(), key=lambda f: f['puesto'])
+    assert [f['hipotesis'] for f in por_puesto] == mt.ordenar(mt.historial('BTCUSD', tmp_path))
+    assert [f['puntaje'] for f in por_puesto] == sorted((f['puntaje'] for f in por_puesto), reverse=True)
+
+
+def test_las_8_primeras_llevan_un_color_distinto_y_el_resto_ninguno(tmp_path):
+    muchas(tmp_path, 20)
+    pn.armar(tmp_path, salida=tmp_path / 'panel')
+    filas = sorted(filas_por_hipotesis(tmp_path / 'panel').values(), key=lambda f: f['puesto'])
+    assert sorted(f['color'] for f in filas[:8]) == list(range(1, 9))
+    assert [f['color'] for f in filas[8:]] == [None] * 12
+
+
+def test_con_menos_de_8_todas_llevan_color(tmp_path):
+    muchas(tmp_path, 3)
+    pn.armar(tmp_path, salida=tmp_path / 'panel')
+    assert sorted(f['color'] for f in filas_por_hipotesis(tmp_path / 'panel').values()) == [1, 2, 3]
+
+
+def test_si_entra_una_mejor_que_la_8a_la_8a_pasa_a_gris_y_la_nueva_toma_su_color(tmp_path):
+    muchas(tmp_path, 10)
+    salida = tmp_path / 'panel'
+    pn.armar(tmp_path, salida=salida)
+    antes = filas_por_hipotesis(salida)
+    octava = next(h for h, f in antes.items() if f['puesto'] == 8)
+    guardar(tmp_path, 'H010', 3000 + 4.5 * 10 * np.arange(HORAS))   # entre la 6.ª y la 5.ª: mejor que la 8.ª
+    pn.armar(tmp_path, salida=salida)
+    despues = filas_por_hipotesis(salida)
+    assert despues['H010']['puesto'] < antes[octava]['puesto'] and despues['H010']['puesto'] <= 8
+    assert despues[octava]['color'] is None and despues['H010']['color'] == antes[octava]['color']
+    for h, f in antes.items():
+        if h != octava and f['color']:
+            assert despues[h]['color'] == f['color'], f'{h} conserva su color aunque cambie su puesto'
+    assert sorted(f['color'] for f in despues.values() if f['color']) == list(range(1, 9))
+
+
+def test_los_colores_no_saltan_cuando_cambia_el_orden_entre_las_8(tmp_path):
+    muchas(tmp_path, 8)
+    salida = tmp_path / 'panel'
+    pn.armar(tmp_path, salida=salida)
+    antes = {h: f['color'] for h, f in filas_por_hipotesis(salida).items()}
+    guardar(tmp_path, 'H008', 3000 + 100 * np.arange(HORAS))   # la mejor de todas: la 8.ª de antes sale
+    pn.armar(tmp_path, salida=salida)
+    despues = filas_por_hipotesis(salida)
+    assert despues['H008']['puesto'] == 1
+    assert all(despues[h]['color'] == c for h, c in antes.items() if despues[h]['color'])
+
+
+def test_una_cuenta_quemada_va_al_final_y_sin_color_si_hay_8_mejores(tmp_path):
+    muchas(tmp_path, 9)
+    guardar(tmp_path, 'H009', np.maximum(3000 - 40 * np.arange(HORAS), 0)[:300])
+    corrida = tmp_path / 'BTCUSD' / 'H009' / 'corrida.json'
+    datos = json.loads(corrida.read_text(encoding='utf-8'))
+    datos['ts_quemado'] = '2022-01-08 00:00:00'
+    corrida.write_text(json.dumps(datos), encoding='utf-8')
+    pn.armar(tmp_path, salida=tmp_path / 'panel')
+    filas = filas_por_hipotesis(tmp_path / 'panel')
+    assert filas['H009']['quemada'] and filas['H009']['puesto'] == 10 and filas['H009']['color'] is None
+
+
+def test_los_colores_se_guardan_por_activo_y_no_se_pisan(tmp_path, monkeypatch):
+    monkeypatch.setitem(activos.FICHAS, 'ETHUSD', activos.FICHAS['BTCUSD'])
+    muchas(tmp_path, 3)
+    t = np.arange(HORAS)
+    guardar(tmp_path, 'H000', 3000 + t, activo='ETHUSD')
+    (tmp_path / 'ETHUSD' / 'memoria.json').write_text(json.dumps({'criterio': 3, 'hipotesis': {}}), encoding='utf-8')
+    salida = tmp_path / 'panel'
+    pn.armar(tmp_path, salida=salida)
+    estado = json.loads((salida / pn.ARCHIVO_COLORES).read_text(encoding='utf-8'))
+    assert set(estado) == {'BTCUSD', 'ETHUSD'} and estado['ETHUSD'] == {'H000': 1}
+    pn.armar(tmp_path, lista=['ETHUSD'], salida=salida)
+    assert json.loads((salida / pn.ARCHIVO_COLORES).read_text(encoding='utf-8')) == estado
+
+
+def test_asignar_colores_conserva_lo_previo_y_reparte_los_libres_por_puesto():
+    previo = {'A': 3, 'B': 1, 'X': 2}
+    nuevo = pn.asignar_colores(['A', 'N', 'B', 'M'], previo)
+    assert nuevo == {'A': 3, 'B': 1, 'N': 2, 'M': 4}
+    assert pn.asignar_colores(['A', 'B'], {}) == {'A': 1, 'B': 2}
+    assert len(pn.asignar_colores([f'H{i}' for i in range(12)], {})) == 8

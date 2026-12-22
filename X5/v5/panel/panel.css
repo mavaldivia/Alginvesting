@@ -14,7 +14,6 @@
   --s1: #257de0; --s2: #f47230; --s3: #00b894; --s4: #f2a600;
   --s5: #ee7fac; --s6: #008a17; --s7: #6a4ce2; --s8: #ec4647;
   --gris: #9a9fa6;
-  --x-s: 62%; --x-l: 46%;  /* tonos extra (`colorDe`): saturación y luminosidad */
   --bueno: #0b7a1c;
   --malo: #b3261e;
   --f-texto: 'IBM Plex Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
@@ -34,7 +33,6 @@
     --s1: #338ced; --s2: #e76624; --s3: #00a888; --s4: #d28e05;
     --s5: #e24d8b; --s6: #0aac23; --s7: #9887ef; --s8: #eb6263;
     --gris: #70757c;
-  --x-s: 70%; --x-l: 64%;
     --bueno: #4cc25e;
     --malo: #f08a84;
   }
@@ -53,7 +51,6 @@
   --s1: #338ced; --s2: #e76624; --s3: #00a888; --s4: #d28e05;
   --s5: #e24d8b; --s6: #0aac23; --s7: #9887ef; --s8: #eb6263;
   --gris: #70757c;
-  --x-s: 70%; --x-l: 64%;
   --bueno: #4cc25e;
   --malo: #f08a84;
 }
@@ -131,6 +128,13 @@ select { min-width: 140px; }
 .chip[aria-pressed="true"] { background: var(--hover); border-color: var(--fg2); font-weight: 500; }
 .chip[aria-pressed="false"] { color: var(--fg2); }
 .chip:hover { background: var(--hover); }
+.otros { margin-top: 10px; }
+.otros summary { cursor: pointer; font-size: 14px; color: var(--fg2); padding: 6px 0; min-height: 34px; display: flex; align-items: center; }
+.otros summary::-webkit-details-marker { display: none; }
+.otros summary::before { content: '▸'; display: inline-block; width: 18px; font-size: 15px; }
+.otros[open] summary::before { content: '▾'; }
+.otros summary:focus-visible { outline: 2px solid var(--s1); outline-offset: 2px; }
+.otros .chips { margin-top: 6px; }
 .llave { width: 14px; height: 4px; border-radius: 2px; flex: none; }
 .chip[aria-pressed="false"] .llave { opacity: 0.35; }
 button:focus-visible, select:focus-visible, svg:focus-visible, .fila-tabla:focus-visible {
@@ -176,6 +180,10 @@ button:focus-visible, select:focus-visible, svg:focus-visible, .fila-tabla:focus
 .tip[hidden] { display: none; }
 .tip .fecha { color: var(--fg2); margin-bottom: 4px; }
 .tip .fila-tip { display: flex; align-items: center; gap: 8px; line-height: 1.6; }
+.tip.con-otros { max-width: 330px; }
+.tip .tip-otros { display: grid; grid-template-columns: 1fr 1fr; column-gap: 14px; margin-top: 5px; padding-top: 5px; border-top: 1px solid var(--line); }
+.tip .fila-tip.otro { font-size: 12px; line-height: 1.45; gap: 6px; }
+.tip .fila-tip.otro .tip-valor { font-weight: 400; color: var(--fg2); }
 .tip .tip-llave { width: 12px; height: 3px; border-radius: 2px; flex: none; }
 .tip .tip-valor { font-weight: 600; color: var(--fg); }
 .tip .tip-nombre { color: var(--fg2); margin-left: auto; }
