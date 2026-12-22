@@ -23,11 +23,8 @@
 > **Pruebas de aceptación**: PA1 a PA5 son los cinco puntos del apartado 8 del encargo, en orden.
 > **Orden por dependencias (2026-12-20, Mauricio)**: los ítems van en una sola lista secuencial, ordenada por sus `[dep: ...]`, con lo que construye el loop (D) lo más arriba que las dependencias permiten. Antes había dos bloques (el loop primero y lo que lo rodea después), pero `[X5V5-D2]` pide `[X5V5-C2]` y `[X5V5-D4]` pide `[X5V5-E1]`, así que el panel (C1, C2) y E1 subieron hasta antes de lo que los necesita. Nada se quitó. **Celular al final (2026-12-21, Mauricio)**: la conexión del celular y su guía (`[X5V5-E1]`, `[X5V5-E2]`) pasaron al final de la Etapa 1. Mientras tanto los avisos del loop salen a la terminal y el resumen queda en `resumen.md`; `[X5V5-D4]` (hecho) y `[X5V5-G1]` ya no los esperan.
 
-**Orden de ejecución**: D4b → F1 → F2 → G1, después el celular (E1 → E2), la Etapa 2 (M1 → M2) y lo opcional (O1).
+**Orden de ejecución**: F1 → F2 → G1, después el celular (E1 → E2), la Etapa 2 (M1 → M2) y lo opcional (O1).
 
-- [ ] [NW] **[X5V5-D4b] `X5V5_ticks.py` con el reloj `Δ`**: `MotorSobreTicks.correr_ticks` llama a la política sin pasar por el reloj (se escribió antes de `[X5V5-A6]`), así que con una hipótesis que espera `actualiza` (de H015 en adelante) no recibe niveles y no compra nada. `X5/verificaciones_v5/D4/ticks_mejor.py` lo resuelve desde afuera con una envoltura de la política. Se verifica: con el reloj dentro de `correr_ticks`, H019 da en ticks lo mismo que la envoltura (-1.506 USD de enero a junio de 2026) y `tests/test_x5v5_ticks.py` sigue pasando. (I:5 C:2 H:4 → 2.24)
-  - Claude: aplicar el reloj dentro de `correr_ticks` (misma lógica que `Motor._politica`), agregar la prueba con un reloj y borrar la envoltura del script de D4. Toca un script `X5V5_*`: no lo hace el loop.
-  - Skills: egm: `lite` para el cambio. firecrawl: no aporta.
 - [ ] [NW] **[X5V5-F1] Sumar ETHUSD solo con sus datos**: un comando (`python scripts/X5V5_activos.py alta ETHUSD`) revisa los datos, propone los rangos escalando los de BTCUSD, crea su carpeta y memoria, deja lista su propia H_0 y lo muestra en el panel. Se verifica (PA5): no hay que cambiar código aparte de la ficha, y una falla provocada en ETHUSD no toca a BTCUSD. (I:9 C:3 H:9 → 3.00) [dep: X5V5-C2, X5V5-D3]
   - Claude: implementar el comando y correr H_0 a H_2 de ETHUSD.
   - Mauricio: ~~confirmar los datos de la ficha (los precios de ETHUSD ya están en el Mac)~~ pasó a revisión posterior (ver Estado).

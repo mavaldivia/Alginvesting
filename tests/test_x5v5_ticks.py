@@ -145,6 +145,48 @@ def test_cambiar_los_ticks_posteriores_no_mueve_lo_que_vio_la_politica():
                (b.ts, b.precio, b.minimo, b.maximo, b.valor, b.balance, b.n_oa, b.n_oe)
 
 
+# ─── El reloj Δ ──────────────────────────────────────────────────────────────────────────────────
+# [X5V5-D4b] `correr_ticks` llamaba a la política sin pasar por el reloj: con una política que espera `actualiza` (de
+# H015 en adelante) nunca recibía niveles y no compraba nada.
+
+def con_reloj(clase, politica, delta_h, tope=0.3):
+    sim = clase([], params(3.0, 200.0, tope), None, politica, reloj=m.Reloj(delta_h))
+    sim.sembrar(60000.0, 59000.0, 61000.0)
+    return sim
+
+
+def niveles_cerca(e, n=40, frac=0.03):
+    return m.Ajuste(niveles=np.linspace(e.precio * (1 - frac), e.precio * (1 + frac / 2), n).tolist())
+
+
+def espera_actualiza(e):
+    return niveles_cerca(e) if e.actualiza else None
+
+
+def siempre_da_niveles(e):
+    return niveles_cerca(e)
+
+
+@pytest.mark.parametrize('politica', [espera_actualiza, siempre_da_niveles])
+def test_con_reloj_los_niveles_se_regeneran_cada_delta_horas_en_ticks_igual_que_en_minutos(politica):
+    velas, fechas, bid = ticks_sinteticos(60, 1)
+    sim_t, sim_m = (con_reloj(clase, politica, 12) for clase in (t.MotorSobreTicks, m.Motor))
+    sim_t.correr_ticks(velas, fechas, bid)
+    sim_m.correr(velas)
+    efectivas = [a['ts_efectiva'] for a in sim_t.actualizaciones]
+    assert efectivas == [velas.index[0] + pd.Timedelta(hours=12 * k) for k in range(5)]
+    assert sim_t.actualizaciones == sim_m.actualizaciones
+    assert len(sim_t.operaciones) > 3, 'con niveles de las actualizaciones el motor tenía que comprar'
+
+
+def test_con_reloj_el_atajo_no_cambia_el_resultado():
+    velas, fechas, bid = ticks_sinteticos(60, 2)
+    con, sin = (con_reloj(t.MotorSobreTicks, espera_actualiza, 12) for _ in range(2))
+    res = [con.correr_ticks(velas, fechas, bid, atajo=True), sin.correr_ticks(velas, fechas, bid, atajo=False)]
+    assert len(sin.operaciones) > 3, 'la prueba no operó lo suficiente para decir algo'
+    assert firma(con, res[0]) == firma(sin, res[1])
+
+
 # ─── Hipótesis de prueba ─────────────────────────────────────────────────────────────────────────
 
 def estado(ts, niveles=(), precio=60000.0, minimo=50000.0, maximo=70000.0):

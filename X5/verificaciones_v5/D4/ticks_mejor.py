@@ -4,11 +4,9 @@ ticks_mejor.py (`[X5V5-D4]`)
 ¿La mejor hipótesis de BTCUSD se sostiene contra ticks? Corre hipótesis ya guardadas, con el motor de minutos (como las
 corre el loop) y con el de ticks (`X5V5_ticks.MotorSobreTicks`), mes a mes dentro de los ticks (desde 2026-01-01) y antes
 del tramo reservado. A diferencia de `X5V5_ticks.comparar`, respeta el `Reloj` de la hipótesis, porque las hipótesis de
-H015 en adelante regeneran sus niveles solo cuando el reloj lo dice. `MotorSobreTicks.correr_ticks` llama a la política
-sin pasar por el reloj (se escribió antes de `[X5V5-A6]`), así que con una política que espera `actualiza` nunca recibe
-niveles y no opera. Aquí el reloj se aplica desde una envoltura de la política (`con_reloj`, la misma lógica de
-`Motor._politica`) y se valida contra el motor de minutos con su reloj propio: tienen que dar lo mismo. No abre `reservado/` ni mira precios
-desde el 2026-06-19 (`X5V5_ticks.periodos` corta ahí).
+H015 en adelante regeneran sus niveles solo cuando el reloj lo dice. Los dos motores reciben el mismo `Reloj` (desde
+`[X5V5-D4b]` `MotorSobreTicks.correr_ticks` pasa por `Motor._politica`, antes necesitaba una envoltura de la política).
+No abre `reservado/` ni mira precios desde el 2026-06-19 (`X5V5_ticks.periodos` corta ahí).
 
 Uso (desde la raíz del proyecto):
     caffeinate -i python X5/verificaciones_v5/D4/ticks_mejor.py --desde 2026-01 --hasta 2026-06
@@ -17,7 +15,6 @@ Uso (desde la raíz del proyecto):
 import argparse
 import sys
 import time
-from dataclasses import replace
 from pathlib import Path
 
 import pandas as pd
@@ -48,32 +45,14 @@ def valores_de(cargada: hip.Cargada, v: dict | None) -> hip.Combinacion:
                            d=None, semilla=reglas['d'].get('semilla'))
 
 
-def con_reloj(politica, reloj: motor.Reloj):
-    """Lo que hace `Motor._politica` con el reloj, como envoltura de la política: marca `actualiza`, descarta los niveles
-    cuando no toca y anota la actualización."""
-    def envuelta(estado):
-        toca = reloj.toca(estado.ts)
-        ajuste = politica(replace(estado, actualiza=toca))
-        if ajuste is None or ajuste.niveles is None:
-            return ajuste
-        if not toca:
-            return replace(ajuste, niveles=None)
-        reloj.actualizar(estado.ts, ajuste.delta_h)
-        return ajuste
-    return envuelta
-
-
-def armar(motor_cls, cargada, valores, datos: tk.Datos, ini: pd.Timestamp, envolver: bool = False):
+def armar(motor_cls, cargada, valores, datos: tk.Datos, ini: pd.Timestamp):
     decl = hip.fijar(cargada.declaracion, valores)
     reglas = decl['reglas']
     params = r.construir_params(datos.activo, reglas['a']['inicial'], reglas['factor_b']['inicial'],
                                 reglas['perdida_max']['inicial'], correr.tope_de(decl['nivel_riesgo']))
     reloj = motor.Reloj(reglas['delta_h']['inicial'])
     politica = hip.vigilar(hip.politica_de(cargada, valores), decl)
-    if envolver:
-        m = motor_cls([], params, datos.minutos, con_reloj(politica, reloj), None, None)
-    else:
-        m = motor_cls([], params, datos.minutos, politica, None, reloj)
+    m = motor_cls([], params, datos.minutos, politica, None, reloj)
     previo = datos.h1[(datos.h1.index >= pd.Timestamp(datos.ficha.inicio)) & (datos.h1.index < ini)]
     m.sembrar(float(previo['Close'].iloc[-1]), float(previo['Low'].min()), float(previo['High'].max()))
     return m
@@ -98,9 +77,7 @@ def main():
             valores = valores_de(cargada, v)
             fila = {'mes': mes, 'caso': nombre, 'velas': len(velas), 'ticks': len(bid)}
             for modo, f in (('minutos', lambda: armar(motor.Motor, cargada, valores, datos, ini).correr(velas)),
-                            ('minutos_envuelto', lambda: armar(motor.Motor, cargada, valores, datos, ini, True
-                                                               ).correr(velas)),
-                            ('ticks', lambda: armar(tk.MotorSobreTicks, cargada, valores, datos, ini, True
+                            ('ticks', lambda: armar(tk.MotorSobreTicks, cargada, valores, datos, ini
                                                     ).correr_ticks(velas, fechas, bid))):
                 t0 = time.time()
                 res = f()
@@ -108,8 +85,7 @@ def main():
                              f'cerradas_{modo}': int(res['operaciones']['ts_cierre'].notna().sum()),
                              f'quemada_{modo}': res['ts_quemado'] is not None, f'seg_{modo}': round(time.time() - t0)})
             filas.append(fila)
-            igual = abs(fila['resultado_minutos'] - fila['resultado_minutos_envuelto']) < 1e-6
-            print(f'  {mes} {nombre:<16} {"envoltura igual" if igual else "ENVOLTURA DISTINTA"}  minutos {fila["resultado_minutos"]:>9.1f}  ticks {fila["resultado_ticks"]:>9.1f}  '
+            print(f'  {mes} {nombre:<16} minutos {fila["resultado_minutos"]:>9.1f}  ticks {fila["resultado_ticks"]:>9.1f}  '
                   f'dif {fila["resultado_minutos"] - fila["resultado_ticks"]:>+8.1f}  cerradas {fila["cerradas_minutos"]}/'
                   f'{fila["cerradas_ticks"]}  ({fila["seg_minutos"]} s y {fila["seg_ticks"]} s)', flush=True)
             pd.DataFrame(filas).to_csv(args.salida, index=False)

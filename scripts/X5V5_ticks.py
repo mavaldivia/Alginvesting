@@ -52,7 +52,8 @@ PROCESOS = 4  # con 5 años de minutos cada proceso ocupa cerca de 1 GB
 
 class MotorSobreTicks(Motor):
     """El `Motor` operando sobre ticks. Cada hora llama a la política con el mismo `Estado` que en minutos (sale de las
-    velas H1, no de los ticks), recorre los ticks de esa hora y la anota igual.
+    velas H1, no de los ticks) y con su mismo reloj `Δ` si el motor lo tiene, recorre los ticks de esa hora y la anota
+    igual.
 
     Donde faltan ticks se sube de nivel con la misma regla (hora > minuto > ticks): una hora sin ticks la procesa el motor
     de minutos (minutos solo si el orden dentro de la hora cambia el resultado y los hay; si no, la vela H1), y un
@@ -115,7 +116,7 @@ class MotorSobreTicks(Motor):
         ultimo = float(bid[0]) if len(bid) else float(columnas[0][0])  # último precio visto
         for ts, i, f, (o, h, l, c) in zip(velas.index, ini, fin, columnas):
             if self.politica is not None:
-                self._aplicar(self.politica(self._estado(ts)), ts, o)
+                self._politica(ts, o)  # con el reloj `Δ` del motor, igual que en `Motor.vela`
             if i < f:
                 if self._maximo_previo is None or o > self._maximo_previo:
                     self._decidir(o, o)
