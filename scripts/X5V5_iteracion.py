@@ -136,13 +136,15 @@ def _panel(activo: str, destino: Path) -> list:
         panel.armar(destino)
     except Exception as e:   # noqa: BLE001 -- el panel no frena el loop: queda con lo anterior y se reintenta en la próxima
         return [f'Panel: no se pudo armar ({type(e).__name__}: {e}); queda con lo anterior.']
+    viejos = panel.activos_conservados()
+    avisos = [f'Panel: {", ".join(viejos)} muestra lo de la vuelta anterior (sus corridas no se pudieron leer); no está al día.'] if viejos else []
     archivos = panel.archivos_aprendizaje()
     pend = panel.pendientes(archivos, panel.SALIDA / 'publicacion.json')
     if not pend:
-        return ['Panel: al día.']
-    return [f'Panel: falta publicar {len(pend)} archivo(s) en {panel.SLUG_PANEL}. publish_files, modo patch, estos files:',
-            json.dumps([{'as': a, 'path': str(archivos[a])} for a in pend], ensure_ascii=False),
-            'Después: python scripts/X5V5_panel.py publicado --version <la que devuelva>']
+        return avisos or ['Panel: al día.']
+    return avisos + [f'Panel: falta publicar {len(pend)} archivo(s) en {panel.SLUG_PANEL}. publish_files, modo patch, estos files:',
+                     json.dumps([{'as': a, 'path': str(archivos[a])} for a in pend], ensure_ascii=False),
+                     'Después: python scripts/X5V5_panel.py publicado --version <la que devuelva>']
 
 
 def cerrar(activo: str, destino: Path = gc.CARPETA_X5_V5, carpeta_hipotesis: Path = gc.CARPETA_X5_V5_HIPOTESIS,

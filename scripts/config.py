@@ -34,6 +34,7 @@ CARPETA_LOGS_X1 = BASE_DIR / 'resources' / 'x1' / 'logs'
 CARPETA_FUNDAMENTALS = BASE_DIR / 'resources' / 'x2'
 CARPETA_X5_V4 = BASE_DIR / 'resources' / 'x5' / 'v4'    # una subcarpeta por (activo, semilla): X5V4_recolectar.py
 CARPETA_X5_V5_HIPOTESIS = BASE_DIR / 'X5' / 'v5' / 'hipotesis'    # {ACTIVO}/H000.py y sellos.json; en git: X5V5_hipotesis.py
+CARPETA_X5_V5_FICHAS = BASE_DIR / 'X5' / 'v5' / 'fichas'    # {ACTIVO}.json: ficha de un activo dado de alta con `X5V5_activos.py alta` (BTCUSD va en el código); en git (`[X5V5-F1]`)
 CARPETA_X5_V5 = BASE_DIR / 'resources' / 'x5' / 'v5'    # {ACTIVO}/{H}/ una carpeta por corrida y {ACTIVO}/errores/: X5V5_correr.py (fuera de git)
 CARPETA_X5_V5_VALIDACION = BASE_DIR / 'X5' / 'v5' / 'validacion'    # {ACTIVO}/{H}_c{n}_protocolo.json: reglas congeladas antes de abrir el tramo reservado; en git: X5V5_validar.py (`[X5V5-D6]`)
 X5V4_FECHA_INTOCABLE = '2026-04-01'   # `[X5V4-B4]`: iteraciones con `t` desde aquí son el examen final (se usa una sola vez); no se mueve al actualizar la historia

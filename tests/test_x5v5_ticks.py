@@ -339,3 +339,11 @@ def test_un_minuto_sin_ticks_y_sin_vela_m1_se_une_con_un_salto():
     res = _corrida_con_nivel_en_59000(velas, fechas, bid, minutos)
     assert res['minutos_sin_ticks'] == 0
     assert res['operaciones'].empty  # no hay nada que recorrer: el precio sigue en 60.000 antes y después
+
+
+def test_una_ficha_sin_ticks_desde_da_un_error_claro_y_con_desde_explicito_sigue_andando():
+    import dataclasses
+    ficha = dataclasses.replace(activos.ficha_de('BTCUSD'), ticks_desde='')
+    with pytest.raises(ValueError, match='ticks_desde'):
+        t.periodos(ficha)
+    assert [x[0] for x in t.periodos(ficha, '2026-03', '2026-04')] == ['2026-03', '2026-04']

@@ -483,3 +483,165 @@ def test_asignar_colores_conserva_lo_previo_y_reparte_los_libres_por_puesto():
     assert nuevo == {'A': 3, 'B': 1, 'N': 2, 'M': 4}
     assert pn.asignar_colores(['A', 'B'], {}) == {'A': 1, 'B': 2}
     assert len(pn.asignar_colores([f'H{i}' for i in range(12)], {})) == 8
+
+
+# ─── [X5V5-F1] Un activo roto no toca a los demás (PA5) ───────────────────────────
+
+@pytest.fixture
+def dos_activos(tmp_path, monkeypatch):
+    """BTCUSD y ETHUSD con corridas guardadas; ETHUSD usa la ficha de BTCUSD para no depender de la del repositorio."""
+    monkeypatch.setitem(activos.FICHAS, 'ETHUSD', activos.FICHAS['BTCUSD'])
+    t = np.arange(HORAS)
+    origen = tmp_path / 'origen'
+    guardar(origen, 'H000', 3000 + 2 * t, activo='BTCUSD')
+    guardar(origen, 'H000', 3000 + 1 * t, activo='ETHUSD')
+    return origen, tmp_path / 'panel'
+
+
+def _sin_avisos(meta: dict) -> dict:
+    return {k: v for k, v in meta.items() if k != 'avisos'}
+
+
+def _filas(salida: Path, activo: str) -> list:
+    return [h['hipotesis'] for h in leer(salida, 'hipotesis.json') if h['activo'] == activo]
+
+
+def test_un_activo_con_la_memoria_rota_no_frena_el_panel_de_los_otros(dos_activos, capsys):
+    origen, salida = dos_activos
+    pn.armar(origen, salida=salida)
+    guardar(origen, 'H001', 3000 + 3 * np.arange(HORAS), activo='BTCUSD')
+    (origen / 'ETHUSD' / 'memoria.json').write_text('{ no es json', encoding='utf-8')
+    pn.armar(origen, salida=salida)
+    assert _filas(salida, 'BTCUSD') == ['H000', 'H001']
+    assert 'AVISO ETHUSD' in capsys.readouterr().err
+
+
+def test_el_activo_roto_queda_con_lo_anterior_y_no_desaparece_del_panel(dos_activos):
+    origen, salida = dos_activos
+    pn.armar(origen, salida=salida)
+    antes = {k: [x for x in (leer(salida, 'hipotesis.json') if k == 'h' else leer(salida, 'curvas.json')) if x['activo'] == 'ETHUSD']
+             for k in ('h', 'c')}
+    meta_antes = next(a for a in leer(salida, 'meta.json')['activos'] if a['activo'] == 'ETHUSD')
+    guardar(origen, 'H001', 3000 + 3 * np.arange(HORAS), activo='BTCUSD')
+    (origen / 'ETHUSD' / 'memoria.json').write_text('{ no es json', encoding='utf-8')
+    pn.armar(origen, salida=salida)
+    assert [a['activo'] for a in leer(salida, 'meta.json')['activos']] == ['BTCUSD', 'ETHUSD']
+    meta_ahora = next(a for a in leer(salida, 'meta.json')['activos'] if a['activo'] == 'ETHUSD')
+    assert _sin_avisos(meta_ahora) == _sin_avisos(meta_antes)
+    assert [x['hipotesis'] for x in meta_ahora['avisos']] == [pn.MARCA_CONSERVADO]
+    assert [h for h in leer(salida, 'hipotesis.json') if h['activo'] == 'ETHUSD'] == antes['h']
+    assert [c for c in leer(salida, 'curvas.json') if c['activo'] == 'ETHUSD'] == antes['c']
+
+
+def test_un_activo_sin_ficha_tampoco_frena_a_los_otros(dos_activos, monkeypatch):
+    origen, salida = dos_activos
+    monkeypatch.delitem(activos.FICHAS, 'ETHUSD')
+    monkeypatch.setattr(activos.gc, 'CARPETA_X5_V5_FICHAS', salida / 'sin_fichas')
+    pn.armar(origen, salida=salida)
+    assert _filas(salida, 'BTCUSD') == ['H000'] and _filas(salida, 'ETHUSD') == []
+
+
+def test_arreglado_el_activo_vuelve_a_entrar_en_la_siguiente_vuelta(dos_activos):
+    origen, salida = dos_activos
+    pn.armar(origen, salida=salida)
+    (origen / 'ETHUSD' / 'memoria.json').write_text('{ no es json', encoding='utf-8')
+    pn.armar(origen, salida=salida)
+    guardar(origen, 'H001', 3000 + 5 * np.arange(HORAS), activo='ETHUSD')
+    (origen / 'ETHUSD' / 'memoria.json').write_text('{}', encoding='utf-8')
+    pn.armar(origen, salida=salida)
+    assert _filas(salida, 'ETHUSD') == ['H000', 'H001']
+
+
+# ─── [X5V5-F1b] Un activo sin corridas legibles queda con lo anterior ──────────────
+
+def _romper_corridas(origen: Path, activo: str) -> None:
+    for curva in (origen / activo).glob('H*/curva.parquet'):
+        curva.write_bytes(b'basura')
+
+
+def test_si_todas_las_corridas_de_un_activo_son_ilegibles_queda_con_lo_anterior_y_avisa(dos_activos, capsys):
+    origen, salida = dos_activos
+    pn.armar(origen, salida=salida)
+    meta_antes = next(a for a in leer(salida, 'meta.json')['activos'] if a['activo'] == 'ETHUSD')
+    filas_antes = [h for h in leer(salida, 'hipotesis.json') if h['activo'] == 'ETHUSD']
+    curvas_antes = [c for c in leer(salida, 'curvas.json') if c['activo'] == 'ETHUSD']
+    guardar(origen, 'H001', 3000 + 3 * np.arange(HORAS), activo='BTCUSD')
+    _romper_corridas(origen, 'ETHUSD')
+    capsys.readouterr()
+    pn.armar(origen, salida=salida)
+    assert [a['activo'] for a in leer(salida, 'meta.json')['activos']] == ['BTCUSD', 'ETHUSD']
+    meta_ahora = next(a for a in leer(salida, 'meta.json')['activos'] if a['activo'] == 'ETHUSD')
+    assert _sin_avisos(meta_ahora) == _sin_avisos(meta_antes)
+    assert [x['hipotesis'] for x in meta_ahora['avisos']] == [pn.MARCA_CONSERVADO]
+    assert [h for h in leer(salida, 'hipotesis.json') if h['activo'] == 'ETHUSD'] == filas_antes
+    assert [c for c in leer(salida, 'curvas.json') if c['activo'] == 'ETHUSD'] == curvas_antes
+    assert _filas(salida, 'BTCUSD') == ['H000', 'H001']
+    err = capsys.readouterr().err
+    assert 'AVISO ETHUSD: ninguna de sus corridas se pudo leer; queda con lo anterior' in err
+
+
+def test_un_activo_sin_ninguna_corrida_se_descarta_aunque_tuviera_datos_previos(dos_activos, capsys):
+    import shutil
+    origen, salida = dos_activos
+    pn.armar(origen, salida=salida)
+    shutil.rmtree(origen / 'ETHUSD')
+    capsys.readouterr()
+    pn.armar(origen, lista=['BTCUSD', 'ETHUSD'], salida=salida)
+    assert [a['activo'] for a in leer(salida, 'meta.json')['activos']] == ['BTCUSD']
+    assert _filas(salida, 'ETHUSD') == []
+    assert 'queda con lo anterior' not in capsys.readouterr().err
+
+
+def test_un_activo_con_corridas_ilegibles_desde_la_primera_vuelta_queda_fuera_del_panel(dos_activos, capsys):
+    origen, salida = dos_activos
+    _romper_corridas(origen, 'ETHUSD')
+    pn.armar(origen, salida=salida)
+    assert [a['activo'] for a in leer(salida, 'meta.json')['activos']] == ['BTCUSD']
+    assert 'AVISO ETHUSD: ninguna de sus corridas se pudo leer; sin datos previos, queda fuera del panel' in capsys.readouterr().err
+
+
+def test_el_aviso_de_una_excepcion_dice_si_queda_con_lo_anterior_o_fuera(dos_activos, capsys):
+    origen, salida = dos_activos
+    memoria = origen / 'ETHUSD' / 'memoria.json'
+    memoria.write_text('{ no es json', encoding='utf-8')
+    pn.armar(origen, salida=salida)
+    assert 'sin datos previos, queda fuera del panel' in capsys.readouterr().err
+    memoria.write_text('{}', encoding='utf-8')
+    pn.armar(origen, salida=salida)
+    assert _filas(salida, 'ETHUSD') == ['H000']
+    memoria.write_text('{ no es json', encoding='utf-8')
+    capsys.readouterr()
+    pn.armar(origen, salida=salida)
+    assert 'queda con lo anterior' in capsys.readouterr().err
+
+
+def test_el_activo_conservado_queda_marcado_una_sola_vez_y_la_marca_sale_al_recuperarse(dos_activos):
+    import shutil
+    origen, salida = dos_activos
+    pn.armar(origen, salida=salida)
+    assert pn.activos_conservados(salida) == []
+    _romper_corridas(origen, 'ETHUSD')
+    pn.armar(origen, salida=salida)
+    primera = (salida / 'datos' / 'meta.json').read_bytes()
+    pn.armar(origen, salida=salida)
+    pn.armar(origen, salida=salida)
+    meta = next(a for a in leer(salida, 'meta.json')['activos'] if a['activo'] == 'ETHUSD')
+    assert [x['hipotesis'] for x in meta['avisos']] == [pn.MARCA_CONSERVADO]
+    assert pn.activos_conservados(salida) == ['ETHUSD']
+    assert (salida / 'datos' / 'meta.json').read_bytes() == primera    # estable: no se reescribe ni queda por publicar
+    shutil.rmtree(origen / 'ETHUSD' / 'H000')
+    guardar(origen, 'H000', 3000 + 1 * np.arange(HORAS), activo='ETHUSD')
+    pn.armar(origen, salida=salida)
+    assert pn.activos_conservados(salida) == []
+    assert next(a for a in leer(salida, 'meta.json')['activos'] if a['activo'] == 'ETHUSD')['avisos'] == []
+
+
+def test_con_las_filas_anteriores_ilegibles_el_activo_roto_cuenta_como_sin_datos_previos(dos_activos, capsys):
+    origen, salida = dos_activos
+    pn.armar(origen, salida=salida)
+    (salida / 'datos' / 'hipotesis.json').write_text('{ no es json', encoding='utf-8')
+    _romper_corridas(origen, 'ETHUSD')
+    capsys.readouterr()
+    pn.armar(origen, salida=salida)
+    assert [a['activo'] for a in leer(salida, 'meta.json')['activos']] == ['BTCUSD']
+    assert 'sin datos previos, queda fuera del panel' in capsys.readouterr().err

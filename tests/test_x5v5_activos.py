@@ -171,3 +171,277 @@ def test_main_revisar_imprime_corte_y_reserva(datos, monkeypatch, capsys):
     assert a.main(['revisar', 'BTCUSD']) == 0
     salida = capsys.readouterr().out
     assert '2026-06-20 23:00:00' in salida and 'reservado desde 2026-06-19' in salida and 'Sin avisos.' in salida
+
+
+# ─── [X5V5-F1] Alta de un activo ─────────────────────────────────────────────
+
+import json  # noqa: E402
+
+import config as gc  # noqa: E402
+import X5V5_hipotesis as hip  # noqa: E402
+import X5V5_memoria as memoria  # noqa: E402
+
+H1_ALTA = pd.date_range('2026-05-01 00:00', '2026-06-20 23:00', freq='h')
+M1_ALTA = pd.date_range('2026-06-17 00:00', '2026-06-20 23:59', freq='min')
+
+
+@pytest.fixture
+def mundo(tmp_path, monkeypatch):
+    """Datos de BTCUSD y ETHUSD y carpetas de ficha, hipótesis y memoria propias de la prueba."""
+    h1, m1 = tmp_path / 'Data', tmp_path / 'Data_minuto'
+    for activo, base in (('BTCUSD', 50000.0), ('ETHUSD', 3000.0)):
+        _escribir(h1, m1, _velas(H1_ALTA).assign(Open=lambda d: d['Open'] * base / 50000, High=lambda d: d['High'] * base / 50000,
+                                                  Low=lambda d: d['Low'] * base / 50000, Close=lambda d: d['Close'] * base / 50000),
+                  _velas(M1_ALTA).assign(Open=lambda d: d['Open'] * base / 50000, High=lambda d: d['High'] * base / 50000,
+                                         Low=lambda d: d['Low'] * base / 50000, Close=lambda d: d['Close'] * base / 50000), activo)
+    monkeypatch.setattr(gc, 'CARPETA_X5_V5_FICHAS', tmp_path / 'fichas')
+    monkeypatch.setattr(gc, 'CARPETA_DATA_TICKS', tmp_path / 'ticks')
+
+    class Mundo:
+        pass
+
+    m = Mundo()
+    m.h1, m.m1, m.hipotesis, m.destino = h1, m1, tmp_path / 'hipotesis', tmp_path / 'v5'
+    m.ticks = tmp_path / 'ticks'
+    alta_real = a.alta
+    m.alta = lambda activo='ETHUSD': alta_real(activo, m.h1, m.m1, m.destino, m.hipotesis)
+    return m
+
+
+def test_alta_deja_ficha_h000_y_memoria_y_la_ficha_se_lee_de_vuelta(mundo):
+    r = mundo.alta()
+    assert r['ruta_ficha'].exists() and r['h0'].exists() and r['memoria'].exists()
+    f = a.ficha_de('ETHUSD')
+    assert f == r['ficha'] and f.propuesta and f.opera == '24/7'
+    assert f.rangos['A_RANGO'] == (0.45, 9.0)
+    assert isinstance(f.promedios_criterio, tuple) and a.ficha_de('BTCUSD') is a.FICHAS['BTCUSD']
+    assert 'ETHUSD' in a.fichas_conocidas()
+    assert memoria.abrir('ETHUSD', mundo.destino)['activo'] == 'ETHUSD'
+
+
+def test_h000_del_alta_es_la_receta_de_la_demo_y_pasa_la_revision(mundo):
+    mundo.alta()
+    assert hip.revisar('ETHUSD', 'H000', mundo.hipotesis) == []
+    d = hip.cargar('ETHUSD', 'H000', mundo.hipotesis).declaracion
+    assert d['nivel_riesgo'] == gc.NIVEL_RIESGO_ACTIVO['ETHUSD']
+    inicial = {k: v['inicial'] for k, v in d['reglas'].items() if k != 'd'}
+    assert inicial == {'n': gc.n_sizes_ejecucion['ETHUSD'], 'a': gc.A['ETHUSD'], 'factor_b': gc.B['ETHUSD'] / gc.A['ETHUSD'],
+                       'perdida_max': gc.PERDIDA_MAX['ETHUSD'], 'delta_h': 24.0}
+
+
+def test_si_la_demo_queda_fuera_del_rango_propuesto_el_rango_la_incluye_y_lo_dice(mundo):
+    f = mundo.alta()['ficha']
+    # La pérdida máxima de la demo de ETHUSD (200) pasa el 190 de `POR_ACTIVO`.
+    assert f.rangos['PERDIDA_MAX_RANGO'] == (70.0, float(gc.PERDIDA_MAX['ETHUSD']))
+    assert 'Se amplió' in f.notas['rangos'] and 'pérdida máxima (demo 200)' in f.notas['rangos']
+
+
+def test_los_limites_de_la_hipotesis_salen_de_los_rangos_de_la_ficha(mundo):
+    mundo.alta()
+    lim = hip.limites_de('ETHUSD')
+    assert lim.perdida_max == (70.0, 200.0) and lim.a == (1.35, 9.0) and lim.nivel_riesgo == 0
+    assert hip.limites_de('BTCUSD').perdida_max == (150.0, 400.0)
+
+
+def test_la_ficha_propuesta_dice_de_donde_sale_cada_numero(mundo):
+    f = mundo.alta()['ficha']
+    for clave in ('rangos', 'ticks_desde', 'a_minimo', 'spread_compra_usd', 'nivel_riesgo', 'pesos'):
+        assert f.notas[clave]
+    assert f.ticks_desde == '' and 'Sin ticks' in f.notas['ticks_desde']
+    assert f.a_minimo == pytest.approx(3.0 * 0.45) and f.spread_compra_usd == pytest.approx(4.48 * 0.45, abs=0.01)
+    assert (f.peso_valor, f.peso_caida, f.peso_error) == (a.FICHAS['BTCUSD'].peso_valor, a.FICHAS['BTCUSD'].peso_caida,
+                                                           a.FICHAS['BTCUSD'].peso_error)
+    assert f.inicio == a.FICHAS['BTCUSD'].inicio and f.reservado_desde == a.FICHAS['BTCUSD'].reservado_desde
+
+
+def test_alta_no_pisa_una_ficha_existente(mundo):
+    mundo.alta()
+    antes = a.ruta_ficha('ETHUSD').read_text(encoding='utf-8')
+    with pytest.raises(FileExistsError, match='ya tiene ficha'):
+        mundo.alta()
+    with pytest.raises(FileExistsError, match='ya tiene ficha'):
+        mundo.alta('BTCUSD')
+    assert a.ruta_ficha('ETHUSD').read_text(encoding='utf-8') == antes
+
+
+def test_si_algo_falla_no_queda_ni_la_ficha_ni_h000_ni_la_memoria(mundo, monkeypatch):
+    monkeypatch.setattr(hip, 'revisar', lambda *args, **kw: ['algo no calza'])
+    with pytest.raises(hip.HipotesisInvalida, match='algo no calza'):
+        mundo.alta()
+    assert not a.ruta_ficha('ETHUSD').exists() and not hip.ruta_de('ETHUSD', 'H000', mundo.hipotesis).exists()
+    assert not memoria.ruta_de('ETHUSD', mundo.destino).exists()
+    with pytest.raises(KeyError):
+        a.ficha_de('ETHUSD')
+
+
+def test_un_activo_sin_datos_o_sin_config_falla_sin_escribir_nada(mundo):
+    (mundo.m1 / 'ETHUSD.parquet').unlink()
+    with pytest.raises(FileNotFoundError):
+        mundo.alta()
+    with pytest.raises(KeyError, match='config.py'):
+        mundo.alta('ZZZUSD')
+    assert not a.ruta_ficha('ETHUSD').exists() and not (mundo.hipotesis / 'ETHUSD').exists()
+
+
+def test_alta_no_toca_nada_de_btcusd(mundo):
+    (mundo.hipotesis / 'BTCUSD').mkdir(parents=True)
+    (mundo.hipotesis / 'BTCUSD' / 'H000.py').write_text('# de BTCUSD\n', encoding='utf-8')
+    memoria.abrir('BTCUSD', mundo.destino)
+    antes = {p: p.read_bytes() for p in list(mundo.hipotesis.glob('BTCUSD/*')) + list(mundo.destino.glob('BTCUSD/*'))}
+    mundo.alta()
+    assert antes == {p: p.read_bytes() for p in antes}
+
+
+def test_sin_ficha_en_la_lista_el_error_dice_como_crearla():
+    with pytest.raises(KeyError, match='alta XYZ'):
+        a.ficha_de('XYZ')
+
+
+def test_main_alta_imprime_la_ficha_y_el_siguiente_paso(mundo, monkeypatch, capsys):
+    monkeypatch.setattr(a, 'alta', lambda activo: mundo.alta(activo))
+    assert a.main(['alta', 'ETHUSD']) == 0
+    salida = capsys.readouterr().out
+    assert 'ETHUSD: dado de alta' in salida and 'X5V5_iteracion.py --activo ETHUSD' in salida
+    assert a.main(['alta', 'ETHUSD']) == 1
+    assert 'ya tiene ficha' in capsys.readouterr().err
+
+
+_DATOS_REALES = Path(__file__).parent.parent / 'Data' / 'ETHUSD.parquet'
+
+
+@pytest.mark.skipif(not (_DATOS_REALES.exists() and (_DATOS_REALES.parent.parent / 'Data_minuto' / 'ETHUSD.parquet').exists()),
+                    reason='sin los datos reales de ETHUSD en este equipo')
+def test_la_escala_desde_btcusd_reproduce_los_rangos_de_eth_de_f4a(monkeypatch):
+    """Sin `POR_ACTIVO`, lo medido en los datos cae a menos de 15 % de lo que se propuso a mano en `[X5V4-F4a]`."""
+    import X5_sampleo_config as muestreo
+    propuesto = muestreo.POR_ACTIVO['ETHUSD']
+    monkeypatch.setattr(muestreo, 'POR_ACTIVO', {})
+    f = a.proponer('ETHUSD')
+    for clave in ('A_RANGO', 'PERDIDA_MAX_RANGO'):
+        for medido, a_mano in zip(f.rangos[clave], propuesto[clave]):
+            assert medido == pytest.approx(a_mano, rel=0.15), clave
+    assert 'Escalados desde BTCUSD' in f.notas['rangos']
+
+
+# ─── [X5V5-F1b] Deshacer del alta y aviso de ficha propuesta ───────────────────────
+
+def _falla_la_revision(monkeypatch):
+    monkeypatch.setattr(hip, 'revisar', lambda *args, **kw: ['algo no calza'])
+
+
+def test_un_alta_fallida_no_deja_las_carpetas_que_creo(mundo, monkeypatch):
+    _falla_la_revision(monkeypatch)
+    assert not (mundo.hipotesis / 'ETHUSD').exists() and not a.ruta_ficha('ETHUSD').parent.exists()
+    with pytest.raises(hip.HipotesisInvalida):
+        mundo.alta()
+    assert not (mundo.hipotesis / 'ETHUSD').exists() and not a.ruta_ficha('ETHUSD').parent.exists()
+
+
+def test_un_alta_fallida_no_borra_las_carpetas_que_ya_existian(mundo, monkeypatch):
+    _falla_la_revision(monkeypatch)
+    carpeta_h0, carpeta_ficha = mundo.hipotesis / 'ETHUSD', a.ruta_ficha('ETHUSD').parent
+    carpeta_h0.mkdir(parents=True)
+    carpeta_ficha.mkdir(parents=True)
+    with pytest.raises(hip.HipotesisInvalida):
+        mundo.alta()
+    assert carpeta_h0.is_dir() and carpeta_ficha.is_dir()
+    assert not a.ruta_ficha('ETHUSD').exists() and not (carpeta_h0 / 'H000.py').exists()
+
+
+def test_si_falla_la_escritura_de_la_ficha_no_queda_la_carpeta_nueva(mundo, monkeypatch):
+    escribir = Path.write_text
+
+    def falla(self, *args, **kw):
+        if self.name == 'ETHUSD.json':
+            raise OSError('disco lleno')
+        return escribir(self, *args, **kw)
+
+    monkeypatch.setattr(Path, 'write_text', falla)
+    with pytest.raises(OSError, match='disco lleno'):
+        mundo.alta()
+    assert not a.ruta_ficha('ETHUSD').parent.exists() and not (mundo.hipotesis / 'ETHUSD').exists()
+
+
+def test_el_deshacer_no_tapa_el_error_original_si_una_carpeta_nueva_no_queda_vacia(mundo, monkeypatch):
+    def revisar_y_ensuciar(*args, **kw):
+        (mundo.hipotesis / 'ETHUSD' / 'ajeno.txt').write_text('de otro', encoding='utf-8')
+        return ['algo no calza']
+
+    monkeypatch.setattr(hip, 'revisar', revisar_y_ensuciar)
+    with pytest.raises(hip.HipotesisInvalida, match='algo no calza'):
+        mundo.alta()
+    assert (mundo.hipotesis / 'ETHUSD' / 'ajeno.txt').exists()
+    assert not a.ruta_ficha('ETHUSD').exists() and not (mundo.hipotesis / 'ETHUSD' / 'H000.py').exists()
+
+
+def test_revisar_avisa_de_la_ficha_propuesta_y_btcusd_no(mundo, capsys):
+    mundo.alta()
+    propuesta, base = a.revisar('ETHUSD', mundo.h1, mundo.m1), a.revisar('BTCUSD', mundo.h1, mundo.m1)
+    assert propuesta['propuesta'] is True and base['propuesta'] is False
+    a.imprimir_revision(propuesta)
+    assert 'ficha propuesta, pendiente de revisión de Mauricio' in capsys.readouterr().out
+    a.imprimir_revision(base)
+    assert 'ficha propuesta' not in capsys.readouterr().out
+
+
+def test_alta_no_pisa_una_h000_existente_aunque_no_haya_ficha(mundo):
+    h0 = hip.ruta_de('ETHUSD', 'H000', mundo.hipotesis)
+    h0.parent.mkdir(parents=True)
+    h0.write_text('# escrita a mano\n', encoding='utf-8')
+    with pytest.raises(FileExistsError, match='ya existe'):
+        mundo.alta()
+    assert h0.read_text(encoding='utf-8') == '# escrita a mano\n'
+    assert not a.ruta_ficha('ETHUSD').exists() and not a.ruta_ficha('ETHUSD').parent.exists()
+
+
+def test_con_ticks_la_ficha_toma_el_primer_dia_de_ticks(mundo):
+    mundo.ticks.mkdir()
+    ticks = pd.DataFrame({'DateTime': pd.date_range('2026-03-05 10:00', periods=5, freq='min'), 'Bid': 3000.0, 'Ask': 3000.2})
+    ticks.to_parquet(mundo.ticks / 'ETHUSD.parquet')
+    f = mundo.alta()['ficha']
+    assert f.ticks_desde == '2026-03-05' and f.notas['ticks_desde'] == 'Primer día con ticks.'
+
+
+def test_sin_ticks_la_nota_dice_que_hay_que_poner_la_fecha_en_la_ficha(mundo):
+    f = mundo.alta()['ficha']
+    assert f.ticks_desde == '' and 'poner en esta ficha la fecha del primer tick' in f.notas['ticks_desde']
+
+
+def test_si_la_a_de_la_demo_pasa_el_rango_propuesto_el_rango_la_incluye(mundo, monkeypatch):
+    monkeypatch.setitem(gc.A, 'ETHUSD', 12.0)
+    monkeypatch.setitem(gc.B, 'ETHUSD', 6.0)   # B/A sigue en 0,5
+    f = mundo.alta()['ficha']
+    assert f.rangos['A_RANGO'] == (0.45, 12.0) and 'A (demo 12)' in f.notas['rangos']
+
+
+def test_sin_rangos_propios_se_escalan_desde_btcusd_y_dicen_de_donde_salen(mundo, monkeypatch):
+    import X5_sampleo_config as muestreo
+    monkeypatch.setattr(muestreo, 'POR_ACTIVO', {})
+    f = a.proponer('ETHUSD', mundo.h1, mundo.m1)
+    assert f.opera == '24/7' and f.notas['rangos'].startswith('Escalados desde BTCUSD')
+    assert 'revisar a mano' not in f.notas['rangos']
+    for clave in ('A_RANGO', 'PERDIDA_MAX_RANGO'):
+        assert 0 < f.rangos[clave][0] <= f.rangos[clave][1]
+
+
+def test_un_activo_por_sesion_con_rangos_escalados_pide_revisarlos_a_mano(mundo, monkeypatch):
+    import X5_sampleo_config as muestreo
+    monkeypatch.setattr(muestreo, 'POR_ACTIVO', {})
+    monkeypatch.setattr(a, 'UMBRAL_FINDE', 2.0)   # ninguna parte de las velas pasa de 1: se toma como activo por sesión
+    f = a.proponer('ETHUSD', mundo.h1, mundo.m1)
+    assert f.opera == 'sesion' and 'revisar a mano' in f.notas['rangos']
+
+
+def test_si_no_se_puede_borrar_la_ficha_el_deshacer_sigue_y_no_tapa_el_error_original(mundo, monkeypatch):
+    _falla_la_revision(monkeypatch)
+    unlink = Path.unlink
+
+    def sin_permiso(self, *args, **kw):
+        if self.name == 'ETHUSD.json':
+            raise PermissionError('sin permiso')
+        return unlink(self, *args, **kw)
+
+    monkeypatch.setattr(Path, 'unlink', sin_permiso)
+    with pytest.raises(hip.HipotesisInvalida, match='algo no calza'):
+        mundo.alta()
+    assert not (mundo.hipotesis / 'ETHUSD').exists()   # H000 y su carpeta se borraron pese al fallo anterior

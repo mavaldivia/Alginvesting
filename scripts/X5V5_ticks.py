@@ -238,6 +238,9 @@ class Datos:
 
 def periodos(ficha: activos.Ficha, desde: str | None = None, hasta: str | None = None) -> list:
     """[(nombre, ini, fin)] mes a mes dentro de los ticks y antes del tramo reservado."""
+    if not desde and not ficha.ticks_desde:
+        raise ValueError(f'La ficha de {ficha.activo} no tiene `ticks_desde` (el activo no tenía ticks al darlo de alta): '
+                         'pon en su ficha la fecha del primer tick, o pasa `desde`')
     ini = pd.Timestamp(desde) if desde else pd.Timestamp(ficha.ticks_desde)
     corte = pd.Timestamp(ficha.reservado_desde)
     fin = min(pd.Timestamp(hasta) + pd.offsets.MonthBegin(1), corte) if hasta else corte

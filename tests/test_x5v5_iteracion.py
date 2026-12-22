@@ -43,6 +43,7 @@ def ciclo(entorno, monkeypatch):
 
     monkeypatch.setattr(it.corr, 'correr', correr)
     monkeypatch.setattr(panel, 'armar', lambda origen, *a, **k: [])
+    monkeypatch.setattr(panel, 'activos_conservados', lambda *a, **k: [])
     monkeypatch.setattr(panel, 'pendientes', lambda archivos, estado: list(c.pendiente))
     return c
 
@@ -220,3 +221,15 @@ def test_main_guarda_en_git_solo_si_hay_aviso_y_no_con_sin_commit(ciclo, monkeyp
     assert it.main(args + ['--sin-commit']) == 0 and llamadas == []
     ciclo.entorno.iteracion_completa('H002', -0.1, valor_final=3000.0, peor_caida=0.6)
     assert it.main(args) == 0 and llamadas == ['BTCUSD']
+
+
+def test_si_un_activo_muestra_lo_de_la_vuelta_anterior_el_cierre_no_dice_que_el_panel_esta_al_dia(ciclo, monkeypatch):
+    ciclo.entorno.escribir_hipotesis('H000')
+    monkeypatch.setattr(panel, 'activos_conservados', lambda *a, **k: ['ETHUSD'])
+    inf = ciclo.cerrar()
+    assert any('ETHUSD muestra lo de la vuelta anterior' in l and 'no está al día' in l for l in inf.lineas)
+    assert 'Panel: al día.' not in inf.lineas
+    ciclo.pendiente = ['datos/meta.json']
+    ciclo.entorno.iteracion_completa('H001', -2.0)
+    inf = ciclo.cerrar()
+    assert any('ETHUSD muestra lo de la vuelta anterior' in l for l in inf.lineas) and any('falta publicar' in l for l in inf.lineas)

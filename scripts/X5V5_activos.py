@@ -4,7 +4,7 @@ X5V5_activos.py
 Ficha por activo del loop de X5 v5 (`[X5V5-A1]`) y revisión de sus datos.
 
 La ficha tiene solo lo propio del loop. Lo del bróker (lote, unidades, apalancamiento, pérdida máxima) se lee de
-`config.py` con `construir_params`, como en el resto del proyecto. Sumar un activo es agregar su ficha a `FICHAS`.
+`config.py` con `construir_params`, como en el resto del proyecto. BTCUSD está en `FICHAS`; los demás se dan de alta con `alta` (más abajo).
 
 El corte no está en la ficha: es la última vela H1 que haya en `Data/`. Cada corrida toma los datos que existan en ese
 momento; si se actualizan, la siguiente toma los nuevos. `huella_datos` identifica los datos de una corrida y se guarda
@@ -13,16 +13,23 @@ con ella. Lleva dos huellas por archivo:
     (el valor al último día de aprendizaje no se mueve al llegar datos nuevos).
   - `total`: todas las velas. Cambia cada vez que llegan datos, aunque sea solo en el tramo reservado.
 
+Un activo nuevo no se agrega a `FICHAS`: `alta` guarda su ficha en `X5/v5/fichas/{ACTIVO}.json` (`[X5V5-F1]`), con los
+rangos escalados desde BTCUSD y de dónde salió cada número, y deja listos su `H000.py` y su memoria. La ficha queda
+como propuesta hasta que Mauricio la revise.
+
 Uso:
     caffeinate -i python scripts/X5V5_activos.py revisar BTCUSD
+    python scripts/X5V5_activos.py alta ETHUSD
 """
 
 import argparse
 import hashlib
+import json
 import sys
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass, field
 from pathlib import Path
 
+import numpy as np
 import pandas as pd
 
 import config as gc
@@ -49,6 +56,11 @@ class Ficha:
     origen_pesos: str = ''   # de dónde salieron esos promedios, tal como lo muestra el panel (`[X5V5-C6]`)
     resumen_cada: int = 5    # cada cuántas iteraciones cerradas se avisa un resumen al celular (`[X5V5-D3]`, `X5V5_resumen`)
     tol_confiabilidad: float = 0.10  # `tol` de la confiabilidad (`[X5V5-C3]`): cuánto puede errar el promedio de las semillas, en puntaje (~10 % del valor final)
+    # Solo en las fichas de `alta` (`[X5V5-F1]`): rangos que pisan a los de `X5_sampleo_config` (`A_RANGO`,
+    # `PERDIDA_MAX_RANGO`), de dónde salió cada número y si Mauricio ya la revisó.
+    rangos: dict = field(default_factory=dict, compare=False)
+    notas: dict = field(default_factory=dict, compare=False)
+    propuesta: bool = False
 
 
 # Criterio v3 de BTCUSD (`[X5V5-D5]`): promedio de cada componente sobre las 105 candidatas de H000 a H019 (F3 sin H000 y
@@ -90,10 +102,29 @@ FICHAS = {
 }
 
 
+def _de_json(d: dict) -> Ficha:
+    d = dict(d)
+    d['promedios_criterio'] = tuple(d.get('promedios_criterio', ()))
+    d['rangos'] = {k: tuple(v) for k, v in d.get('rangos', {}).items()}
+    return Ficha(**d)
+
+
+def ruta_ficha(activo: str) -> Path:
+    return Path(gc.CARPETA_X5_V5_FICHAS) / f'{activo}.json'
+
+
+def fichas_conocidas() -> list:
+    return sorted(set(FICHAS) | {p.stem for p in Path(gc.CARPETA_X5_V5_FICHAS).glob('*.json')})
+
+
 def ficha_de(activo: str) -> Ficha:
-    if activo not in FICHAS:
-        raise KeyError(f'{activo} no tiene ficha en X5V5_activos.FICHAS (fichas: {", ".join(FICHAS)})')
-    return FICHAS[activo]
+    """La ficha del activo: las de `FICHAS` (BTCUSD) o la que `alta` guardó en `X5/v5/fichas/`."""
+    if activo in FICHAS:
+        return FICHAS[activo]
+    ruta = ruta_ficha(activo)
+    if ruta.exists():
+        return _de_json(json.loads(ruta.read_text(encoding='utf-8')))
+    raise KeyError(f'{activo} no tiene ficha (fichas: {", ".join(fichas_conocidas())}); se crea con `X5V5_activos.py alta {activo}`')
 
 
 # ─── Datos ───────────────────────────────────────────────────────────────────
@@ -184,7 +215,7 @@ def revisar(activo: str, carpeta_h1: Path = gc.CARPETA_DATA, carpeta_m1: Path = 
         'ultima_aprendizaje': aprendizaje.iloc[-1] if len(aprendizaje) else None,
         'duplicados': duplicados, 'horas_sin_vela': len(faltan), 'tramos_sin_vela': rangos,
         'h1_sin_minutos': len(sin_minutos), 'horas_m1_incompletas': incompletas,
-        'revisa_vacios': ficha.opera == '24/7', 'avisos': avisos,
+        'revisa_vacios': ficha.opera == '24/7', 'avisos': avisos, 'propuesta': ficha.propuesta,
     }
 
 
@@ -193,6 +224,8 @@ def imprimir_revision(r: dict) -> None:
     print(f'  aprendizaje: {r["velas_aprendizaje"]} velas, hasta {r["ultima_aprendizaje"]}')
     print(f'  reservado desde {r["reservado_desde"]:%Y-%m-%d}: {r["velas_reservado"]} velas')
     print(f'  horas con minutos incompletos (informativo): {r["horas_m1_incompletas"]}')
+    if r['propuesta']:
+        print(f'  ficha propuesta, pendiente de revisión de Mauricio ({ruta_ficha(r["activo"])})')
     if not r['revisa_vacios']:
         print('  vacíos de H1: no se revisan (el activo opera por sesión)')
     for a, b, n in r['tramos_sin_vela'][:5]:
@@ -202,14 +235,197 @@ def imprimir_revision(r: dict) -> None:
         print(f'  - {aviso}')
 
 
+# ─── Alta de un activo (`[X5V5-F1]`) ─────────────────────────────────────────
+
+BASE = 'BTCUSD'   # el activo de referencia: las propuestas escalan desde su ficha y sus rangos
+UMBRAL_FINDE = 0.15   # parte de las velas H1 en sábado o domingo desde la que se toma al activo como 24/7
+
+_PLANTILLA_H0 = '''HIPOTESIS = {
+    'id': 'H000',
+    'activo': '@ACTIVO@',
+    'compara_con': None,
+    'cambio': 'Referencia: grilla equidistante de @N@ niveles entre el mínimo y el máximo vistos, regenerada cada 24 horas, '
+              'con los parámetros de la demo fijos en el tiempo.',
+    'mecanismo': 'Con los niveles repartidos parejo el precio siempre pasa cerca de alguno. Sin ningún ajuste en el tiempo, '
+                 'se mide lo que rinde la receta de la demo tal cual.',
+    'comprobacion': 'Valor final y peor caída de la cuenta, y en qué años gana y en cuáles pierde. Es la base contra la '
+                    'que se comparan H001 en adelante.',
+    'nivel_riesgo': @NIVEL@,
+    'reglas': {
+        'n': {'regla': 'Siempre @N@ niveles', 'inicial': @N@, 'rango': (@N@, @N@)},
+        'a': {'regla': 'Siempre @A_ES@ USD', 'inicial': @A@, 'rango': (@A@, @A@)},
+        'factor_b': {'regla': 'Siempre @B_ES@', 'inicial': @B@, 'rango': (@B@, @B@)},
+        'perdida_max': {'regla': 'Siempre @PM_ES@ USD', 'inicial': @PM@, 'rango': (@PM@, @PM@)},
+        'delta_h': {'regla': 'Cada 24 horas', 'inicial': 24.0, 'rango': (24.0, 24.0)},
+        'd': {'regla': 'Grilla equidistante entre el mínimo y el máximo vistos', 'azar': False, 'semilla': None},
+    },
+}
+
+import X5V5_niveles as niv
+from X5V5_motor import Ajuste
+
+
+def politica(e):
+    # La primera hora no tiene historia (mínimo y máximo en None): el reloj espera a la siguiente.
+    if not e.actualiza or e.minimo is None:
+        return None
+    return Ajuste(niveles=niv.generar(HIPOTESIS['reglas']['n']['inicial'], e.minimo, e.maximo, oa=e.niveles_oa).niveles)
+'''
+
+
+def _es(x: float) -> str:
+    return f'{x:g}'.replace('.', ',')
+
+
+def h0_texto(activo: str, ficha: Ficha) -> str:
+    """H000 del activo: la receta de la demo de `config.py` (N, A, B, pérdida máxima) con la grilla de BTCUSD y Δ de 24 h."""
+    n, a, b, pm = gc.n_sizes_ejecucion[activo], float(gc.A[activo]), gc.B[activo] / gc.A[activo], float(gc.PERDIDA_MAX[activo])
+    cambios = {'@ACTIVO@': activo, '@N@': str(n), '@NIVEL@': str(ficha.nivel_riesgo), '@A@': repr(a), '@A_ES@': _es(a),
+               '@B@': repr(b), '@B_ES@': _es(b), '@PM@': repr(pm), '@PM_ES@': _es(pm)}
+    texto = _PLANTILLA_H0
+    for clave, valor in cambios.items():
+        texto = texto.replace(clave, valor)
+    return texto
+
+
+def _medidas(activo: str, base: Ficha, carpeta_h1: Path, carpeta_m1: Path) -> dict:
+    """Valor del lote mínimo (mediana), desvío del retorno por hora y rango mediano por minuto, solo en el aprendizaje."""
+    if activo not in gc.MIN_LOTAJES or activo not in gc.UNITS:
+        raise KeyError(f'{activo} no está en config.py (MIN_LOTAJES, UNITS): primero hay que darlo de alta en la demo')
+    inicio, reservado = pd.Timestamp(base.inicio), pd.Timestamp(base.reservado_desde)
+    h1, m1 = _leer(carpeta_h1, activo), _leer(carpeta_m1, activo)
+    h1 = h1[(h1['DateTime'] >= inicio) & (h1['DateTime'] < reservado)]
+    m1 = m1[(m1['DateTime'] >= inicio) & (m1['DateTime'] < reservado)]
+    return {'lote': float((h1['Close'] * gc.MIN_LOTAJES[activo] * gc.UNITS[activo]).median()),
+            'vol': float(np.log(h1['Close']).diff().std()),
+            'rango': float(((m1['High'] - m1['Low']) / m1['Close']).median()),
+            'finde': float((h1['DateTime'].dt.dayofweek >= 5).mean())}
+
+
+def _redondeo(x: float, paso: float) -> float:
+    return round(round(x / paso) * paso, 4)
+
+
+def proponer(activo: str, carpeta_h1: Path = gc.CARPETA_DATA, carpeta_m1: Path = gc.CARPETA_DATA_MINUTO) -> Ficha:
+    """Ficha propuesta para `activo`: lo del bróker sale de `config.py`, el corte y el tramo reservado son los de BTCUSD
+    (así todos los activos se validan sobre los mismos meses) y lo demás escala desde BTCUSD. Cada número lleva en
+    `notas` de dónde salió, para que Mauricio la revise después."""
+    import X5_sampleo_config as muestreo
+    base = FICHAS[BASE]
+    base_a, base_pm = muestreo.de_activo(BASE)['A_RANGO'], muestreo.de_activo(BASE)['PERDIDA_MAX_RANGO']
+    mide, mide_base = _medidas(activo, base, carpeta_h1, carpeta_m1), _medidas(BASE, base, carpeta_h1, carpeta_m1)
+    notas = {}
+
+    if activo in muestreo.POR_ACTIVO:
+        a_rango = tuple(muestreo.POR_ACTIVO[activo]['A_RANGO'])
+        pm_rango = tuple(muestreo.POR_ACTIVO[activo]['PERDIDA_MAX_RANGO'])
+        notas['rangos'] = 'Los de `X5_sampleo_config.POR_ACTIVO` (`[X5V4-F4a]`), escalados desde BTCUSD por valor del lote y volatilidad.'
+    else:
+        lote, vol, rango = (mide[k] / mide_base[k] for k in ('lote', 'vol', 'rango'))
+        a_rango = (_redondeo(base_a[0] * lote * rango, 0.05), _redondeo(base_a[1] * lote * rango, 0.5))
+        pm_rango = (_redondeo(base_pm[0] * lote * vol, 5), _redondeo(base_pm[1] * lote * vol, 5))
+        notas['rangos'] = (f'Escalados desde BTCUSD: A × valor del lote ({lote:.2f}) × rango por minuto ({rango:.2f}); '
+                           f'pérdida máxima × valor del lote × volatilidad por hora ({vol:.2f}). Medido en el aprendizaje.')
+        if mide['finde'] <= UMBRAL_FINDE:
+            notas['rangos'] += ' La volatilidad por hora de un activo por sesión incluye los saltos de la apertura: revisar a mano.'
+    escala_a = a_rango[1] / base_a[1]
+
+    # H000 es la receta de la demo: si el valor de la demo cae fuera del rango propuesto, el rango lo incluye.
+    a_demo, pm_demo = float(gc.A[activo]), float(gc.PERDIDA_MAX[activo])
+    ampliado = []
+    if not a_rango[0] <= a_demo <= a_rango[1]:
+        a_rango, ampliado = (min(a_rango[0], a_demo), max(a_rango[1], a_demo)), ampliado + [f'A (demo {a_demo:g})']
+    if not pm_rango[0] <= pm_demo <= pm_rango[1]:
+        pm_rango, ampliado = (min(pm_rango[0], pm_demo), max(pm_rango[1], pm_demo)), ampliado + [f'pérdida máxima (demo {pm_demo:g})']
+    if ampliado:
+        notas['rangos'] += f' Se amplió para que quepa la receta de la demo de H000: {", ".join(ampliado)}.'
+
+    opera = '24/7' if mide['finde'] > UMBRAL_FINDE else 'sesion'
+    ruta_ticks = Path(gc.CARPETA_DATA_TICKS) / f'{activo}.parquet'
+    ticks_desde = str(pd.read_parquet(ruta_ticks, columns=['DateTime'])['DateTime'].min().date()) if ruta_ticks.exists() else ''
+    notas['ticks_desde'] = ('Primer día con ticks.' if ticks_desde else 'Sin ticks en `Data_ticks/`: el motor no se controló contra ticks en este activo. '
+                             'Cuando lleguen, poner en esta ficha la fecha del primer tick.')
+    notas['a_minimo'] = (f'{base.a_minimo:g} de BTCUSD (medido contra ticks) × {escala_a:.2f}, la escala de `A`. No se midió contra ticks: '
+                         'con ticks de este activo hay que repetir `X5V5_ticks.py medir`.')
+    notas['spread_compra_usd'] = f'{base.spread_compra_usd:g} de BTCUSD (demo) × {escala_a:.2f}. Estimación: solo cuenta en el costo de spread.'
+    notas['nivel_riesgo'] = 'El de este activo en la demo (`NIVEL_RIESGO_ACTIVO` de `config.py`).'
+    notas['pesos'] = ('Provisorios: los de BTCUSD. Los de este activo se fijan con el promedio de sus propias hipótesis, como se hizo '
+                      'en BTCUSD (`[X5V5-D5]`), y eso es otra versión del criterio.')
+    return Ficha(
+        activo=activo, inicio=base.inicio, reservado_desde=base.reservado_desde, ticks_desde=ticks_desde,
+        a_minimo=round(base.a_minimo * escala_a, 2), opera=opera,
+        spread_compra_usd=round(base.spread_compra_usd * escala_a, 2), umbral_aviso_usd=base.umbral_aviso_usd,
+        nivel_riesgo=gc.NIVEL_RIESGO_ACTIVO.get(activo, gc.NIVEL_RIESGO),
+        peso_valor=base.peso_valor, peso_caida=base.peso_caida, peso_error=base.peso_error,
+        promedios_criterio=base.promedios_criterio,
+        origen_pesos=f'Provisorio: los pesos de {BASE}. {base.origen_pesos}',
+        resumen_cada=base.resumen_cada, tol_confiabilidad=base.tol_confiabilidad,
+        rangos={'A_RANGO': a_rango, 'PERDIDA_MAX_RANGO': pm_rango}, notas=notas, propuesta=True)
+
+
+def alta(activo: str, carpeta_h1: Path = gc.CARPETA_DATA, carpeta_m1: Path = gc.CARPETA_DATA_MINUTO,
+         destino: Path = gc.CARPETA_X5_V5, carpeta_hipotesis: Path = gc.CARPETA_X5_V5_HIPOTESIS) -> dict:
+    """Deja `activo` listo para el loop: su ficha en `gc.CARPETA_X5_V5_FICHAS`, su `H000.py` y su memoria. No toca a ningún
+    otro activo. Si algo falla antes de terminar, no queda ni la ficha ni H000 ni las carpetas que esta llamada creó. La
+    ficha va siempre a `gc.CARPETA_X5_V5_FICHAS` (así la leen `ficha_de`, `limites_de` y el panel): quien pruebe `alta` con
+    otras carpetas debe redirigir también esa. No corre nada: lo siguiente es `X5V5_iteracion.py --activo {activo}`."""
+    import X5V5_hipotesis as hip
+    import X5V5_memoria as memoria
+    if activo in FICHAS or ruta_ficha(activo).exists():
+        raise FileExistsError(f'{activo} ya tiene ficha ({ruta_ficha(activo) if activo not in FICHAS else "X5V5_activos.FICHAS"}); no se pisa')
+    ruta_h0 = hip.ruta_de(activo, 'H000', carpeta_hipotesis)
+    if ruta_h0.exists():
+        raise FileExistsError(f'{ruta_h0} ya existe; no se pisa')
+    ficha = proponer(activo, carpeta_h1, carpeta_m1)
+    ruta = ruta_ficha(activo)
+    nuevas = []   # carpetas que creó esta llamada (solo la última de cada ruta): son las únicas que se borran al deshacer
+    try:
+        for carpeta in (ruta.parent, ruta_h0.parent):
+            if not carpeta.exists():
+                nuevas.append(carpeta)
+            carpeta.mkdir(parents=True, exist_ok=True)
+        ruta.write_text(json.dumps(asdict(ficha), indent=2, ensure_ascii=False) + '\n', encoding='utf-8')
+        ruta_h0.write_text(h0_texto(activo, ficha), encoding='utf-8')
+        problemas = hip.revisar(activo, 'H000', carpeta_hipotesis)
+        if problemas:
+            raise hip.HipotesisInvalida([f'H000 de {activo} no pasa la revisión'] + problemas)
+        revision = revisar(activo, carpeta_h1, carpeta_m1)
+    except BaseException:
+        for deshacer in (ruta.unlink, ruta_h0.unlink, *(c.rmdir for c in nuevas)):
+            try:
+                deshacer()
+            except OSError:   # sin permiso, o la carpeta no está vacía: se deja; el error que importa es el original
+                pass
+        raise
+    memoria.abrir(activo, destino)
+    return {'ficha': ficha, 'ruta_ficha': ruta, 'h0': ruta_h0, 'memoria': memoria.ruta_de(activo, destino), 'revision': revision}
+
+
+def imprimir_alta(r: dict) -> None:
+    f = r['ficha']
+    print(f'{f.activo}: dado de alta. Ficha propuesta (se revisa después de la corrida; cada número lleva su origen):')
+    print(f'  opera {f.opera}, nivel de riesgo {f.nivel_riesgo}, a_minimo {f.a_minimo:g}, spread de compra {f.spread_compra_usd:g} USD, '
+          f'aviso desde {f.umbral_aviso_usd:g} USD')
+    print(f'  rangos: A {f.rangos["A_RANGO"]}, pérdida máxima {f.rangos["PERDIDA_MAX_RANGO"]}')
+    for clave, nota in f.notas.items():
+        print(f'  - {clave}: {nota}')
+    imprimir_revision(r['revision'])
+    print(f'Ficha: {r["ruta_ficha"]}\nH000: {r["h0"]}\nMemoria: {r["memoria"]}')
+    print(f'Sigue: caffeinate -i python scripts/X5V5_iteracion.py --activo {f.activo}')
+
+
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description='Fichas y datos de X5 v5')
     sub = parser.add_subparsers(dest='orden', required=True)
     sub.add_parser('revisar', help='corte, tramo reservado y avisos de los datos').add_argument('activo')
+    sub.add_parser('alta', help='ficha propuesta, H000 y memoria de un activo nuevo (no corre nada)').add_argument('activo')
     args = parser.parse_args(argv)
     try:
-        imprimir_revision(revisar(args.activo))
-    except (KeyError, FileNotFoundError) as e:
+        if args.orden == 'alta':
+            imprimir_alta(alta(args.activo))
+        else:
+            imprimir_revision(revisar(args.activo))
+    except (KeyError, FileNotFoundError, FileExistsError, ValueError) as e:
         print(f'Error: {e.args[0]}', file=sys.stderr)
         return 1
     return 0

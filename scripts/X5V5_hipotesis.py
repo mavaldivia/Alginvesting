@@ -143,7 +143,7 @@ class Corrida(NamedTuple):
 
 def limites_de(activo: str) -> Limites:
     ficha = activos.ficha_de(activo)
-    c = muestreo.de_activo(activo)
+    c = {**muestreo.de_activo(activo), **ficha.rangos}   # los rangos de la ficha (`alta`) pisan a los de X5_sampleo_config
     return Limites(n=tuple(c['N_RANGO']), a=(max(c['A_RANGO'][0], ficha.a_minimo), c['A_RANGO'][1]),
                    factor_b=tuple(c['FACTOR_B_RANGO']), perdida_max=tuple(c['PERDIDA_MAX_RANGO']),
                    delta_h=(DELTA_MINIMO_H, math.inf), nivel_riesgo=ficha.nivel_riesgo)

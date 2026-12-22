@@ -257,17 +257,72 @@ def armar_activo(activo: str, origen: Path = gc.CARPETA_X5_V5, colores_previos: 
     return {'meta': meta, 'hipotesis': hipotesis, 'curvas': curvas, 'colores': colores}
 
 
+def _previo(carpeta: Path) -> dict:
+    """Lo último que se escribió, por activo: {meta: {activo: meta}, hipotesis: {activo: [...]}, curvas: {activo: [...]}}."""
+    def leer(nombre):
+        ruta = carpeta / nombre
+        try:
+            return json.loads(ruta.read_text(encoding='utf-8')) if ruta.exists() else None
+        except (OSError, ValueError):
+            return None
+    meta, hipotesis, curvas = leer('meta.json'), leer('hipotesis.json'), leer('curvas.json')
+    por_activo = lambda filas: {a: [f for f in filas if f.get('activo') == a] for a in {f.get('activo') for f in filas or []}}   # noqa: E731
+    return {'meta': {a['activo']: a for a in (meta or {}).get('activos', [])},
+            'hipotesis': por_activo(hipotesis or []), 'curvas': por_activo(curvas or [])}
+
+
+# Entrada de `avisos` que lleva el activo cuyo panel es el de la vuelta anterior. La página ya muestra los `avisos` del
+# activo; es fija a propósito para no cambiar entre vueltas (lo que no cambió no se reescribe ni queda por publicar).
+MARCA_CONSERVADO = 'todas (el panel muestra lo de la vuelta anterior)'
+
+
+def _conservar(activo: str, previo: dict, colores: dict, motivo: str) -> dict | None:
+    """El activo como lo dejó la vuelta anterior, marcado en sus `avisos` y con un aviso por pantalla; None si no había
+    nada escrito (queda fuera del panel). Un `meta` sin filas o sin curvas cuenta como "nada escrito"."""
+    hipotesis, curvas = previo['hipotesis'].get(activo), previo['curvas'].get(activo)
+    if activo not in previo['meta'] or not hipotesis or not curvas:
+        print(f'AVISO {activo}: {motivo}; sin datos previos, queda fuera del panel', file=sys.stderr)
+        return None
+    print(f'AVISO {activo}: {motivo}; queda con lo anterior', file=sys.stderr)
+    meta = dict(previo['meta'][activo])
+    avisos = list(meta.get('avisos') or [])
+    if not any(a.get('hipotesis') == MARCA_CONSERVADO for a in avisos):
+        avisos.append({'hipotesis': MARCA_CONSERVADO, 'error': motivo})
+    meta['avisos'] = avisos
+    return {'meta': meta, 'colores': colores.get(activo, {}), 'hipotesis': hipotesis, 'curvas': curvas}
+
+
+def activos_conservados(salida: Path = SALIDA) -> list:
+    """Los activos cuyo panel publicable es el de la vuelta anterior porque sus corridas no se pudieron leer."""
+    return [a for a, m in _previo(Path(salida) / 'datos')['meta'].items()
+            if any(x.get('hipotesis') == MARCA_CONSERVADO for x in m.get('avisos') or [])]
+
+
 def armar(origen: Path = gc.CARPETA_X5_V5, lista: list = None, salida: Path = SALIDA) -> list:
     """Escribe los tres archivos con los activos pedidos (por defecto, todos los que tienen corridas); devuelve sus rutas.
-    Lo que no cambió no se reescribe: así no aparece como pendiente de publicar."""
+    Lo que no cambió no se reescribe: así no aparece como pendiente de publicar. Un activo que falla (excepción o ninguna
+    corrida legible) queda con lo que tenía escrito y no frena a los demás; sin datos previos queda fuera. Un activo sin
+    ninguna corrida se descarta."""
     origen = Path(origen)
     nombres = lista or [p.name for p in sorted(origen.iterdir()) if p.is_dir() and mt.corridas(p.name, origen)]
     ruta_colores = Path(salida) / ARCHIVO_COLORES
     colores = json.loads(ruta_colores.read_text(encoding='utf-8')) if ruta_colores.exists() else {}
-    partes = [x for x in (armar_activo(a, origen, colores.get(a)) for a in nombres) if x]
+    carpeta = Path(salida) / 'datos'
+    previo = _previo(carpeta)
+    partes = []
+    for a in nombres:
+        try:
+            parte = armar_activo(a, origen, colores.get(a))
+        except Exception as e:   # noqa: BLE001 -- un activo roto no deja sin panel a los demás
+            parte = _conservar(a, previo, colores, f'no se pudo armar su panel ({type(e).__name__}: {e})')
+        else:
+            # `None` es "ninguna corrida legible" o "ninguna corrida": solo el primer caso es una falla.
+            if parte is None and mt.corridas(a, origen):
+                parte = _conservar(a, previo, colores, 'ninguna de sus corridas se pudo leer')
+        if parte:
+            partes.append(parte)
     if not partes:
         return []
-    carpeta = Path(salida) / 'datos'
     _escribir_si_cambia(ruta_colores, _json({**colores, **{p['meta']['activo']: p['colores'] for p in partes}}))
     meta = {
         'generado': pd.Timestamp.now('UTC').strftime('%Y-%m-%dT%H:%M:%SZ'),

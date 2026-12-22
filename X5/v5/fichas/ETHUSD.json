@@ -1,0 +1,41 @@
+{
+  "activo": "ETHUSD",
+  "inicio": "2022-01-01",
+  "reservado_desde": "2026-06-19",
+  "ticks_desde": "",
+  "a_minimo": 1.35,
+  "opera": "24/7",
+  "spread_compra_usd": 2.02,
+  "umbral_aviso_usd": 300.0,
+  "nivel_riesgo": 0,
+  "peso_valor": 0.6499922000935988,
+  "peso_caida": 1.4982283449820586,
+  "peso_error": 20.171253946001553,
+  "promedios_criterio": [
+    1.53848,
+    0.667455,
+    0.0495755
+  ],
+  "origen_pesos": "Provisorio: los pesos de BTCUSD. Promedio de cada F sobre las 105 candidatas de H000 a H019 (el de F3 sin H000 y H001, que tienen una sola corrida y no miden dispersión). Quedan fijos: recalcularlos movería el puntaje de todas.",
+  "resumen_cada": 5,
+  "tol_confiabilidad": 0.1,
+  "rangos": {
+    "A_RANGO": [
+      0.45,
+      9.0
+    ],
+    "PERDIDA_MAX_RANGO": [
+      70.0,
+      200.0
+    ]
+  },
+  "notas": {
+    "rangos": "Los de `X5_sampleo_config.POR_ACTIVO` (`[X5V4-F4a]`), escalados desde BTCUSD por valor del lote y volatilidad. Se amplió para que quepa la receta de la demo de H000: pérdida máxima (demo 200).",
+    "ticks_desde": "Sin ticks en `Data_ticks/`: el motor no se controló contra ticks en este activo.",
+    "a_minimo": "3 de BTCUSD (medido contra ticks) × 0.45, la escala de `A`. No se midió contra ticks: con ticks de este activo hay que repetir `X5V5_ticks.py medir`.",
+    "spread_compra_usd": "4.48 de BTCUSD (demo) × 0.45. Estimación: solo cuenta en el costo de spread.",
+    "nivel_riesgo": "El de este activo en la demo (`NIVEL_RIESGO_ACTIVO` de `config.py`).",
+    "pesos": "Provisorios: los de BTCUSD. Los de este activo se fijan con el promedio de sus propias hipótesis, como se hizo en BTCUSD (`[X5V5-D5]`), y eso es otra versión del criterio."
+  },
+  "propuesta": true
+}
