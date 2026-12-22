@@ -1603,3 +1603,16 @@ Pre-registro: (1) cada configuración se compara contra la actual (`A`=3, `facto
 
 **Riesgos abiertos:** (1) es un solo camino de precios: las 30 semillas son 30 maneras de partir sobre el mismo tramo, no 30 tramos; (2) H_0 es una sola corrida, así que su `F3` vale 0 y la candidata parte con el descuento de su error estándar (con peso 20,2); (3) no es un tramo 100 % nuevo: X5_V4 ya miró datos posteriores al 2026-06-19; (4) el `review` de egm del protocolo lo corre Mauricio y queda pendiente si se abre antes.
 
+
+## 2026-12-21 — X5V5-D6 (seguimiento): reservado abierto para todas las hipótesis y "Periodo validación" en la tabla
+
+**Contexto:** con H015 validada, Mauricio pidió "actualiza el reservado" (curvas punteadas del tramo para las 20 hipótesis de BTCUSD) y una columna "Periodo validación" en la tabla que se abra en ganancia y drawdown máximo.
+
+**Qué se decidió:** se armó `datos/reservado.json` (`X5V5_panel_reservado.py`) y se publicó. En la tabla, el grupo "Periodo validación" va junto al puntaje y se abre con su título (cerrado: ganancia; abierto: ganancia y drawdown máximo). Ganancia = valor al final del tramo contra el valor al partir el 2026-06-19, en % y USD. Drawdown máximo = peor caída del tramo contra el máximo de toda la cuenta (el de antes del corte cuenta), con la misma definición del componente `peor_caida`. Sale de la corrida guardada de cada hipótesis.
+
+**Qué se vio (corrida guardada):** ninguna de las 20 ganó en el tramo. H015, H016 y H017 pierden menos (-12,1 %, drawdown 41,7 %); H000 -46,1 % con 95,0 %; el resto entre -16 % y -56 %.
+
+**Qué cambia:** el tramo reservado ya no es limpio para validar otra candidata de H000 a H019: sus curvas se vieron. H015 sigue validada, porque su protocolo estaba congelado y se abrió antes. Una hipótesis nueva, formulada sin haber visto esas curvas, todavía puede validarse, pero lo que ya se miró del tramo queda anotado aquí.
+
+**Riesgo abierto:** la columna usa una sola semilla por hipótesis (la corrida guardada, la más cercana al promedio del aprendizaje, no del tramo), así que puede diferir del promedio de semillas de la validación (H015: -12,1 % contra -17,7 %).
+

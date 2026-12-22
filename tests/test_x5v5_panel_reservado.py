@@ -76,6 +76,29 @@ def test_la_caida_sigue_contando_el_maximo_del_aprendizaje(origen, tmp_path):
     assert esperado > 0.1
 
 
+def test_el_resumen_del_tramo_trae_la_ganancia_desde_que_parte_y_el_drawdown_contra_toda_la_cuenta(origen, tmp_path):
+    salida = tmp_path / 'panel'
+    pr.armar_reservado(origen, salida=salida)
+    fila = leer(salida)[0]
+    assert fila['valor_inicio'] == pytest.approx(3959.0) and fila['valor_fin'] == pytest.approx(3959 - 2 * HORAS_RESERVADO)
+    assert fila['ganancia_usd'] == pytest.approx(-480.0)
+    assert fila['ganancia'] == pytest.approx(-480.0 / 3959.0)
+    assert fila['drawdown_max'] == pytest.approx(480.0 / 3959.0)
+
+
+def test_el_drawdown_del_tramo_cuenta_el_maximo_de_antes_del_corte_aunque_el_tramo_termine_en_ganancia(origen, tmp_path):
+    # Sube a 5.000, baja a 4.000 antes del corte; en el tramo sube de 4.001 a 4.500: gana 500 y aun así su drawdown es 20 %.
+    t = np.arange(HORAS)
+    guardar(origen, 'H003', np.where(t <= 480, 3000 + 2000 * t / 480, 5000 - 1000 * (t - 480) / (HORAS - 1 - 480)))
+    con_reservado(origen, 'H003', np.linspace(4001, 4500, HORAS_RESERVADO))
+    salida = tmp_path / 'panel'
+    pr.armar_reservado(origen, salida=salida)
+    fila = next(f for f in leer(salida) if f['hipotesis'] == 'H003')
+    assert fila['valor_inicio'] == pytest.approx(4000.0) and fila['valor_fin'] == pytest.approx(4500.0)
+    assert fila['ganancia_usd'] == pytest.approx(500.0) and fila['ganancia'] == pytest.approx(0.125)
+    assert fila['drawdown_max'] == pytest.approx(1 - 4001 / 5000)
+
+
 def test_un_componente_nuevo_tambien_sale_en_el_reservado(origen, tmp_path, monkeypatch):
     nuevo = mt.Componente('Máximo de OA', 'OA', 'min', lambda cv, capital: cv.set_index('ts')['valor'] * 0 + 1)
     monkeypatch.setitem(mt.COMPONENTES, 'max_oa', nuevo)

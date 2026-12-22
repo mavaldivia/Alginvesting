@@ -236,3 +236,6 @@ th[aria-sort="descending"] button::after { content: ' ▼'; font-size: 10px; }
 @media (prefers-reduced-motion: no-preference) {
   .chip, .boton { transition: background-color 0.12s ease; }
 }
+
+.abre-grupo { font: inherit; font-weight: 600; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
+.abre-grupo:focus-visible { outline: 2px solid var(--fg2); outline-offset: 2px; }

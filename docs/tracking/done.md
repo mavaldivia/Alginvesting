@@ -353,3 +353,7 @@
   - Pendiente: el `review` de egm del protocolo (lo invoca solo Mauricio) no se corrió antes de abrir; queda anotado como pendiente. Lo que haría sería revisar la regla y las dos cuentas, pero el tramo ya no se puede volver a usar limpio para esta candidata.
   - Para ver sin abrir de nuevo: `python scripts/X5V5_validar.py estado --activo BTCUSD --candidata H015 --combinacion 0` (no muestra cifras del tramo).
 
+### X5V5 — panel.js (periodo validación)
+
+- [x] **[X5V5-C7] Panel: reservado de todas las hipótesis y "Periodo validación" en la tabla** (2026-12-21, pedido de Mauricio, sin pasar por pendientes): `X5V5_panel_reservado.py` suma al `reservado.json` de cada hipótesis `valor_inicio`, `valor_fin`, `ganancia_usd`, `ganancia` y `drawdown_max` (peor caída del tramo contra el máximo de toda la cuenta); `panel.js` agrega el grupo de columnas "Periodo validación" junto al puntaje, que se abre con su título (cerrado: ganancia; abierto: ganancia y drawdown máx.) y recuerda si quedó abierto. `tests/test_x5v5_panel_reservado.py` (2 pruebas nuevas, incluida una con ganancia positiva y drawdown de 20 % por el máximo de antes del corte). Armado y publicado el reservado de las 20 hipótesis (versión `1797903005-ae1e`); visto en local, tabla cerrada y abierta y curvas punteadas, sin errores de consola. Ninguna hipótesis ganó en el tramo; H015 pierde menos (-12,1 %, drawdown 41,7 %, corrida guardada). El tramo ya no es limpio para otra candidata de H000 a H019 (ver `decisiones.md`).
+

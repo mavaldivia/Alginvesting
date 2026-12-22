@@ -16,7 +16,9 @@ dos cuentas y cuántas veces se abrió el tramo; la página la marca en la tabla
 apertura (`resources/x5/v5/{ACTIVO}/validacion/`), no de `reservado/`.
 
 `datos/reservado.json` trae, por hipótesis y activo, cada componente por día desde el último día del aprendizaje (así la
-línea se une a la del aprendizaje) hasta el corte de los datos. El componente se calcula sobre la cuenta completa (el
+línea se une a la del aprendizaje) hasta el corte de los datos, y el resumen del tramo que usa la tabla: valor al partir
+y al final, ganancia (USD y fracción respecto al valor al partir) y drawdown máximo contra el máximo de toda la cuenta.
+Todo sale de la corrida guardada de cada hipótesis (una sola semilla), no del promedio de sus semillas. El componente se calcula sobre la cuenta completa (el
 aprendizaje y el reservado juntos): la caída desde el máximo sigue contando el máximo que la cuenta ya había alcanzado.
 La página lo dibuja punteado y avisa que mirarlo para decidir qué probar le quita su valor para validar.
 """
@@ -49,7 +51,14 @@ def armar_activo_reservado(activo: str, origen: Path = gc.CARPETA_X5_V5) -> list
             ultimo = curva['ts'].iloc[-1].normalize()
             series = {clave: pn._serie_diaria(k, completa, capital).loc[ultimo:]
                       for clave, k in mt.COMPONENTES.items() if k.serie is not None}
-            filas.append({'activo': activo, 'hipotesis': c.name, 'desde': pn._fecha(ultimo),
+            # Para la tabla: lo que ganó la corrida guardada desde que parte el tramo y su peor caída contra el máximo de toda
+            # la cuenta (el del aprendizaje cuenta aunque haya pasado antes del corte).
+            caida = mt.COMPONENTES['peor_caida'].serie(completa, capital)
+            inicio, fin = float(curva['valor'].iloc[-1]), float(reservado['valor'].iloc[-1])
+            resumen = {'valor_inicio': inicio, 'valor_fin': fin, 'ganancia_usd': fin - inicio,
+                       'ganancia': fin / inicio - 1 if inicio > 0 else None,
+                       'drawdown_max': float(caida[caida.index >= reservado['ts'].iloc[0]].max())}
+            filas.append({'activo': activo, 'hipotesis': c.name, 'desde': pn._fecha(ultimo), **resumen,
                           **{clave: pn._lista(clave, s, ultimo) for clave, s in series.items()}})
         except Exception as e:   # una corrida ilegible no frena a las demás
             print(f'AVISO {activo} {c.name}: {type(e).__name__}: {e}', file=sys.stderr)

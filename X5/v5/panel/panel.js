@@ -1,5 +1,5 @@
 /* Panel de hipótesis de X5 v5 ([X5V5-C1]). Lee datos/meta.json, datos/hipotesis.json y datos/curvas.json
-   (los arma scripts/X5V5_panel.py). Solo el tramo de aprendizaje; el reservado va sombreado, sin curva. */
+   (los arma scripts/X5V5_panel.py). Solo el tramo de aprendizaje, salvo el grupo "Periodo validación" de la tabla y la línea punteada, que son del reservado. */
 (function () {
   'use strict';
 
@@ -13,7 +13,7 @@
     peor_caida: 'Cuánto está la cuenta por debajo de su máximo anterior. Los 3.000 del inicio cuentan como primer máximo.',
   };
 
-  const S = { meta: null, hip: [], cur: [], res: [], val: [], activo: null, ver: new Set(), colores: new Map(), ficha: null, orden: { col: 'puntaje', dir: -1 }, ancho: 0 };
+  const S = { meta: null, hip: [], cur: [], res: [], val: [], valAbierto: false, activo: null, ver: new Set(), colores: new Map(), ficha: null, orden: { col: 'puntaje', dir: -1 }, ancho: 0 };
   let pref = leerPref();
   let idUnico = 0;
 
@@ -130,7 +130,7 @@
     [
       'Datos del aprendizaje hasta ' + a.aprendizaje_hasta + '. El tramo reservado parte el ' + a.reservado_desde +
         (rs.length
-          ? ' y la línea punteada llega hasta el ' + hastaRes + '. No entra a las cifras de la tabla. Se publica aparte, y mirarla para decidir qué probar le quita su valor para validar.'
+          ? ' y la línea punteada llega hasta el ' + hastaRes + '. Solo entra al grupo "Periodo validación" de la tabla, con la corrida guardada de cada hipótesis. Se publica aparte, y mirarla para decidir qué probar le quita su valor para validar.'
           : ' y no se grafica ni entra a las cifras: se abre una sola vez por candidata.'),
       S.val.some(v => v.activo === a.activo) ? 'Validación en el tramo reservado: ' + S.val.filter(v => v.activo === a.activo).map(v => v.hipotesis + ' ' + (v.validada ? 'validada' : 'no validada')).join(', ') + '. Una candidata se abre una sola vez.' : null,
       'Datos armados el ' + S.meta.generado.replace('T', ' ').replace('Z', ' UTC') + '.',
@@ -478,12 +478,28 @@
       { id: 'compras', t: 'Compras', v: h => h.compras, f: h => num(h.compras, 0) },
       { id: 'costo_spread_usd', t: 'Costo de spread (USD)', v: h => h.costo_spread_usd, f: h => num(h.costo_spread_usd, 0) },
     ]);
-    return { base: base, anios: anios.map(an => ({ id: 'a' + an, g: 'Resultado por año (USD)', t: an, v: h => (h.por_anio || {})[an], f: h => num((h.por_anio || {})[an], 0), signo: true })) };
+    return { base: base, anios: anios.map(an => ({ id: 'a' + an, g: 'Resultado por año (USD)', t: an, v: h => (h.por_anio || {})[an], f: h => num((h.por_anio || {})[an], 0), signo: true })), validacion: columnasValidacion() };
+  }
+  // Periodo validación: el tramo reservado de la corrida guardada de cada hipótesis. Cerrado muestra la ganancia; abierto,
+  // la ganancia y el drawdown máximo. La ganancia es contra el valor de la cuenta cuando parte el tramo; el drawdown, contra
+  // el máximo de toda la cuenta, sea de antes o de dentro del tramo. Sale de datos/reservado.json.
+  const GRUPO_VALIDACION = 'Periodo validación';
+  const tramoDe = h => resDe().find(r => r.hipotesis === h.hipotesis) || null;
+  function columnasValidacion() {
+    if (!resDe().length) return [];
+    const mas = v => (v > 0 ? '+' : '') + pct(v, 1);
+    const ganancia = { id: 'val_ganancia', g: GRUPO_VALIDACION, t: 'Ganancia', signo: true,
+      v: h => (tramoDe(h) ? tramoDe(h).ganancia : null),
+      f: h => (tramoDe(h) && tramoDe(h).ganancia != null ? mas(tramoDe(h).ganancia) + ' (' + num(tramoDe(h).ganancia_usd, 0) + ' USD)' : '—') };
+    const drawdown = { id: 'val_drawdown', g: GRUPO_VALIDACION, t: 'Drawdown máx.',
+      v: h => (tramoDe(h) ? tramoDe(h).drawdown_max : null),
+      f: h => (tramoDe(h) ? pct(tramoDe(h).drawdown_max, 1) : '—') };
+    return S.valAbierto ? [ganancia, drawdown] : [ganancia];
   }
   function pintarTabla() {
     const caja = document.getElementById('tabla');
     caja.replaceChildren();
-    const { base, anios } = columnas(), todas = base.concat(anios);
+    const { base, anios, validacion } = columnas(), todas = base.slice(0, 2).concat(validacion, base.slice(2), anios);   // el periodo validación va junto al puntaje, para verlo sin deslizar
     const cols = todas.slice();
     const tabla = document.createElement('table');
     const cab = document.createElement('thead');
@@ -494,7 +510,17 @@
     });
     if (grupos.some(g => g.t)) {
       const g = document.createElement('tr'); g.className = 'grupo';
-      grupos.forEach(x => { const th = document.createElement('th'); th.colSpan = x.n; th.textContent = x.t; g.appendChild(th); });
+      grupos.forEach(x => {
+        const th = document.createElement('th'); th.colSpan = x.n;
+        if (x.t === GRUPO_VALIDACION) {
+          const b = document.createElement('button'); b.type = 'button'; b.className = 'abre-grupo';
+          b.textContent = x.t + (S.valAbierto ? ' ◂' : ' ▸'); b.setAttribute('aria-expanded', S.valAbierto);
+          b.title = S.valAbierto ? 'Cerrar: dejar solo la ganancia' : 'Abrir: ganancia y drawdown máximo';
+          b.onclick = () => { S.valAbierto = !S.valAbierto; pref.valAbierto = S.valAbierto; guardarPref(); pintarTabla(); };
+          th.appendChild(b);
+        } else th.textContent = x.t;
+        g.appendChild(th);
+      });
       cab.appendChild(g);
     }
     const fila = document.createElement('tr');
@@ -713,6 +739,7 @@
       return;
     }
     if (!S.meta.activos.length) { document.getElementById('resumen').textContent = 'Todavía no hay hipótesis corridas.'; return; }
+    S.valAbierto = !!pref.valAbierto;
     elegirActivo(S.meta.activos.some(a => a.activo === pref.activo) ? pref.activo : S.meta.activos[0].activo);
     todo();
     const caja = document.getElementById('graficos');
