@@ -3475,3 +3475,12 @@ Claude: explicó que hay que abrir `claude` y escribirlo ahí, que el 2 es la ca
 Mauricio: corrió NVDA, AMZN y MSFT en terminales aparte y pidió confirmación.
 Claude: verificó en el disco y en el panel que las cuatro acciones tienen H000, H001 y H002 (mejores: GOOGL H001, NVDA H002 con 7.997 USD y 24,7 %, MSFT H002 con 3.100 USD y 34,9 %, AMZN H000 porque sus dos grillas no mejoraron la demo). `[X5V5-F3]` queda abierto solo por ANT. Pendientes: revisión de las fichas por Mauricio (nivel de riesgo 10 en las acciones, MSFT con 63,9 % de caída en H000, `a_minimo` sin medir contra ticks) y el sello de validación de BTCUSD, que cubre `X5V5_hipotesis.py`.
 (Cierre: 2026-12-22 18:03)
+
+## SECCIÓN 433
+Mauricio: pidió `/todos main` y preguntó si `[X5V5-F3]` seguía abierto solo por ANT. Prefirió partir con ANT para cerrar el ítem de una vez.
+Claude: confirmó con el registro de la sesión anterior que las otras cuatro acciones estaban hechas. Buscó qué es ANT con firecrawl (Anthropic, debutó en Nasdaq el 2026-11-19; el bróker tiene velas desde el 11-17) y comparó su horario con TSLA: desde el 2026-12-07 tienen las mismas horas, así que no es un horario distinto y usa la sesión de Nueva York.
+Claude: dio de alta ANT (`X5V5_activos.py alta ANT`, con el Python de `revenAI`): aprende del 2026-11-17 al 2026-12-18 y reserva desde el 2026-12-19. Midió el spread de compra con los ticks de ANT (0,04 USD, contra 2,24 que traía la ficha escalado desde BTCUSD) y corrigió la ficha.
+Claude: corrió H000 (3.680 USD, peor caída 11,9 %, 194 cierres todos por trailing) y formuló H001 sobre `A` (1,5 a 9 USD, el mínimo lo fija `a_minimo`): gana A en 1,5 con 3.696 USD y 11,7 %, diferencia chica para un solo camino de precios. No probó la pérdida máxima porque con 1 acción por OA no llega a actuar. Actualizó el panel en claude.ai (versión 1797973889-afbc).
+Claude: midió el salto en la apertura de ANT (40,7 % de las compras, 100 USD de sobreprecio contra 680 de ganancia), comprobó que las actualizaciones caen 100 % dentro de la sesión y que las 207 pruebas pasan. Cerró `[X5V5-F3]`: pasó a `done.md` y quedó anotado en `decisiones.md`, `README.md` y `CLAUDE.md`.
+Claude: dejó pendientes la revisión de las fichas por Mauricio (`a_minimo` sin medir contra ticks, también en ANT), `/egm lite` sobre el alta de ANT, el sello de validación de BTCUSD y que `market_status.py` no tiene a ANT en `ACCIONES_USA` aunque `config.py` lo trae en `VALORES`.
+(Cierre: 2026-12-22 18:15)

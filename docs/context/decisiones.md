@@ -1693,3 +1693,20 @@ Pre-registro: (1) cada configuración se compara contra la actual (`A`=3, `facto
 **Hecho:** las actualizaciones de niveles caen 100 % dentro de la sesión en las cuatro (1.120 a 1.121 días de mercado, una por día).
 
 **Riesgo abierto:** las fichas son propuestas hasta que Mauricio las revise (`a_minimo` sin medir contra ticks, pesos del criterio de BTCUSD, rangos de `A` y pérdida máxima escalados). `nivel_riesgo` es 10 (tope 0,85) porque la demo usa `NIVEL_RIESGO` en estas cuatro; TSLA y ETHUSD están en 0 por `[X5V4-F4]` (casi quema 22 a 27 % con 0,85). La peor caída de MSFT con H000 es 63,9 % sin recuperar. El sello de validación de BTCUSD cubre `X5V5_hipotesis.py`, que cambió. Faltan H001 en adelante de cada acción y la decisión sobre ANT.
+
+## 2026-12-22 — X5V5-F3: ANT entra al loop con 32 días de aprendizaje
+
+**Contexto:** ANT es Anthropic. Debutó en Nasdaq el 2026-11-19, pero el bróker tiene velas desde el 2026-11-17 15:00 UTC, dos días antes (precio entre 96 y 100, contra un precio de salida de 83 USD). Con la regla del 90 % (`periodo` de `X5V5_activos.py`) aprende del 2026-11-17 al 2026-12-18 (403 velas) y reserva del 2026-12-19 al 2026-12-22 (36 velas).
+
+**Decisión (Mauricio, 2026-12-22):** entra ahora, con lo que hay, sin esperar más datos. Lo pidió para cerrar `[X5V5-F3]` de una vez.
+
+**Decisión (Claude, técnico):**
+- **Horario:** el de las otras acciones, sesión regular de Nueva York (9:30 a 16:00) con las velas H1 en UTC (`alta` lo propone solo porque ANT no tiene velas en fin de semana). Antes del 2026-12-07 ANT traía velas de 9:00 a 23:00 UTC (pre-market y post-market) y TSLA solo de 11:00 a 20:00; desde esa fecha las dos tienen las mismas horas, casi 24 horas de lunes a viernes. No es un horario distinto: lo que se dijo en el TO DO ("el horario de Nueva York no le sirve") no se sostiene. Las 21 actualizaciones de niveles de H000 y de H001 caen dentro de la sesión.
+- **Spread de compra:** 0,04 USD, mediana de Ask − Bid de los ticks dentro de la sesión regular del 2026-11-17 al 2026-12-22 (2,58 millones de ticks, 0,04 casi todos los días). Escalar desde BTCUSD daba 2,24 USD, 56 veces más; se corrigió la ficha.
+- **Los dos días antes del debut se dejan en el aprendizaje.** Son 2 de 32 días, sin compras (la primera compra es del 2026-11-19), y la regla del corte no mira el origen de las velas. Se descartó empezar el aprendizaje el 2026-11-19: movía el corte fijado por `alta` a mano y deja solo 30 días.
+
+**Resultados (solo aprendizaje):** H000 3.680 USD, peor caída 11,9 % (13 OA abiertas con un flotante de -378 USD el 2026-11-25, recuperada en 11 días), 194 cierres, todos por trailing stop y ninguno por pérdida máxima. H001 (A en 1,5, 2, 3, 4,5, 6 y 9): gana A en 1,5 con 3.696 USD y 11,7 %; el puntaje va de 0,549 (A 9) a 0,626 (A 1,5), una diferencia pequeña para un solo camino de precios (precio de 98 a 155, +58 %). No se probó la pérdida máxima: con 1 acción por OA y el precio entre 77 y 155, ninguna OA llega a perder 95 USD (el piso de la ficha), así que no actúa.
+
+**Salto en la apertura** (`F3_salto_apertura.py`): 40,7 % de las 194 compras caen en un salto (79, en 7 días; 35 compras el día del debut); el simulador paga 1,27 USD más por acción que el bróker, 100 USD en todo el aprendizaje, contra 680 USD de ganancia. Es más que en las otras acciones (14 a 29 %), pero sigue siendo conservador. No se corrige.
+
+**Riesgo abierto:** (1) 32 días y un solo régimen (un valle de 77 y una suba): es poco para separar una hipótesis buena de una afortunada y la reserva son 4 días. (2) La ficha sigue como propuesta: `a_minimo` 1,5 sin medir contra ticks (hay ticks de ANT: falta `X5V5_ticks.py medir`), pesos del criterio de BTCUSD y rangos escalados (pérdida máxima 95 a 250). (3) `market_status.py` no tiene a ANT en `ACCIONES_USA` y `config.py` ya lo trae en `VALORES`: si X1 lo opera en Windows, trata a ANT como un activo sin sesión. No afecta al loop (solo simula); sí a la demo.
