@@ -23,7 +23,7 @@
 > **Pruebas de aceptación**: PA1 a PA5 son los cinco puntos del apartado 8 del encargo, en orden.
 > **Orden por dependencias (2026-12-20, Mauricio)**: los ítems van en una sola lista secuencial, ordenada por sus `[dep: ...]`, con lo que construye el loop (D) lo más arriba que las dependencias permiten. Antes había dos bloques (el loop primero y lo que lo rodea después), pero `[X5V5-D2]` pide `[X5V5-C2]` y `[X5V5-D4]` pide `[X5V5-E1]`, así que el panel (C1, C2) y E1 subieron hasta antes de lo que los necesita. Nada se quitó. **Celular al final (2026-12-21, Mauricio)**: la conexión del celular y su guía (`[X5V5-E1]`, `[X5V5-E2]`) pasaron al final de la Etapa 1. Mientras tanto los avisos del loop salen a la terminal y el resumen queda en `resumen.md`; `[X5V5-D4]` (hecho) y `[X5V5-G1]` ya no los esperan.
 
-**Orden de ejecución**: G1b → G1, después el celular (E1 → E2), la Etapa 2 (M1 → M2) y lo opcional (O1).
+**Orden de ejecución**: G1b → G1, después el celular (E1 → E2), la Etapa 2 (M1 → M2) y lo opcional (O1). Los sueltos de F3 y del ensayo (F4 a F9, G2, G3) van aparte, sin orden entre ellos.
 
 - [ ] [NW] **[X5V5-G1b] Correr el día de la prueba**: BTCUSD y ETHUSD con su loop a la vez durante 24 horas, sin `N`. Los cortes que haga el tope del plan valen como el reinicio (decisión del 2026-12-22). Si pasadas unas 12 horas no hubo ninguno, se corta una sesión a mano. Cada corte se anota con `X5V5_g1_evidencia.py corte --cortado ACTIVO` antes de relanzar. (I:9 C:3 H:9 → 3.00) [dep: X5V5-D6, X5V5-F1]
   - Claude: sacar la foto de partida (`X5V5_g1_evidencia.py inicio`) justo antes de lanzar, lanzar los dos loops, anotar cada corte y relanzar la sesión cortada, cortar una a mano si hace falta (solo un proceso que haya lanzado yo), y parar los dos a las 24 horas dejando cerrar la última iteración. Sin tocar nada más durante el día.
@@ -33,6 +33,39 @@
   - Claude: correr el informe, analizarlo y escribir la lista.
   - Mauricio: confirmar que el producto sirve.
   - Skills: egm: `drift-report` (plan contra código) y `review-loop` sobre la lista de evidencia. firecrawl: no aporta.
+
+**Sueltos de F3 y del ensayo de G1 (2026-12-22, Mauricio)**: quedaron anotados en `records.md` (secciones 432 a 434) y no en el TO DO. Son independientes entre sí y de G1b/G1; van de mayor a menor score. Ninguno cambia lo que mide G1b, pero conviene cerrar `[X5V5-G2]` antes de lanzar el día para que no salga un aviso falso.
+
+- [ ] [NW] **[X5V5-F4] Revisar las fichas propuestas**: las siete fichas de `X5/v5/fichas/` (ETHUSD, TSLA, GOOGL, NVDA, AMZN, MSFT y ANT) siguen con `propuesta: true`; `congelar` se niega a sellar con una ficha así. Hay que revisar cada número: el nivel de riesgo (10 en GOOGL, NVDA, AMZN, MSFT y ANT, que es el de la demo; 0 en TSLA y ETHUSD), los rangos de `A` y de pérdida máxima escalados desde BTCUSD, los pesos del criterio y el spread de compra. (I:8 C:2 H:8 → 4.00) [dep: X5V5-F3]
+  - Claude: armar una tabla por activo con cada número de la ficha, de dónde sale (escalado, medido con ticks o copiado de la demo) y cuál es dudoso; aplicar tus cambios y quitar `propuesta`.
+  - Mauricio: revisar la tabla y aprobar o corregir ficha por ficha.
+  - Skills: egm: `review` de la tabla de fichas (¿se entiende de dónde sale cada número?). firecrawl: no aporta.
+- [ ] [NW] **[X5V5-F7] Volver a sellar la validación de BTCUSD**: el sello de H015 (`X5/v5/validacion/BTCUSD/H015_c0_protocolo.json`, 2026-12-21) cubre 10 scripts y 7 de ellos cambiaron después (`X4_v4_recolector`, `X5V5_activos`, `X5V5_correr`, `X5V5_hipotesis`, `X5V5_metricas`, `X5V5_motor` y `X5V5_validar`), así que `abrir` se negaría. Se hace cuando el código deje de cambiar, justo antes de abrir el tramo reservado. Se verifica: `congelar` y `ensayo` pasan con el código de ese día. (I:7 C:2 H:7 → 3.50) [dep: X5V5-D6]
+  - Claude: ver si la mejor de BTCUSD sigue siendo H015 con el código actual, congelar de nuevo y correr el `ensayo`. No corro `abrir`.
+  - Mauricio: decidir cuándo se abre el tramo reservado (una sola vez por candidata).
+  - Skills: egm: no aplica. firecrawl: no aporta.
+- [ ] [NW] **[X5V5-F8] Revisión egm del alta de ANT**: el alta de ANT (ficha, H000 con spread de 0,04 USD medido con ticks, 32 días de aprendizaje, H001) no pasó por una revisión de lectores sin contexto. (I:4 C:1 H:3 → 3.46) [dep: X5V5-F3]
+  - Claude: dejar el comando listo con los documentos que corresponden (`X5/v5/fichas/ANT.json`, su H000 y H001, y la entrada de ANT en `decisiones.md`) y aplicar los hallazgos.
+  - Mauricio: invocar `/egm lite` con ese comando.
+  - Skills: egm: `lite`. firecrawl: no aporta.
+- [ ] [NW] **[X5V5-F9] Poner a ANT en `ACCIONES_USA` de `market_status.py`**: `config.py` trae a ANT en `VALORES`, pero `market_status.py` no la tiene en `ACCIONES_USA`, así que la trata con la regla general (`mercado_abierto`) y no con las horas de Nueva York como a TSLA (desde el 2026-12-07 tienen las mismas horas). Ningún otro script lo importa hoy, así que el efecto es chico. Se verifica: `estado_mercado('ANT')` da lo mismo que `estado_mercado('TSLA')` a la misma hora. (I:3 C:1 H:3 → 3.00)
+  - Claude: agregarla, con su prueba, y revisar que no haya otra lista de acciones que también la deje fuera.
+  - Mauricio: en Windows, `git pull --ff-only` cuando se publique.
+  - Skills: egm: no aplica. firecrawl: no aporta.
+- [ ] [NW] **[X5V5-G2] Aviso falso de "nueva mejor" tras un cambio de criterio**: en el ensayo de G1a (2026-12-22), después del cambio de criterio salió el aviso "H015 es la nueva mejor" siendo H015 la mejor de antes. La regla de `X5V5_resumen.py` (`_aviso_mejor`) compara con lo último avisado; la causa probable es que el cambio de criterio rehace los puntajes aunque la ganadora sea la misma (a confirmar al reproducirlo). Se verifica: tras `--realinear` sin cambio de ganadora no sale ningún aviso de `mejor` ni de `salto`. (I:6 C:2 H:6 → 3.00) [dep: X5V5-D3]
+  - Claude: reproducirlo con una memoria de prueba, corregir la regla (avisar solo si cambia la hipótesis ganadora, no su puntaje) y dejar su prueba.
+  - Skills: egm: no aplica. firecrawl: no aporta.
+- [ ] [NW] **[X5V5-F6] Medir `a_minimo` contra ticks en las acciones y ANT**: hoy es el de BTCUSD (3) multiplicado por la escala de `A`, sin medirlo (GOOGL 0,83; NVDA 0,6; AMZN 0,98; MSFT 1,58; TSLA 2,17; ANT 1,5; ETHUSD 1,35). Si es muy bajo, el orden entre hipótesis en minutos puede no sostenerse en ticks. Se verifica: en cada activo, ticks y minutos ordenan igual las hipótesis desde el `A` que quede como mínimo (`X5V5_ticks.py comparar`). (I:7 C:4 H:7 → 1.75) [dep: X5V5-F3]
+  - Claude: dejarte el comando de cada activo (las corridas con ticks son largas y las lanzas tú en otro terminal), analizar y poner el valor medido en la ficha con su origen.
+  - Mauricio: correr los comandos y avisar cuando terminen.
+  - Skills: egm: `lite` sobre el resultado de la medición. firecrawl: no aporta.
+- [ ] [NW] **[X5V5-G3] Probar el conflicto de versión al publicar el panel**: el procedimiento de `X5V5_panel.py` dice que ante un conflicto de versión se llama a `get_artifact` y se reintenta una vez, pero en el ensayo de G1a nunca ocurrió. Con dos loops publicando a la vez puede ocurrir. Se verifica: publicar con una `base_version` vieja da el conflicto, el reintento publica y `publicacion.json` queda con la versión nueva, sin perder `datos/` de ningún activo. (I:5 C:3 H:5 → 1.67) [dep: X5V5-C2]
+  - Claude: provocar el conflicto en el panel privado, ver cómo responde `publish_files` y ajustar el procedimiento de `x5v5-loop` si hace falta.
+  - Skills: egm: no aplica. firecrawl: no aporta.
+- [ ] [NW] **[X5V5-F5] MSFT: entender la peor caída de 63,9 % de H000**: H000 (la receta de la demo) en MSFT cae 63,9 % en el aprendizaje, contra 34,9 % de su mejor (H002). Hay que saber si es la cuenta o el activo antes de fiarse de la comparación entre hipótesis de MSFT. Se verifica: queda escrito qué días y qué OA producen la caída, y si el salto en la apertura (18,6 % de las compras de MSFT) pesa. (I:5 C:3 H:4 → 1.49) [dep: X5V5-F3]
+  - Claude: sacar de lo guardado la curva de H000 en MSFT, los días de mayor caída y las OA abiertas en ellos, y compararla con H002.
+  - Mauricio: decidir si el nivel de riesgo de MSFT se deja en 10 o se toca (se resuelve en `[X5V5-F4]`).
+  - Skills: egm: no aplica. firecrawl: no aporta.
 
 **Al final de la Etapa 1 — celular y Orca (2026-12-21, Mauricio: "olvida los reportes al celular, déjalo para el final")**
 

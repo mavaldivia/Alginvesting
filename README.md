@@ -330,6 +330,7 @@ python scripts/X2_fundamentals.py --forzar
 
 ## Changelog
 
+- **2026-12-22** — docs(x5-v5): agrega al TO DO ocho ítems sueltos de F3 y del ensayo de G1 (F4 a F9, G2, G3)
 - **2026-12-22** — feat(x5-v5): panel con candado, script de evidencia y ensayo de la prueba de extremo a extremo (G1a)
 - **2026-12-22** — feat(x5-v5): ANT entra al loop con 32 días de aprendizaje, spread medido con ticks y H000, H001; se cierra F3 (F3)
 - **2026-12-22** — feat(x5-v5): acciones GOOGL, NVDA, AMZN y MSFT entran al loop (F3)
