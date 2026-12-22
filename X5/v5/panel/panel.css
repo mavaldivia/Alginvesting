@@ -205,6 +205,8 @@ th[aria-sort="descending"] button::after { content: ' ▼'; font-size: 10px; }
 }
 .insignia.mejor { color: var(--bueno); border-color: var(--bueno); }
 .insignia.quemada { color: var(--malo); border-color: var(--malo); }
+.insignia.validada { color: var(--bueno); border-color: var(--bueno); }
+.insignia.no-validada { color: var(--malo); border-color: var(--malo); }
 .neg { color: var(--malo); }
 .pos { color: var(--bueno); }
 

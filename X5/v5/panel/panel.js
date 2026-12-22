@@ -13,7 +13,7 @@
     peor_caida: 'Cuánto está la cuenta por debajo de su máximo anterior. Los 3.000 del inicio cuentan como primer máximo.',
   };
 
-  const S = { meta: null, hip: [], cur: [], res: [], activo: null, ver: new Set(), colores: new Map(), ficha: null, orden: { col: 'puntaje', dir: -1 }, ancho: 0 };
+  const S = { meta: null, hip: [], cur: [], res: [], val: [], activo: null, ver: new Set(), colores: new Map(), ficha: null, orden: { col: 'puntaje', dir: -1 }, ancho: 0 };
   let pref = leerPref();
   let idUnico = 0;
 
@@ -83,13 +83,14 @@
     });
     // El tramo reservado lo publica otra sesión, a pedido: si el archivo no está, el panel sigue igual.
     const opcional = n => fetch('datos/' + n + '.json', { cache: 'no-cache' }).then(r => (r.ok ? r.json() : [])).catch(() => []);
-    const [meta, hip, cur, res] = await Promise.all([leer('meta'), leer('hipotesis'), leer('curvas'), opcional('reservado')]);
-    S.meta = meta; S.hip = hip; S.cur = cur; S.res = Array.isArray(res) ? res : [];
+    const [meta, hip, cur, res, val] = await Promise.all([leer('meta'), leer('hipotesis'), leer('curvas'), opcional('reservado'), opcional('validacion')]);
+    S.meta = meta; S.hip = hip; S.cur = cur; S.res = Array.isArray(res) ? res : []; S.val = Array.isArray(val) ? val : [];
   }
   const info = () => S.meta.activos.find(a => a.activo === S.activo);
   const hipsDe = () => S.hip.filter(h => h.activo === S.activo).sort((a, b) => a.hipotesis.localeCompare(b.hipotesis));
   const cursDe = () => S.cur.filter(c => c.activo === S.activo);
   const resDe = () => S.res.filter(c => c.activo === S.activo);
+  const valDe = h => S.val.find(v => v.activo === S.activo && v.hipotesis === h.hipotesis) || null;
   const componentes = () => S.meta.componentes;
 
   function porDefecto() {
@@ -131,6 +132,7 @@
         (rs.length
           ? ' y la línea punteada llega hasta el ' + hastaRes + '. No entra a las cifras de la tabla. Se publica aparte, y mirarla para decidir qué probar le quita su valor para validar.'
           : ' y no se grafica ni entra a las cifras: se abre una sola vez por candidata.'),
+      S.val.some(v => v.activo === a.activo) ? 'Validación en el tramo reservado: ' + S.val.filter(v => v.activo === a.activo).map(v => v.hipotesis + ' ' + (v.validada ? 'validada' : 'no validada')).join(', ') + '. Una candidata se abre una sola vez.' : null,
       'Datos armados el ' + S.meta.generado.replace('T', ' ').replace('Z', ' UTC') + '.',
       (a.avisos || []).length ? 'No se pudo leer la corrida de ' + a.avisos.map(v => v.hipotesis).join(', ') + '. Se reintenta con la siguiente.' : null,
     ].filter(Boolean).forEach(t => { const p = document.createElement('p'); p.textContent = t; pie.appendChild(p); });
@@ -546,6 +548,8 @@
     if (h.mejor) nueva('mejor', 'mejor');
     if (h.en_frontera && !h.mejor) nueva('frontera', 'frontera');
     if (h.quemada) nueva('quemada', 'quemada');
+    const v = valDe(h);
+    if (v) nueva(v.validada ? 'validada' : 'no validada', v.validada ? 'validada' : 'no-validada');
     return out;
   }
   function elegirFicha(h) {
@@ -575,7 +579,9 @@
       const dd = document.createElement('dd'); dd.textContent = par[1] || '—';
       g.append(dt, dd); dl.appendChild(g);
     });
-    wrap.appendChild(dl); wrap.appendChild(bloquePuntaje(h)); wrap.appendChild(bloqueConfiabilidad(h)); caja.appendChild(wrap);
+    wrap.appendChild(dl); wrap.appendChild(bloquePuntaje(h)); wrap.appendChild(bloqueConfiabilidad(h));
+    const bv = bloqueValidacion(h); if (bv) wrap.appendChild(bv);
+    caja.appendChild(wrap);
   }
   // La cuenta del puntaje de la hipótesis ([X5V5-C6]): cada término con su peso y su F, y la suma.
   function bloquePuntaje(h) {
@@ -600,6 +606,35 @@
       cuerpo.appendChild(tr);
     });
     t.appendChild(cuerpo); scroll.appendChild(t); caja.appendChild(scroll);
+    return caja;
+  }
+  // La validación en el tramo reservado ([X5V5-D6]): la regla, las dos cuentas y si quedó validada. Viene de datos/validacion.json.
+  const CUENTA = { venia: 'La cuenta que venía', nueva: 'Una cuenta nueva de 3.000 USD' };
+  function bloqueValidacion(h) {
+    const v = valDe(h);
+    if (!v) return null;
+    const caja = document.createElement('div'); caja.className = 'kpi';
+    const tit = document.createElement('h3'); tit.textContent = 'Validación en el tramo reservado'; caja.appendChild(tit);
+    const nota = t => { const p = document.createElement('p'); p.className = 'nota'; p.textContent = t; return p; };
+    caja.appendChild(nota((v.validada ? 'Validada' : 'No validada') + ' contra ' + v.referencia + ', con los datos hasta el ' + v.hasta + '. ' + v.regla));
+    caja.appendChild(nota('Resultado en USD: promedio de las semillas, con el mínimo y el máximo entre corchetes. Los puntajes son los del criterio vigente sobre el tramo.'));
+    const scroll = document.createElement('div'); scroll.className = 'scroll';
+    const t = document.createElement('table'), cab = document.createElement('thead'), cr = document.createElement('tr');
+    ['Cuenta', 'Puntaje ' + h.hipotesis, 'Puntaje ' + v.referencia, 'Resultado ' + h.hipotesis, 'Resultado ' + v.referencia, 'Quemadas', '¿Gana?']
+      .forEach(x => { const th = document.createElement('th'); th.scope = 'col'; th.textContent = x; cr.appendChild(th); });
+    cab.appendChild(cr); t.appendChild(cab);
+    const cuerpo = document.createElement('tbody');
+    const resultado = k => num(k.resultado_promedio, 0) + (k.n > 1 ? ' [' + num(k.resultado_min, 0) + '; ' + num(k.resultado_max, 0) + ']' : '');
+    Object.keys(CUENTA).filter(c => v.cuentas[c]).forEach(c => {
+      const x = v.cuentas[c], tr = document.createElement('tr');
+      [CUENTA[c], num(x.candidata.puntaje, 3), num(x.referencia.puntaje, 3), resultado(x.candidata), resultado(x.referencia),
+        x.candidata.quemadas + ' de ' + x.candidata.n, x.gana ? 'sí' : 'no'].forEach((y, i) => {
+        const td = document.createElement('td'); td.textContent = y; if (i === 6) td.className = x.gana ? 'pos' : 'neg'; tr.appendChild(td);
+      });
+      cuerpo.appendChild(tr);
+    });
+    t.appendChild(cuerpo); scroll.appendChild(t); caja.appendChild(scroll);
+    if (v.conteo > 1) caja.appendChild(nota('El tramo se abrió ' + v.conteo + ' veces para esta candidata: la primera cuenta como validación y las siguientes ya no son limpias.'));
     return caja;
   }
   // La confiabilidad de la combinación ganadora ([X5V5-C3]): cada número con su fórmula y su cuenta, para poder revisarla.

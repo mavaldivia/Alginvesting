@@ -17,7 +17,7 @@ Python siempre con `/opt/anaconda3/envs/revenAI/bin/python` y `caffeinate -i` de
 
 ## Reglas que no se rompen
 
-- No abrir `resources/x5/v5/{ACTIVO}/*/reservado/`, no correr `scripts/X5V5_panel_reservado.py` y no mirar precios desde el 2026-06-19 para pensar hipótesis: ese tramo es para validar (`[X5V5-D6]`).
+- No abrir `resources/x5/v5/{ACTIVO}/*/reservado/`, no correr `scripts/X5V5_panel_reservado.py` ni `scripts/X5V5_validar.py` (ni leer lo que dejan en `resources/x5/v5/{ACTIVO}/validacion/` y `datos/validacion.json`) y no mirar precios desde el 2026-06-19 para pensar hipótesis: ese tramo es para validar (`[X5V5-D6]`). Si una hipótesis nueva se formula sabiendo si la anterior quedó validada, el tramo deja de servir.
 - No editar una hipótesis sellada que ya tiene corrida. Una idea nueva va en otra hipótesis.
 - No tocar otro activo, `X0`, `X1`, `config.py` ni los scripts `X5V5_*`. Si algo del código parece mal, pararlo y avisar a Mauricio.
 - Nunca hacer push, y no hacer commit a mano. El único commit del loop lo hace `X5V5_iteracion.py` cuando hay un aviso para el celular (Mauricio lo pidió el 2026-12-20): local, solo `H*.py` y `sellos.json` del activo. Lo demás que cambie en el repo lo guarda Mauricio con `/guardar`.

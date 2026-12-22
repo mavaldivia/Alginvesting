@@ -11,12 +11,17 @@ sesión de Claude, solo cuando Mauricio pide "actualiza el reservado". Quien lo 
 después en esa misma sesión, y publica solo `datos/reservado.json` (el aprendizaje lo publica la sesión del loop, con
 `X5V5_panel.py`; con `mode: patch` cada una deja intacto lo de la otra).
 
+`datos/validacion.json` trae, por candidata ya abierta con `X5V5_validar.py` (`[X5V5-D6]`), si quedó validada, la regla, las
+dos cuentas y cuántas veces se abrió el tramo; la página la marca en la tabla y en la ficha. Sale del registro de la
+apertura (`resources/x5/v5/{ACTIVO}/validacion/`), no de `reservado/`.
+
 `datos/reservado.json` trae, por hipótesis y activo, cada componente por día desde el último día del aprendizaje (así la
 línea se une a la del aprendizaje) hasta el corte de los datos. El componente se calcula sobre la cuenta completa (el
 aprendizaje y el reservado juntos): la caída desde el máximo sigue contando el máximo que la cuenta ya había alcanzado.
 La página lo dibuja punteado y avisa que mirarlo para decidir qué probar le quita su valor para validar.
 """
 
+import json
 import sys
 from pathlib import Path
 
@@ -51,20 +56,57 @@ def armar_activo_reservado(activo: str, origen: Path = gc.CARPETA_X5_V5) -> list
     return filas
 
 
-def armar_reservado(origen: Path = gc.CARPETA_X5_V5, lista: list = None, salida: Path = pn.SALIDA) -> list:
-    """Escribe `datos/reservado.json` con los activos pedidos (por defecto, todos los que tienen corridas); devuelve su ruta."""
+def _fila_validacion(registro: dict) -> dict:
+    """La primera apertura es la que vale (las siguientes la dejan como "no limpia"); el conteo va aparte."""
+    a = registro['aperturas'][0]
+    campos = ('n', 'puntaje', 'f1', 'f2', 'f3', 'resultado_promedio', 'resultado_min', 'resultado_max', 'quemadas')
+    cuentas = {c: {'candidata': {k: x['candidata'][k] for k in campos}, 'referencia': {k: x['referencia'][k] for k in campos},
+                   'gana': a['veredicto']['detalle'][c]['gana']}
+               for c, x in a['cuentas'].items()}
+    return {'activo': registro['activo'], 'hipotesis': registro['candidata'], 'combinacion': registro['combinacion'],
+            'referencia': registro['referencia'], 'regla': registro['regla'], 'validada': a['veredicto']['validada'],
+            'conteo': len(registro['aperturas']), 'abierto_en': a['abierto_en'], 'hasta': a['datos']['corte'][:10],
+            'cuentas': cuentas}
+
+
+def armar_validacion(origen: Path = gc.CARPETA_X5_V5, lista: list = None, salida: Path = pn.SALIDA) -> list:
+    """Escribe `datos/validacion.json` con las candidatas que ya se abrieron (`X5V5_validar.py`, `[X5V5-D6]`): si quedó
+    validada, la regla, las dos cuentas y el conteo. No abre `reservado/`: lee el registro de la apertura."""
     origen = Path(origen)
-    nombres = lista or [p.name for p in sorted(origen.iterdir()) if p.is_dir() and mt.corridas(p.name, origen)]
-    filas = [f for a in nombres for f in armar_activo_reservado(a, origen)]
+    nombres = lista or [p.name for p in sorted(origen.iterdir()) if p.is_dir()]
+    filas = []
+    for activo in nombres:
+        for ruta in sorted((origen / activo / 'validacion').glob('*.json')):
+            try:
+                registro = json.loads(ruta.read_text(encoding='utf-8'))
+                if registro.get('aperturas'):
+                    filas.append(_fila_validacion(registro))
+            except Exception as e:   # un registro ilegible no frena a los demás
+                print(f'AVISO {activo} {ruta.name}: {type(e).__name__}: {e}', file=sys.stderr)
     if not filas:
         return []
-    ruta = Path(salida) / 'datos' / 'reservado.json'
+    ruta = Path(salida) / 'datos' / 'validacion.json'
     pn._escribir_si_cambia(ruta, pn._json_lineas(filas))
     return [ruta]
 
 
+def armar_reservado(origen: Path = gc.CARPETA_X5_V5, lista: list = None, salida: Path = pn.SALIDA) -> list:
+    """Escribe `datos/reservado.json` con los activos pedidos (por defecto, todos los que tienen corridas) y, si hay
+    candidatas ya abiertas, `datos/validacion.json`; devuelve sus rutas."""
+    origen = Path(origen)
+    nombres = lista or [p.name for p in sorted(origen.iterdir()) if p.is_dir() and mt.corridas(p.name, origen)]
+    filas = [f for a in nombres for f in armar_activo_reservado(a, origen)]
+    rutas = []
+    if filas:
+        ruta = Path(salida) / 'datos' / 'reservado.json'
+        pn._escribir_si_cambia(ruta, pn._json_lineas(filas))
+        rutas.append(ruta)
+    return rutas + armar_validacion(origen, lista, salida)
+
+
 def archivos_reservado(salida: Path = pn.SALIDA) -> dict:
-    return {'datos/reservado.json': Path(salida) / 'datos' / 'reservado.json'}
+    d = Path(salida) / 'datos'
+    return {'datos/reservado.json': d / 'reservado.json', 'datos/validacion.json': d / 'validacion.json'}
 
 
 def main(argv=None) -> int:
