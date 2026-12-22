@@ -9,8 +9,10 @@ Datos del panel de X5 v5 (`[X5V5-C1]`) y qué falta publicar (`[X5V5-C2]`).
 
 Arma los archivos que lee la página `X5/v5/panel/` y los deja en `resources/x5/v5/panel/datos/` (fuera de git):
   - `meta.json`: por activo, el capital, las fechas (inicio, fin del aprendizaje, `reservado_desde` y el corte de los
-    datos), el criterio vigente con sus pesos, la mejor, la frontera, las quemadas y los avisos; y la lista de `COMPONENTES`.
-  - `hipotesis.json`: una fila por hipótesis y activo, con las métricas de `X5V5_metricas`, lo que dice la memoria
+    datos), el criterio vigente (versión, fórmula y, por cada término, su peso, su promedio y de dónde salió; `[X5V5-C6]`),
+    la mejor, la frontera, las quemadas y los avisos; y la lista de `COMPONENTES`.
+  - `hipotesis.json`: una fila por hipótesis y activo, con las métricas de `X5V5_metricas` (`f1`, `f2`, `f3` y `aportes`, lo
+    que suma cada `w_i · F_i`), lo que dice la memoria
     (qué cambió, qué pasó, qué se aprendió, qué sigue), si es la mejor, está en la frontera o se quemó, y su `confiabilidad`
     (`[X5V5-C3]`): la de su combinación ganadora con la cuenta de cada número (de `analisis.json`), o `una_corrida` si no tuvo
     semillas con qué medirla. Si una hipótesis profundiza la combinación de otra (mismos valores en las seis decisiones,
@@ -51,6 +53,29 @@ PAGINA = gc.BASE_DIR / 'X5' / 'v5' / 'panel'
 SLUG_PANEL = 'dd135c21-62d3-4093-939a-7f2b709e694a'   # el panel privado en claude.ai
 ARCHIVOS_PAGINA = ('index.html', 'panel.css', 'panel.js')
 DECIMALES = {'USD': 2}   # el resto de las unidades (fracción, OA) va con 4
+# Los tres términos del puntaje v3 (`X5V5_metricas.objetivos`): clave de la métrica, signo en el puntaje, símbolo, qué mide
+# y el peso que lleva en la ficha del activo. La página lee todo esto de `meta.json`: un criterio nuevo se cambia aquí.
+OBJETIVOS_V3 = (
+    ('f1', 1, 'F1', 'valor final / capital', 'peso_valor'),
+    ('f2', -1, 'F2', 'peor caída de la cuenta', 'peso_caida'),
+    ('f3', -1, 'F3', 'error estándar entre semillas del puntaje; 0 si hubo una sola corrida', 'peso_error'),
+)
+FORMULA_V3 = 'puntaje = w1 · F1 − w2 · F2 − w3 · F3'
+REGLA_PESOS_V3 = 'Cada peso es 1 / el promedio de su F, para que los tres términos queden al mismo nivel.'
+
+
+def _criterio(version: int, ficha: activos.Ficha) -> dict:
+    """El criterio vigente con sus pesos y el promedio con que se fijó cada uno, para el bloque del panel (`[X5V5-C6]`)."""
+    objetivos = [{'clave': c, 'signo': s, 'simbolo': simbolo, 'peso_simbolo': f'w{i + 1}', 'mide': mide,
+                  'peso': getattr(ficha, peso), 'promedio': ficha.promedios_criterio[i] if i < len(ficha.promedios_criterio) else None}
+                 for i, (c, s, simbolo, mide, peso) in enumerate(OBJETIVOS_V3)]
+    return {'version': version, 'formula': FORMULA_V3, 'objetivos': objetivos, 'regla_pesos': REGLA_PESOS_V3,
+            'origen_pesos': ficha.origen_pesos or None}
+
+
+def _aportes(metricas: dict, ficha: activos.Ficha) -> dict:
+    """Lo que suma cada término al puntaje (`w_i · F_i`, siempre positivo; el signo está en el criterio)."""
+    return {c: getattr(ficha, peso) * metricas[c] for c, _, _, _, peso in OBJETIVOS_V3}
 
 
 def _fecha(valor) -> str | None:
@@ -189,7 +214,7 @@ def armar_activo(activo: str, origen: Path = gc.CARPETA_X5_V5) -> dict | None:
         declarado = corrida.get('declaracion', {})
         analisis_corrida, combinacion = _analisis(c), _combinacion(corrida)
         hipotesis.append({
-            'activo': activo, 'hipotesis': h, **m,
+            'activo': activo, 'hipotesis': h, **m, 'aportes': _aportes(m, ficha),
             'mejor': h == ev.mejor, 'en_frontera': h in ev.frontera,
             'cambio': mem.get('cambio') or declarado.get('cambio'),
             'mecanismo': mem.get('mecanismo') or declarado.get('mecanismo'),
@@ -207,8 +232,7 @@ def armar_activo(activo: str, origen: Path = gc.CARPETA_X5_V5) -> dict | None:
         'activo': activo, 'capital': capital,
         'desde': min(c['desde'] for c in curvas), 'aprendizaje_hasta': _fecha(max(m['hasta'] for m in metricas.values())),
         'reservado_desde': reservado_desde, 'corte': _fecha(corte),
-        'criterio': {'version': ev.version, 'peso_valor': ficha.peso_valor, 'peso_caida': ficha.peso_caida,
-                     'peso_error': ficha.peso_error},
+        'criterio': _criterio(ev.version, ficha),
         'mejor': ev.mejor, 'frontera': ev.frontera, 'quemadas': ev.quemadas, 'avisos': avisos,
         'referencias': {c: k.referencia(capital) for c, k in mt.COMPONENTES.items() if k.referencia is not None},
     }

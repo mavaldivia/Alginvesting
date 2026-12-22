@@ -46,6 +46,7 @@ class Ficha:
     peso_caida: float = 1.0  # `w2` del puntaje: peso de F2 = peor caída de la cuenta (fracción)
     peso_error: float = 1.0  # `w3` del puntaje: peso de F3 = error estándar entre semillas. Cambiar pesos es otra versión del criterio
     promedios_criterio: tuple = ()  # (F1, F2, F3) promedio con que se fijaron los pesos (`w_i = 1 / promedio(F_i)`)
+    origen_pesos: str = ''   # de dónde salieron esos promedios, tal como lo muestra el panel (`[X5V5-C6]`)
     resumen_cada: int = 5    # cada cuántas iteraciones cerradas se avisa un resumen al celular (`[X5V5-D3]`, `X5V5_resumen`)
     tol_confiabilidad: float = 0.10  # `tol` de la confiabilidad (`[X5V5-C3]`): cuánto puede errar el promedio de las semillas, en puntaje (~10 % del valor final)
 
@@ -79,6 +80,8 @@ FICHAS = {
         peso_caida=1 / _PROMEDIOS_BTCUSD[1],
         peso_error=1 / _PROMEDIOS_BTCUSD[2],
         promedios_criterio=_PROMEDIOS_BTCUSD,
+        origen_pesos='Promedio de cada F sobre las 105 candidatas de H000 a H019 (el de F3 sin H000 y H001, que tienen una '
+                     'sola corrida y no miden dispersión). Quedan fijos: recalcularlos movería el puntaje de todas.',
         # Confirmado por Mauricio (2026-12-20): un resumen cada 5 iteraciones.
         resumen_cada=5,
         # Confirmado por Mauricio (2026-12-20): 0,10 de puntaje es más o menos un 10 % del valor final.

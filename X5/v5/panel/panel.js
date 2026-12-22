@@ -26,6 +26,11 @@
     const miles = partes[0].replace(/\B(?=(\d{3})+(?!\d))/g, '.');
     return (neg ? '−' : '') + miles + (partes[1] ? ',' + partes[1] : '');
   }
+  // `n` cifras significativas, para que una cuenta con pesos y promedios chicos se pueda rehacer a mano.
+  function sig(v, n) {
+    if (v == null || !isFinite(v)) return '—';
+    return v === 0 ? '0' : num(v, Math.max(0, n - 1 - Math.floor(Math.log10(Math.abs(v)))));
+  }
   const pct = (v, dec) => (v == null ? '—' : num(v * 100, dec == null ? 1 : dec) + ' %');
   function formatoEje(u) {
     if (u === 'USD') return v => num(v, 0);
@@ -111,13 +116,13 @@
     const a = info(), hs = hipsDe(), mejor = hs.find(h => h.hipotesis === a.mejor);
     let t = a.activo + ': ' + hs.length + (hs.length === 1 ? ' hipótesis corrida' : ' hipótesis corridas');
     t += mejor
-      ? '. La mejor es ' + mejor.hipotesis + ', con puntaje ' + num(mejor.puntaje, 2) + '. Termina el aprendizaje (' + a.aprendizaje_hasta +
+      ? '. La mejor es ' + mejor.hipotesis + ', con puntaje ' + num(mejor.puntaje, 3) + '. Termina el aprendizaje (' + a.aprendizaje_hasta +
         ') en ' + num(mejor.valor_final, 0) + ' USD de ' + num(a.capital, 0) + ' y su peor caída es ' + pct(mejor.peor_caida, 1) + '.'
       : '. Ninguna sobrevivió: todas quemaron la cuenta.';
     document.getElementById('resumen').textContent = t;
   }
   function pintarPie() {
-    const a = info(), c = a.criterio, pie = document.getElementById('pie');
+    const a = info(), pie = document.getElementById('pie');
     pie.replaceChildren();
     const rs = resDe(), clave = componentes()[0].clave;
     const hastaRes = rs.length ? fmtDia(d3.max(rs, q => d3.utcDay.offset(parseDia(q.desde), q[clave].length - 1))) : null;
@@ -126,12 +131,35 @@
         (rs.length
           ? ' y la línea punteada llega hasta el ' + hastaRes + '. No entra a las cifras de la tabla. Se publica aparte, y mirarla para decidir qué probar le quita su valor para validar.'
           : ' y no se grafica ni entra a las cifras: se abre una sola vez por candidata.'),
-      'Criterio v' + c.version + ': puntaje = w1 · F1 − w2 · F2 − w3 · F3, con F1 = valor final / capital, F2 = peor caída y ' +
-        'F3 = error estándar entre semillas. w1 = ' + num(c.peso_valor, 2) + ', w2 = ' + num(c.peso_caida, 2) + ' y w3 = ' +
-        num(c.peso_error, 1) + '. La mejor es la de mayor puntaje.',
       'Datos armados el ' + S.meta.generado.replace('T', ' ').replace('Z', ' UTC') + '.',
       (a.avisos || []).length ? 'No se pudo leer la corrida de ' + a.avisos.map(v => v.hipotesis).join(', ') + '. Se reintenta con la siguiente.' : null,
     ].filter(Boolean).forEach(t => { const p = document.createElement('p'); p.textContent = t; pie.appendChild(p); });
+  }
+  // El criterio vigente ([X5V5-C6]): la fórmula, los tres pesos y de dónde salieron, una sola vez. Todo viene de meta.json.
+  function pintarCriterio() {
+    const c = info().criterio, caja = document.getElementById('criterio'), obj = c.objetivos || [];
+    caja.replaceChildren();
+    const h2 = document.createElement('h2'); h2.id = 't-criterio'; h2.textContent = 'Criterio vigente (v' + c.version + ')'; caja.appendChild(h2);
+    const nota = t => { const p = document.createElement('p'); p.className = 'nota'; p.textContent = t; return p; };
+    caja.appendChild(nota(c.formula + '. La mejor es la de mayor puntaje. Cada hipótesis se muestra con su mejor combinación y el promedio de sus semillas.'));
+    if (!obj.length) return;
+    const dentro = document.createElement('div'); dentro.className = 'kpi corto';
+    const scroll = document.createElement('div'); scroll.className = 'scroll';
+    const t = document.createElement('table'), cab = document.createElement('thead'), cr = document.createElement('tr');
+    // El peso va segundo: en el celular la tabla se desliza de lado y así se ve sin deslizar.
+    ['Término', 'Peso', 'Promedio de F', 'Qué es F'].forEach(x => { const th = document.createElement('th'); th.scope = 'col'; th.textContent = x; cr.appendChild(th); });
+    cab.appendChild(cr); t.appendChild(cab);
+    const cuerpo = document.createElement('tbody');
+    obj.forEach(o => {
+      const tr = document.createElement('tr');
+      [(o.signo > 0 ? '+ ' : '− ') + o.peso_simbolo + ' · ' + o.simbolo, o.peso_simbolo + ' = ' + sig(o.peso, 4), sig(o.promedio, 4),
+        o.simbolo + ' = ' + o.mide].forEach((x, i) => {
+        const td = document.createElement('td'); td.textContent = x; if (i === 1) td.className = 'da'; tr.appendChild(td);
+      });
+      cuerpo.appendChild(tr);
+    });
+    t.appendChild(cuerpo); scroll.appendChild(t); dentro.appendChild(scroll); caja.appendChild(dentro);
+    caja.appendChild(nota([c.regla_pesos, c.origen_pesos].filter(Boolean).join(' ')));
   }
   function pintarSelectorActivo() {
     const sel = document.getElementById('activo');
@@ -425,9 +453,16 @@
   // ─── Tabla y ficha ────────────────────────────────────────────────────────────────────────────
   function columnas() {
     const anios = Array.from(new Set(hipsDe().flatMap(h => Object.keys(h.por_anio || {})))).sort();
+    const grupoPuntaje = 'Cómo sale el puntaje (promedio de las semillas)';
+    const criterio = (info().criterio.objetivos || []).flatMap(o => [
+      { id: o.clave, g: grupoPuntaje, t: o.simbolo, v: h => h[o.clave], f: h => num(h[o.clave], o.clave === 'f3' ? 4 : 3) },
+      { id: 'aporte_' + o.clave, g: grupoPuntaje, t: (o.signo > 0 ? '' : '−') + o.peso_simbolo + '·' + o.simbolo,
+        v: h => (h.aportes ? o.signo * h.aportes[o.clave] : null), f: h => (h.aportes ? num(o.signo * h.aportes[o.clave], 3) : '—') },
+    ]);
     const base = [
       { id: 'hipotesis', t: 'Hipótesis', v: h => h.hipotesis },
-      { id: 'puntaje', t: 'Puntaje', v: h => h.puntaje, f: h => num(h.puntaje, 2) },
+      { id: 'puntaje', t: 'Puntaje', v: h => h.puntaje, f: h => num(h.puntaje, 3) },
+    ].concat(criterio, [
       { id: 'confiabilidad', t: 'Confiabilidad', v: h => (kpi(h) ? kpi(h).ganadora.confiabilidad : null),
         f: h => (kpi(h) ? pct(kpi(h).ganadora.confiabilidad, 0) : (h.confiabilidad && h.confiabilidad.una_corrida ? 'una corrida' : '—')) },
       { id: 'valor_final', t: 'Valor final (USD)', v: h => h.valor_final, f: h => num(h.valor_final, 0) },
@@ -440,8 +475,8 @@
       { id: 'max_oa', t: 'Máx. OA', v: h => h.max_oa, f: h => num(h.max_oa, 0) },
       { id: 'compras', t: 'Compras', v: h => h.compras, f: h => num(h.compras, 0) },
       { id: 'costo_spread_usd', t: 'Costo de spread (USD)', v: h => h.costo_spread_usd, f: h => num(h.costo_spread_usd, 0) },
-    ];
-    return { base: base, anios: anios.map(an => ({ id: 'a' + an, t: an, v: h => (h.por_anio || {})[an], f: h => num((h.por_anio || {})[an], 0), signo: true })) };
+    ]);
+    return { base: base, anios: anios.map(an => ({ id: 'a' + an, g: 'Resultado por año (USD)', t: an, v: h => (h.por_anio || {})[an], f: h => num((h.por_anio || {})[an], 0), signo: true })) };
   }
   function pintarTabla() {
     const caja = document.getElementById('tabla');
@@ -450,10 +485,14 @@
     const cols = todas.slice();
     const tabla = document.createElement('table');
     const cab = document.createElement('thead');
-    if (anios.length) {
+    const grupos = [];
+    cols.forEach(c => {
+      const t = c.g || '', u = grupos[grupos.length - 1];
+      if (u && u.t === t) u.n++; else grupos.push({ t: t, n: 1 });
+    });
+    if (grupos.some(g => g.t)) {
       const g = document.createElement('tr'); g.className = 'grupo';
-      const vacio = document.createElement('th'); vacio.colSpan = base.length; g.appendChild(vacio);
-      const t = document.createElement('th'); t.colSpan = anios.length; t.textContent = 'Resultado por año (USD)'; g.appendChild(t);
+      grupos.forEach(x => { const th = document.createElement('th'); th.colSpan = x.n; th.textContent = x.t; g.appendChild(th); });
       cab.appendChild(g);
     }
     const fila = document.createElement('tr');
@@ -536,7 +575,32 @@
       const dd = document.createElement('dd'); dd.textContent = par[1] || '—';
       g.append(dt, dd); dl.appendChild(g);
     });
-    wrap.appendChild(dl); wrap.appendChild(bloqueConfiabilidad(h)); caja.appendChild(wrap);
+    wrap.appendChild(dl); wrap.appendChild(bloquePuntaje(h)); wrap.appendChild(bloqueConfiabilidad(h)); caja.appendChild(wrap);
+  }
+  // La cuenta del puntaje de la hipótesis ([X5V5-C6]): cada término con su peso y su F, y la suma.
+  function bloquePuntaje(h) {
+    const c = info().criterio, obj = c.objetivos || [];
+    const caja = document.createElement('div'); caja.className = 'kpi corto';
+    const tit = document.createElement('h3'); tit.textContent = 'Cómo sale el puntaje'; caja.appendChild(tit);
+    const nota = t => { const p = document.createElement('p'); p.className = 'nota'; p.textContent = t; return p; };
+    if (!obj.length || !h.aportes) { caja.appendChild(nota('Sin el detalle de los términos: se arma con la próxima corrida del panel.')); return caja; }
+    const filas = obj.map(o => [(o.signo > 0 ? '+ ' : '− ') + o.peso_simbolo + ' · ' + o.simbolo + ' (' + o.mide + ')',
+      sig(o.peso, 4) + ' × ' + sig(h[o.clave], 4), num(o.signo * h.aportes[o.clave], 4)]);
+    const suma = obj.map((o, i) => (i ? (o.signo > 0 ? ' + ' : ' − ') : (o.signo > 0 ? '' : '−')) + num(h.aportes[o.clave], 4)).join('');
+    filas.push(['Puntaje', suma, num(h.puntaje, 4)]);
+    caja.appendChild(nota(c.formula + ', con los pesos del bloque "Criterio vigente". Las cifras van redondeadas: la suma puede diferir en la última.'));
+    const scroll = document.createElement('div'); scroll.className = 'scroll';
+    const t = document.createElement('table'), cab = document.createElement('thead'), cr = document.createElement('tr');
+    ['Término', 'Aporte', 'Cuenta con los números de ' + h.hipotesis].forEach(x => { const th = document.createElement('th'); th.scope = 'col'; th.textContent = x; cr.appendChild(th); });
+    cab.appendChild(cr); t.appendChild(cab);
+    const cuerpo = document.createElement('tbody');
+    filas.forEach(f => {
+      const tr = document.createElement('tr');
+      [f[0], f[2], f[1]].forEach((x, i) => { const td = document.createElement('td'); td.textContent = x; if (i === 1) td.className = 'da'; if (i === 2) td.className = 'calc'; tr.appendChild(td); });
+      cuerpo.appendChild(tr);
+    });
+    t.appendChild(cuerpo); scroll.appendChild(t); caja.appendChild(scroll);
+    return caja;
   }
   // La confiabilidad de la combinación ganadora ([X5V5-C3]): cada número con su fórmula y su cuenta, para poder revisarla.
   const kpi = h => (h.confiabilidad && !h.confiabilidad.una_corrida ? h.confiabilidad : null);
@@ -603,7 +667,7 @@
 
   // ─── Arranque ─────────────────────────────────────────────────────────────────────────────────
   function todo() {
-    pintarSelectorActivo(); pintarResumen(); pintarChips(); pintarGraficos(); pintarTabla(); pintarFicha(); pintarPie();
+    pintarSelectorActivo(); pintarResumen(); pintarChips(); pintarGraficos(); pintarCriterio(); pintarTabla(); pintarFicha(); pintarPie();
   }
   async function iniciar() {
     try {

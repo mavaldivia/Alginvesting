@@ -18,6 +18,7 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).parent.parent / 'scripts'))
 
+import X5V5_activos as activos  # noqa: E402
 import X5V5_metricas as mt  # noqa: E402
 import X5V5_panel as pn  # noqa: E402
 
@@ -341,3 +342,42 @@ def test_un_analisis_de_antes_del_kpi_queda_sin_calcular(tmp_path):
     guardar(tmp_path, 'H000', 3000 + t, azar=True, variantes={'semillas_por_combinacion': 20, 'puntaje_promedio': -0.5},
             analisis={'semillas_por_combinacion': 20})
     assert hipotesis_de(tmp_path, tmp_path)['H000']['confiabilidad'] is None
+
+
+# ─── Pesos y tres objetivos de cada hipótesis ([X5V5-C6]) ────────────────────────────────────────
+
+def test_el_criterio_trae_la_formula_los_pesos_y_los_promedios_de_la_ficha(origen, tmp_path):
+    salida = tmp_path / 'panel'
+    pn.armar(origen, salida=salida)
+    c = leer(salida, 'meta.json')['activos'][0]['criterio']
+    ficha = activos.ficha_de('BTCUSD')
+    assert c['version'] == 3 and c['formula'] == 'puntaje = w1 · F1 − w2 · F2 − w3 · F3'
+    assert [o['clave'] for o in c['objetivos']] == ['f1', 'f2', 'f3'] and [o['signo'] for o in c['objetivos']] == [1, -1, -1]
+    assert [o['peso_simbolo'] for o in c['objetivos']] == ['w1', 'w2', 'w3']
+    assert [o['peso'] for o in c['objetivos']] == pytest.approx([ficha.peso_valor, ficha.peso_caida, ficha.peso_error])
+    assert [o['promedio'] for o in c['objetivos']] == pytest.approx(list(ficha.promedios_criterio))
+    assert all(o['peso'] == pytest.approx(1 / o['promedio']) for o in c['objetivos']), 'w_i = 1 / promedio(F_i)'
+    assert c['origen_pesos'] == ficha.origen_pesos and 'H000 a H019' in c['origen_pesos'] and c['regla_pesos']
+
+
+def test_cada_hipotesis_trae_f_y_sus_aportes_y_la_cuenta_da_el_puntaje(origen, tmp_path):
+    salida = tmp_path / 'panel'
+    pn.armar(origen, salida=salida)
+    c = leer(salida, 'meta.json')['activos'][0]['criterio']
+    for fila in leer(salida, 'hipotesis.json'):
+        for o in c['objetivos']:
+            assert fila['aportes'][o['clave']] == pytest.approx(o['peso'] * fila[o['clave']])
+        assert sum(o['signo'] * fila['aportes'][o['clave']] for o in c['objetivos']) == pytest.approx(fila['puntaje'])
+
+
+def test_con_semillas_f3_se_mide_y_la_cuenta_sigue_dando_el_puntaje(tmp_path):
+    t = np.arange(HORAS)
+    guardar(tmp_path, 'H000', 3000 + t, variantes={'semillas_por_combinacion': 4, 'puntaje_promedio': 0.0})
+    pd.DataFrame({'combinacion': [0] * 4 + [1] * 4,
+                  'valor_final': [3000, 6000, 4500, 9000, 2000, 2500, 2200, 2100],
+                  'peor_caida': [0.2, 0.5, 0.3, 0.6, 0.9, 0.8, 0.85, 0.95]}).to_parquet(tmp_path / 'BTCUSD' / 'H000' / 'corridas.parquet')
+    pn.armar(tmp_path, salida=tmp_path / 'panel')
+    fila = leer(tmp_path / 'panel', 'hipotesis.json')[0]
+    c = leer(tmp_path / 'panel', 'meta.json')['activos'][0]['criterio']
+    assert fila['f3'] > 0 and fila['aportes']['f3'] == pytest.approx(c['objetivos'][2]['peso'] * fila['f3'])
+    assert sum(o['signo'] * fila['aportes'][o['clave']] for o in c['objetivos']) == pytest.approx(fila['puntaje'])

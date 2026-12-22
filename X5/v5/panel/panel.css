@@ -222,6 +222,7 @@ th[aria-sort="descending"] button::after { content: ' ▼'; font-size: 10px; }
 .kpi table { white-space: normal; min-width: 600px; }
 .kpi th, .kpi td { text-align: left; vertical-align: top; }
 .kpi th:first-child, .kpi td:first-child { position: static; border-right: 0; }
+.kpi.corto table { min-width: 0; }
 .kpi td.calc { font-variant-numeric: tabular-nums; }
 .kpi td.da { font-weight: 600; white-space: nowrap; }
 .pie { font-size: 13px; color: var(--fg2); max-width: 78ch; display: flex; flex-direction: column; gap: 4px; }
