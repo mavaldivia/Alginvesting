@@ -645,3 +645,24 @@ def test_con_las_filas_anteriores_ilegibles_el_activo_roto_cuenta_como_sin_datos
     pn.armar(origen, salida=salida)
     assert [a['activo'] for a in leer(salida, 'meta.json')['activos']] == ['BTCUSD']
     assert 'sin datos previos, queda fuera del panel' in capsys.readouterr().err
+
+
+def test_con_las_curvas_anteriores_ilegibles_el_activo_roto_cuenta_como_sin_datos_previos(dos_activos, capsys):
+    origen, salida = dos_activos
+    pn.armar(origen, salida=salida)
+    (salida / 'datos' / 'curvas.json').write_text('{ no es json', encoding='utf-8')
+    _romper_corridas(origen, 'ETHUSD')
+    capsys.readouterr()
+    pn.armar(origen, salida=salida)
+    assert [a['activo'] for a in leer(salida, 'meta.json')['activos']] == ['BTCUSD']
+    assert 'sin datos previos, queda fuera del panel' in capsys.readouterr().err
+
+
+def test_el_activo_conservado_no_pierde_sus_colores(dos_activos):
+    origen, salida = dos_activos
+    pn.armar(origen, salida=salida)
+    colores = json.loads((salida / pn.ARCHIVO_COLORES).read_text(encoding='utf-8'))
+    assert colores['ETHUSD']
+    _romper_corridas(origen, 'ETHUSD')
+    pn.armar(origen, salida=salida)
+    assert json.loads((salida / pn.ARCHIVO_COLORES).read_text(encoding='utf-8')) == colores

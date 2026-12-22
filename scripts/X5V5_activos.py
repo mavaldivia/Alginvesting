@@ -345,8 +345,9 @@ def proponer(activo: str, carpeta_h1: Path = gc.CARPETA_DATA, carpeta_m1: Path =
     ticks_desde = str(pd.read_parquet(ruta_ticks, columns=['DateTime'])['DateTime'].min().date()) if ruta_ticks.exists() else ''
     notas['ticks_desde'] = ('Primer día con ticks.' if ticks_desde else 'Sin ticks en `Data_ticks/`: el motor no se controló contra ticks en este activo. '
                              'Cuando lleguen, poner en esta ficha la fecha del primer tick.')
+    poner_fecha = '' if ticks_desde else ', después de poner en la ficha la fecha del primer tick'
     notas['a_minimo'] = (f'{base.a_minimo:g} de BTCUSD (medido contra ticks) × {escala_a:.2f}, la escala de `A`. No se midió contra ticks: '
-                         'con ticks de este activo hay que repetir `X5V5_ticks.py medir`.')
+                         f'con ticks de este activo hay que repetir `X5V5_ticks.py medir`{poner_fecha}.')
     notas['spread_compra_usd'] = f'{base.spread_compra_usd:g} de BTCUSD (demo) × {escala_a:.2f}. Estimación: solo cuenta en el costo de spread.'
     notas['nivel_riesgo'] = 'El de este activo en la demo (`NIVEL_RIESGO_ACTIVO` de `config.py`).'
     notas['pesos'] = ('Provisorios: los de BTCUSD. Los de este activo se fijan con el promedio de sus propias hipótesis, como se hizo '
@@ -366,9 +367,11 @@ def proponer(activo: str, carpeta_h1: Path = gc.CARPETA_DATA, carpeta_m1: Path =
 def alta(activo: str, carpeta_h1: Path = gc.CARPETA_DATA, carpeta_m1: Path = gc.CARPETA_DATA_MINUTO,
          destino: Path = gc.CARPETA_X5_V5, carpeta_hipotesis: Path = gc.CARPETA_X5_V5_HIPOTESIS) -> dict:
     """Deja `activo` listo para el loop: su ficha en `gc.CARPETA_X5_V5_FICHAS`, su `H000.py` y su memoria. No toca a ningún
-    otro activo. Si algo falla antes de terminar, no queda ni la ficha ni H000 ni las carpetas que esta llamada creó. La
-    ficha va siempre a `gc.CARPETA_X5_V5_FICHAS` (así la leen `ficha_de`, `limites_de` y el panel): quien pruebe `alta` con
-    otras carpetas debe redirigir también esa. No corre nada: lo siguiente es `X5V5_iteracion.py --activo {activo}`."""
+    otro activo. Si algo falla antes de abrir la memoria, no queda ni la ficha ni H000 ni las carpetas que esta llamada
+    creó (la memoria se abre al final y queda fuera de ese deshacer). El deshacer es de mejor esfuerzo: si un borrado
+    falla (sin permiso, carpeta no vacía) se deja y el error que sale es el original. La ficha va siempre a `gc.CARPETA_X5_V5_FICHAS`
+    (así la leen `ficha_de`, `limites_de` y el panel): quien pruebe `alta` con otras carpetas debe redirigir también esa.
+    No corre nada: lo siguiente es `X5V5_iteracion.py --activo {activo}`."""
     import X5V5_hipotesis as hip
     import X5V5_memoria as memoria
     if activo in FICHAS or ruta_ficha(activo).exists():

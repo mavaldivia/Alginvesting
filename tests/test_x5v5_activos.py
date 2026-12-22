@@ -306,6 +306,14 @@ def test_main_alta_imprime_la_ficha_y_el_siguiente_paso(mundo, monkeypatch, caps
     assert 'ya tiene ficha' in capsys.readouterr().err
 
 
+def test_main_alta_con_la_revision_de_h000_fallando_sale_con_error_y_codigo_1(mundo, monkeypatch, capsys):
+    monkeypatch.setattr(hip, 'revisar', lambda *args, **kw: ['algo no calza'])
+    monkeypatch.setattr(a, 'alta', lambda activo: mundo.alta(activo))
+    assert a.main(['alta', 'ETHUSD']) == 1
+    err = capsys.readouterr().err
+    assert err.startswith('Error:') and 'algo no calza' in err
+
+
 _DATOS_REALES = Path(__file__).parent.parent / 'Data' / 'ETHUSD.parquet'
 
 
@@ -400,11 +408,13 @@ def test_con_ticks_la_ficha_toma_el_primer_dia_de_ticks(mundo):
     ticks.to_parquet(mundo.ticks / 'ETHUSD.parquet')
     f = mundo.alta()['ficha']
     assert f.ticks_desde == '2026-03-05' and f.notas['ticks_desde'] == 'Primer día con ticks.'
+    assert 'fecha del primer tick' not in f.notas['a_minimo']   # la fecha ya está: no hay nada que pedir
 
 
 def test_sin_ticks_la_nota_dice_que_hay_que_poner_la_fecha_en_la_ficha(mundo):
     f = mundo.alta()['ficha']
     assert f.ticks_desde == '' and 'poner en esta ficha la fecha del primer tick' in f.notas['ticks_desde']
+    assert 'después de poner en la ficha la fecha del primer tick' in f.notas['a_minimo']
 
 
 def test_si_la_a_de_la_demo_pasa_el_rango_propuesto_el_rango_la_incluye(mundo, monkeypatch):
@@ -422,6 +432,27 @@ def test_sin_rangos_propios_se_escalan_desde_btcusd_y_dicen_de_donde_salen(mundo
     assert 'revisar a mano' not in f.notas['rangos']
     for clave in ('A_RANGO', 'PERDIDA_MAX_RANGO'):
         assert 0 < f.rangos[clave][0] <= f.rangos[clave][1]
+
+
+def test_la_escala_multiplica_el_lote_por_el_rango_en_a_y_el_lote_por_la_volatilidad_en_la_perdida_maxima(mundo, monkeypatch):
+    """Con razones conocidas (ETHUSD / BTCUSD): lote 0,4, rango 1,2 y volatilidad 1,5, sobre los rangos de BTCUSD
+    A (1,0 a 20,0) y pérdida máxima (150 a 400).
+      A:  0,4 × 1,2 = 0,48 -> 1,0 × 0,48 = 0,48 (paso 0,05: 0,5) y 20,0 × 0,48 = 9,6 (paso 0,5: 9,5).
+      PM: 0,4 × 1,5 = 0,6  -> 150 × 0,6 = 90 y 400 × 0,6 = 240 (paso 5).
+    Los mutantes caen en otros pasos: lote / rango da (0,35, 6,5), lote / vol da (40, 105), sin lote da A (1,2, 24,0) y
+    pérdida máxima (225, 600)."""
+    import X5_sampleo_config as muestreo
+    monkeypatch.setattr(muestreo, 'POR_ACTIVO', {})   # sin esto ETHUSD toma sus rangos de `POR_ACTIVO` y no la fórmula
+    medidas = {'BTCUSD': {'lote': 1000.0, 'vol': 0.01, 'rango': 0.001, 'finde': 0.3},
+               'ETHUSD': {'lote': 400.0, 'vol': 0.015, 'rango': 0.0012, 'finde': 0.3}}
+    monkeypatch.setattr(a, '_medidas', lambda activo, *args, **kw: medidas[activo])
+    monkeypatch.setitem(gc.A, 'ETHUSD', 3.0)               # dentro de los rangos: la demo no los ensancha
+    monkeypatch.setitem(gc.PERDIDA_MAX, 'ETHUSD', 150.0)
+    f = a.proponer('ETHUSD', mundo.h1, mundo.m1)
+    assert f.rangos['A_RANGO'] == (0.5, 9.5) and f.rangos['PERDIDA_MAX_RANGO'] == (90.0, 240.0)
+    assert 'Se amplió' not in f.notas['rangos']
+    assert 'valor del lote (0.40)' in f.notas['rangos'] and 'rango por minuto (1.20)' in f.notas['rangos']
+    assert 'volatilidad por hora (1.50)' in f.notas['rangos']
 
 
 def test_un_activo_por_sesion_con_rangos_escalados_pide_revisarlos_a_mano(mundo, monkeypatch):

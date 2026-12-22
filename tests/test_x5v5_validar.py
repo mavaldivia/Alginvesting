@@ -20,6 +20,7 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).parent.parent / 'scripts'))
 
+import config as gc  # noqa: E402
 import X4_v4_recolector as r  # noqa: E402
 import X5V5_activos as activos  # noqa: E402
 import X5V5_correr as c  # noqa: E402
@@ -148,6 +149,68 @@ def test_si_lo_congelado_cambia_no_se_abre(mundo, monkeypatch, cambio, texto):
         v.abrir('BTCUSD', 'H001', 0, procesos=1, destino=mundo['destino'], carpeta_hipotesis=mundo['hipotesis'],
                 base=mundo['base'], datos=mundo['datos'], huella=huella)
     assert not v.ruta_registro('BTCUSD', 'H001', 0, mundo['destino']).exists()
+
+
+# ─── [X5V5-F1b] El sello cubre la ficha de un activo que vive en un archivo JSON ───────────────────
+
+def _con_la_ficha_en_json(tmp_path, monkeypatch) -> Path:
+    """BTCUSD sin ficha en `FICHAS` y con la misma como `X5/v5/fichas/BTCUSD.json`: lo que pasa con un activo dado de alta
+    con `alta`. Devuelve la ruta del archivo."""
+    carpeta = tmp_path / 'fichas'
+    carpeta.mkdir()
+    ruta = carpeta / 'BTCUSD.json'
+    ruta.write_text(json.dumps(dataclasses.asdict(activos.FICHAS['BTCUSD'])), encoding='utf-8')
+    monkeypatch.setattr(gc, 'CARPETA_X5_V5_FICHAS', carpeta)
+    monkeypatch.delitem(activos.FICHAS, 'BTCUSD')
+    return ruta
+
+
+def _verificar(mundo, huella=HUELLA):
+    sellado = v.cargar_protocolo('BTCUSD', 'H001', 0, mundo['base'])
+    v.verificar(sellado, mundo['destino'], mundo['hipotesis'], huella)
+
+
+def test_un_activo_con_la_ficha_en_el_codigo_no_lleva_huella_de_ficha_y_verifica(mundo):
+    congelar(mundo)
+    assert 'ficha_json' not in v.cargar_protocolo('BTCUSD', 'H001', 0, mundo['base'])['protocolo']
+    _verificar(mundo)
+
+
+def test_un_activo_con_la_ficha_en_json_sella_el_archivo(mundo, tmp_path, monkeypatch):
+    ruta = _con_la_ficha_en_json(tmp_path, monkeypatch)
+    congelar(mundo)
+    assert v.cargar_protocolo('BTCUSD', 'H001', 0, mundo['base'])['protocolo']['ficha_json'] == c._huella_archivo(ruta)
+    _verificar(mundo)
+
+
+@pytest.mark.parametrize('campo, valor', [('inicio', '2022-02-01'), ('propuesta', True), ('notas', {'pesos': 'otra nota'})])
+def test_si_la_ficha_en_json_cambia_despues_de_congelar_no_se_abre(mundo, tmp_path, monkeypatch, campo, valor):
+    ruta = _con_la_ficha_en_json(tmp_path, monkeypatch)
+    congelar(mundo)
+    ficha = json.loads(ruta.read_text(encoding='utf-8'))
+    ficha[campo] = valor
+    ruta.write_text(json.dumps(ficha), encoding='utf-8')
+    with pytest.raises(v.ProtocoloRoto, match='cambió la ficha BTCUSD.json'):
+        _verificar(mundo)
+
+
+def test_no_se_congela_con_la_ficha_en_propuesta_y_con_la_revisada_si(mundo, tmp_path, monkeypatch):
+    ruta = _con_la_ficha_en_json(tmp_path, monkeypatch)
+    ficha = json.loads(ruta.read_text(encoding='utf-8'))
+    ruta.write_text(json.dumps({**ficha, 'propuesta': True}), encoding='utf-8')
+    with pytest.raises(v.ProtocoloRoto, match='es propuesta'):
+        congelar(mundo)
+    assert not v.ruta_protocolo('BTCUSD', 'H001', 0, mundo['base']).exists()
+    ruta.write_text(json.dumps({**ficha, 'propuesta': False}), encoding='utf-8')
+    assert congelar(mundo).exists()
+
+
+def test_si_falta_la_ficha_en_json_el_protocolo_se_rompe(mundo, tmp_path, monkeypatch):
+    ruta = _con_la_ficha_en_json(tmp_path, monkeypatch)
+    congelar(mundo)
+    ruta.unlink()
+    with pytest.raises(v.ProtocoloRoto, match='falta la ficha'):
+        _verificar(mundo)
 
 
 # ─── Las dos cuentas ─────────────────────────────────────────────────────────────────────────────

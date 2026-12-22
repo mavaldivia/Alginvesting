@@ -137,7 +137,7 @@ def _panel(activo: str, destino: Path) -> list:
     except Exception as e:   # noqa: BLE001 -- el panel no frena el loop: queda con lo anterior y se reintenta en la próxima
         return [f'Panel: no se pudo armar ({type(e).__name__}: {e}); queda con lo anterior.']
     viejos = panel.activos_conservados()
-    avisos = [f'Panel: {", ".join(viejos)} muestra lo de la vuelta anterior (sus corridas no se pudieron leer); no está al día.'] if viejos else []
+    avisos = [f'Panel: {", ".join(viejos)} muestra lo de la vuelta anterior (no se pudo armar su panel); no está al día.'] if viejos else []
     archivos = panel.archivos_aprendizaje()
     pend = panel.pendientes(archivos, panel.SALIDA / 'publicacion.json')
     if not pend:

@@ -3447,3 +3447,10 @@ Claude: borró los tres `.7z` y la carpeta. Al verificar apareció que sigue en 
 Mauricio: pidió registrar el reemplazo como `/new_todo` X5V5 para que quedara en los done.
 Claude: agregó el ítem a `docs/tracking/done.md` en una sección nueva, "X5V5 — datos (Data/, Data_minuto/, Data_ticks/)", sin ID de ítem porque no venía de pendientes. Quedó anotado que ANT hay que decidir si entra al loop.
 (Cierre: 2026-12-22 13:34)
+
+## SECCIÓN 430
+Mauricio: pidió `/todos main`, eligió el ítem 1 (`[X5V5-F1b]`), preguntó por qué aparecía "Waiting for API response" con internet y fue pasando `review`, `checklist` y `exec` del flujo de egm lite. Cuestionó si no estábamos dando vueltas en círculo.
+Claude: explicó que el aviso era un reintento de la API, no necesariamente su red. Corrió dos `review` del diff completo de F1 y uno de la especificación con revisores sin contexto, hizo el triage de cada uno y escribió tres rondas más en `egm_lite_checklist.md`. Reconoció que el contrato de LGTM sin hallazgos no converge y propuso cortar: el último `review` solo bloquea con P0 o P1.
+Mauricio: aceptó el criterio al pedir `exec` y después `/guardar`.
+Claude: implementó R7 a R16: prueba de la fórmula de escala, notas de ticks condicionales, sello de `X5V5_validar.py` con la huella de la ficha JSON, `congelar` que se niega con ficha en `propuesta: true`, dos pruebas de guarda del panel, texto del aviso y docs. Suite de X5V5: 557 pasan y 1 se salta; los mutantes de las pruebas nuevas se detectan. Llevó el hallazgo de `armar(lista=...)` a `[X5V5-G1]`, cerró F1b en `done.md` y dejó el criterio en `decisiones.md`. El protocolo real de H015 ya no verifica (cambió el código).
+(Cierre: 2026-12-22 15:36)

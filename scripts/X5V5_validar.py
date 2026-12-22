@@ -15,7 +15,9 @@ Tres pasos, en este orden:
 
 1. `congelar` escribe el protocolo en `X5/v5/validacion/{ACTIVO}/{H}_c{n}_protocolo.json` (en git): qué se compara, con
    qué criterio, cómo se calcula cada cuenta, cuándo queda validada, y la huella del código y de los datos del
-   aprendizaje. Lo sella (sha256) y anota la hora. Se puede volver a congelar mientras el tramo no se haya abierto.
+   aprendizaje (y la de la ficha, si el activo la tiene como archivo `X5/v5/fichas/{ACTIVO}.json`: la de BTCUSD vive en
+   `X5V5_activos.py`, que ya es parte del código). Lo sella (sha256) y anota la hora. Se puede volver a congelar mientras
+   el tramo no se haya abierto.
 2. `ensayo` corre el mismo código sobre un tramo del aprendizaje (por defecto desde el 2026-01-01): nunca pasa velas
    desde el 2026-06-19. Sirve para encontrar errores antes del paso 3. No guarda nada.
 3. `abrir` comprueba el sello y que ni el código ni los datos del aprendizaje hayan cambiado desde que se congeló, rehace
@@ -119,6 +121,9 @@ def armar_protocolo(activo: str, candidata: str, combinacion: int, referencia: s
                     destino: Path = gc.CARPETA_X5_V5, carpeta_hipotesis: Path = gc.CARPETA_X5_V5_HIPOTESIS,
                     huella_datos: dict | None = None) -> dict:
     ficha = activos.ficha_de(activo)
+    if ficha.propuesta:   # el tramo reservado se abre una sola vez por candidata: no con parámetros que nadie revisó
+        raise ProtocoloRoto(f'la ficha de {activo} es propuesta (pesos y rangos sin revisar): revisarla y poner `propuesta` en '
+                            f'`false` en su archivo antes de congelar')
     cand = hip.cargar(activo, candidata, carpeta_hipotesis)
     ref = hip.cargar(activo, referencia, carpeta_hipotesis)
     plan = hip.plan_de(cand.declaracion)
@@ -130,6 +135,8 @@ def armar_protocolo(activo: str, candidata: str, combinacion: int, referencia: s
     corrida_c = json.loads((Path(destino) / activo / candidata / 'corrida.json').read_text(encoding='utf-8'))
     corrida_r = json.loads((Path(destino) / activo / referencia / 'corrida.json').read_text(encoding='utf-8'))
     huella = huella_datos if huella_datos is not None else activos.huella_datos(activo)
+    # La ficha de un activo en `FICHAS` está en `X5V5_activos.py` y ya entra con el código; la de un JSON no.
+    ficha_json = {} if activo in activos.FICHAS else {'ficha_json': cr._huella_archivo(activos.ruta_ficha(activo))}
     for nombre, corrida in ((candidata, corrida_c), (referencia, corrida_r)):
         if _datos_aprendizaje(corrida['datos']) != _datos_aprendizaje(huella):
             raise ProtocoloRoto(f'los datos del aprendizaje de hoy no son los de la corrida de {nombre}: la comprobación '
@@ -169,6 +176,7 @@ def armar_protocolo(activo: str, candidata: str, combinacion: int, referencia: s
         'conteo_maximo': 1,
         'datos_aprendizaje': _datos_aprendizaje(huella),
         'codigo': huellas_codigo(),
+        **ficha_json,
         'notas': ['La candidata es la ganadora de `[X5V5-D5]`, elegida con datos hasta el 2026-06-18.',
                   'No es un tramo 100 % nuevo: X5_V4 ya miró datos posteriores al 2026-06-19 en sus análisis. `[X5V5-D4]` '
                   'comparó contra ticks solo hasta el 2026-06-18.',
@@ -201,12 +209,19 @@ def cargar_protocolo(activo: str, candidata: str, combinacion: int, base: Path =
 
 def verificar(sellado: dict, destino: Path = gc.CARPETA_X5_V5, carpeta_hipotesis: Path = gc.CARPETA_X5_V5_HIPOTESIS,
               huella_datos: dict | None = None) -> None:
-    """Lo congelado sigue siendo lo que se va a correr: código, hipótesis, pesos de la ficha y datos del aprendizaje."""
+    """Lo congelado sigue siendo lo que se va a correr: código, hipótesis, pesos de la ficha y datos del aprendizaje. Si el
+    protocolo trae `ficha_json`, el archivo de la ficha tampoco puede haber cambiado (ni sus notas ni `propuesta`)."""
     p = sellado['protocolo']
     activo, problemas = p['activo'], []
     for nombre, huella in huellas_codigo().items():
         if p['codigo'].get(nombre) != huella:
             problemas.append(f'cambió el código {nombre}')
+    if 'ficha_json' in p:
+        ruta = activos.ruta_ficha(activo)
+        if not ruta.exists():
+            raise ProtocoloRoto(f'lo congelado ya no es lo que se va a correr: falta la ficha {ruta}')
+        if cr._huella_archivo(ruta) != p['ficha_json']:
+            problemas.append(f'cambió la ficha {ruta.name}')
     for clave in ('candidata', 'referencia'):
         try:
             cambio = hip.cargar(activo, p[clave]['id'], carpeta_hipotesis).huella != p[clave]['huella_hipotesis']

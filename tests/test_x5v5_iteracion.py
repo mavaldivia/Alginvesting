@@ -228,6 +228,7 @@ def test_si_un_activo_muestra_lo_de_la_vuelta_anterior_el_cierre_no_dice_que_el_
     monkeypatch.setattr(panel, 'activos_conservados', lambda *a, **k: ['ETHUSD'])
     inf = ciclo.cerrar()
     assert any('ETHUSD muestra lo de la vuelta anterior' in l and 'no está al día' in l for l in inf.lineas)
+    assert any('(no se pudo armar su panel)' in l for l in inf.lineas)
     assert 'Panel: al día.' not in inf.lineas
     ciclo.pendiente = ['datos/meta.json']
     ciclo.entorno.iteracion_completa('H001', -2.0)

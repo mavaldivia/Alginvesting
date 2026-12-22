@@ -293,7 +293,8 @@ def _conservar(activo: str, previo: dict, colores: dict, motivo: str) -> dict | 
 
 
 def activos_conservados(salida: Path = SALIDA) -> list:
-    """Los activos cuyo panel publicable es el de la vuelta anterior porque sus corridas no se pudieron leer."""
+    """Los activos cuyo panel publicable es el de la vuelta anterior porque no se pudo armar el nuevo (corridas ilegibles,
+    memoria rota o ficha ausente)."""
     return [a for a, m in _previo(Path(salida) / 'datos')['meta'].items()
             if any(x.get('hipotesis') == MARCA_CONSERVADO for x in m.get('avisos') or [])]
 
