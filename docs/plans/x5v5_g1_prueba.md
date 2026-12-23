@@ -112,4 +112,4 @@ Dos cosas que se declaran y no se miden: que no hubo intervención (relanzar una
 
 ## Resultado
 
-Pendiente: se llena cuando termine el día.
+El día se cerró a las 10 h 16 min de las 24 planeadas (2026-12-22 23:25 a 2026-12-23 09:41), por decisión de Mauricio. Qué pasó está en `docs/tracking/done.md` (`[X5V5-G1b]`) y `docs/context/decisiones.md` (2026-12-23). La lista de pruebas con su evidencia se llena en `[X5V5-G1]`, con la fila de 24 horas declarada como no cumplida.
