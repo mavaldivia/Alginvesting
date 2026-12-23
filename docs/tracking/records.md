@@ -3554,3 +3554,10 @@ Claude: comprobó que F9 ya estaba hecho y publicado (`6f451ba`, 8 pruebas en `r
 Mauricio: preguntó si quedó implementado y recordó sus tres líneas de pull para Windows (`git status`, `git branch --show-current`, `git pull --ff-only`). Pidió `/guardar`.
 Claude: aclaró que estaba hecho en el Mac pero sin commit, sin push y sin correr con MT5 real. Registró `[X5V5-F11]` en el TO DO, la decisión en `decisiones.md` y la línea en `CLAUDE.md`, y cerró F9 moviéndolo a `done.md`. Quedan pendientes en Windows: el pull, reiniciar X0 y dejarlo varios días.
 (Cierre: 2026-12-23 10:54)
+
+## SECCIÓN 443
+Mauricio: /todos main. Preguntó si el ítem 1 (F11, registrar horarios de mercado desde X0) se hace en Windows.
+Claude: mostró los 3 próximos de X5_V5 (10 pendientes: F11, F10, G3). Aclaró que lo de Claude en F11 ya está hecho en el Mac y que lo pendiente corre en Windows: `git pull --ff-only`, reiniciar X0, dejarlo varios días y pasar `resources/x0/horarios/`.
+Mauricio: ya lo está haciendo en Windows; pidió dejar F11 como último to do por ahora.
+Claude: movió F11 al final de X5_V5 en `docs/tracking/todos.md`, bajo un encabezado "En espera de datos de Windows" para que no parezca opcional, y anotó que Mauricio lo corre desde 2026-12-23. Ajustó la línea de "Orden de ejecución". Los próximos 3 pasan a ser F10, G3 y F10b (los tres `[NW]`). Ningún ítem se cerró.
+(Cierre: 2026-12-23 10:57)

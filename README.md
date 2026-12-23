@@ -333,6 +333,7 @@ python scripts/X2_fundamentals.py --forzar
 
 ## Changelog
 
+- **2026-12-23** — docs(todos): F11 pasa al final de X5_V5 mientras Windows junta datos de horarios
 - **2026-12-23** — feat(x0): registro de horarios de mercado por activo en cada ciclo de X0, línea base desde las velas H1 y F9 cerrado (F11)
 - **2026-12-23** — feat(x5-v5): brecha entre aprendizaje y tramo final por hipótesis, y F7 retirado (G4)
 - **2026-12-23** — docs(x5-v5): F7 reescrito para sellar la mejor vigente de BTCUSD, en espera de G4
