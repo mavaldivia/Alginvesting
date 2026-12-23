@@ -16,7 +16,7 @@ Una hipótesis es un archivo `X5/v5/hipotesis/{ACTIVO}/H000.py` con dos cosas:
         'cambio': 'Δ de 7 días en vez de 24 horas; lo demás igual a H000.',
         'mecanismo': 'Regenerar menos seguido deja más OE esperando y se reemplazan menos veces.',
         'comprobacion': 'Menos actualizaciones con cambio y menos compras repetidas, sin peor caída.',
-        'nivel_riesgo': 10,                # el de la ficha del activo; de él sale `MAX_OA` (`cupo_oa`), no se elige
+        'nivel_riesgo': 10,                # entero de 0 a 100; de él sale `MAX_OA` (`cupo_oa`). Se parte del de la ficha y se puede cambiar
         'reglas': {
             'n':           {'regla': 'Siempre 180', 'inicial': 180, 'rango': (180, 180)},
             'a':           {'regla': 'Siempre 3 USD', 'inicial': 3.0, 'rango': (3.0, 3.0)},
@@ -40,11 +40,16 @@ pesa la suerte) y amplitud (muchas combinaciones, pocas semillas: cuántas ideas
 semillas <= 5.000 corridas; no es una meta, una hipótesis que valida algo rápido corre pocas. Con más de una corrida la política recibe también la combinación:
 `politica(e, p)`, con `p.n`, `p.a`, `p.factor_b`, `p.perdida_max`, `p.delta_h`, `p.d` y `p.semilla`. Con una sola
 corrida puede seguir siendo `politica(e)`, como H000. El revisor (`revisar`) rechaza una hipótesis a la que le falta
-algo, que trae una clave que no existe, cuyos rangos se salen de los límites del activo o cuyo texto está vacío.
+algo, que trae una clave que no existe, cuyos rangos bajan de un piso de validez del activo o cuyo texto está vacío.
 `vigilar` envuelve la política y corta la corrida si en algún momento devuelve algo fuera de su rango.
 
-Los límites del activo salen de su ficha (`X5V5_activos`) y de los rangos de `X5_sampleo_config` (los mismos de X5_V4):
-`N`, `A` (desde `a_minimo` de la ficha), `factor_B`, `PERDIDA_MAX` y `Δ` (desde una hora, la resolución del motor).
+No hay máximos (2026-12-22, Mauricio): lo que fija el activo son pisos de validez, no topes de búsqueda. Si la mejor de un
+parámetro cae justo en el borde de lo probado, la siguiente hipótesis lo desafía y busca un borde nuevo, y la que decide qué es
+mejor es el criterio (`X5V5_metricas`, tres componentes: valor final, peor caída y error estándar entre semillas). Los pisos:
+`N` desde 2 (una grilla necesita dos puntas), `A` desde `a_minimo` de la ficha (hasta dónde se le cree al motor; ver
+`[X5V5-F6]`) y nunca bajo 0,5 USD (con menos MT5 se satura de solicitudes), `factor_B` y `PERDIDA_MAX` mayores que cero (0,01 y 1 USD, para que no sean cero) y `Δ` desde una hora, la
+resolución del motor. El `nivel_riesgo` es un entero de 0 a 100 que la hipótesis elige; el de la ficha es solo el punto de
+partida. Los rangos de la ficha (`rangos`) y los de `X5_sampleo_config` quedan como dónde mirar primero.
 
 Sello: `sellar` anota la huella del archivo en `sellos.json` de la carpeta del activo antes de la primera corrida. Desde
 ahí, si el archivo cambia, el revisor lo avisa; una idea nueva va en otra hipótesis. La huella es del contenido (con
@@ -74,7 +79,6 @@ from typing import NamedTuple
 import numpy as np
 
 import config as gc
-import X5_sampleo_config as muestreo
 import X5V5_activos as activos
 import X5V5_niveles as niv
 from X5V5_motor import DELTA_MINIMO_H, Politica
@@ -100,8 +104,16 @@ class FueraDeLimites(ValueError):
     """La política devolvió algo fuera del rango que la hipótesis declaró."""
 
 
+PISO_N = 2             # una grilla de niveles necesita al menos las dos puntas
+PISO_A = 0.5           # USD: con menos, MT5 se satura de solicitudes (Mauricio, 2026-12-22); rige aunque `a_minimo` de la ficha sea menor
+PISO_FACTOR_B = 0.01   # solo para que no sea cero
+PISO_PERDIDA_MAX = 1.0  # USD por lote mínimo; solo para que no sea cero
+NIVEL_RIESGO_RANGO = (0, 100)   # el de `config.py`
+
+
 @dataclass(frozen=True)
 class Limites:
+    """Pisos de validez del activo (mínimo, `inf`): no hay máximos. `nivel_riesgo` es el de la ficha, el punto de partida."""
     n: tuple
     a: tuple
     factor_b: tuple
@@ -143,10 +155,9 @@ class Corrida(NamedTuple):
 
 def limites_de(activo: str) -> Limites:
     ficha = activos.ficha_de(activo)
-    c = {**muestreo.de_activo(activo), **ficha.rangos}   # los rangos de la ficha (`alta`) pisan a los de X5_sampleo_config
-    return Limites(n=tuple(c['N_RANGO']), a=(max(c['A_RANGO'][0], ficha.a_minimo), c['A_RANGO'][1]),
-                   factor_b=tuple(c['FACTOR_B_RANGO']), perdida_max=tuple(c['PERDIDA_MAX_RANGO']),
-                   delta_h=(DELTA_MINIMO_H, math.inf), nivel_riesgo=ficha.nivel_riesgo)
+    return Limites(n=(PISO_N, math.inf), a=(max(ficha.a_minimo, PISO_A), math.inf), factor_b=(PISO_FACTOR_B, math.inf),
+                   perdida_max=(PISO_PERDIDA_MAX, math.inf), delta_h=(DELTA_MINIMO_H, math.inf),
+                   nivel_riesgo=ficha.nivel_riesgo)
 
 
 def ruta_de(activo: str, id_: str, carpeta: Path = gc.CARPETA_X5_V5_HIPOTESIS) -> Path:
@@ -266,7 +277,7 @@ def _claves(d: dict, esperadas: tuple, nombre: str, problemas: list, opcionales:
         if k in esperadas or k in opcionales:
             continue
         if k == 'max_oa':
-            problemas.append(f'{nombre}: `max_oa` no se elige, sale de `cupo_oa` con el `nivel_riesgo` de la ficha')
+            problemas.append(f'{nombre}: `max_oa` no se elige, sale de `cupo_oa` con el `nivel_riesgo` de la hipótesis')
         else:
             problemas.append(f'{nombre}: clave desconocida `{k}`')
 
@@ -300,8 +311,7 @@ def _revisar_numerica(nombre: str, r, limite: tuple, problemas: list):
         if inicial is not None and not rango[0] <= inicial <= rango[1]:
             problemas.append(f'{donde}.inicial: {inicial} está fuera de su rango {tuple(rango)}')
         if rango[0] < limite[0] or rango[1] > limite[1]:
-            tope = 'sin tope' if math.isinf(limite[1]) else limite[1]
-            problemas.append(f'{donde}.rango: {tuple(rango)} sale del límite del activo (mínimo {limite[0]}, máximo {tope})')
+            problemas.append(f'{donde}.rango: {tuple(rango)} baja del piso de validez del activo ({limite[0]}); no hay máximos')
     if 'opciones' in r:
         _revisar_opciones_numericas(nombre, r['opciones'], inicial, rango, problemas)
 
@@ -370,8 +380,9 @@ def _revisar_declaracion(d, activo: str, id_: str, carpeta: Path) -> list:
     for k in ('cambio', 'mecanismo', 'comprobacion'):
         if k in d:
             _texto(d[k], k, problemas)
-    if 'nivel_riesgo' in d and (not _es_entero(d['nivel_riesgo']) or d['nivel_riesgo'] != limites.nivel_riesgo):
-        problemas.append(f'nivel_riesgo: {d["nivel_riesgo"]!r}; el de la ficha de {activo} es {limites.nivel_riesgo} y no se cambia')
+    if 'nivel_riesgo' in d and (not _es_entero(d['nivel_riesgo']) or not NIVEL_RIESGO_RANGO[0] <= d['nivel_riesgo'] <= NIVEL_RIESGO_RANGO[1]):
+        problemas.append(f'nivel_riesgo: {d["nivel_riesgo"]!r}; debe ser un entero de {NIVEL_RIESGO_RANGO[0]} a {NIVEL_RIESGO_RANGO[1]} '
+                         f'(el de la ficha de {activo} es {limites.nivel_riesgo}, el punto de partida)')
 
     reglas = d.get('reglas')
     if 'reglas' in d:

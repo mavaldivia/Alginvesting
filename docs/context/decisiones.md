@@ -1737,3 +1737,43 @@ El ensayo mostró que una iteración dura unos 3 minutos y gasta entre 48.000 y 
 - **Se eligió** correr el día sin `N` y tomar los cortes del plan como el reinicio de la prueba (Mauricio, 2026-12-22). Si en unas 12 horas no hubo ninguno, se corta una sesión a mano con `pkill`. Se descartó una jornada corta con `N`: prueba lo mismo pero deja `no probado` lo de "durante un día", que es lo que muestra cómo crecen el disco, la memoria y el panel.
 - **`corte` se saca después de cortar y antes de relanzar**, no antes de cortar (el tope del plan no avisa). Dice cuál sesión se cortó (`--cortado`) y deja un archivo por corte (`corte_1.json`, `corte_2.json`, ...). El informe revisa que la memoria y las mejores de los dos activos no cambien tras cada corte, y que el activo cortado cierre lo que tenía abierto y alguna iteración más.
 - **Relanzar cuenta como parte de la prueba**, no como intervención; queda declarado en la lista final.
+
+## 2026-12-22 — X5V5-G2: un cambio de criterio o de pesos no es una "mejor nueva"
+
+En el ensayo de G1a, tras pasar a v3, el aviso de H020 de BTCUSD dijo "H015 es la nueva mejor" siendo H015 la mejor desde el cambio. El TO DO sospechaba que la regla miraba el puntaje; no era eso: `_aviso_mejor` compara el id de la hipótesis con la última avisada, y con v2 la mejor era H019 y con v3 H015, así que la primera iteración después del cambio avisó un cambio que hizo `recalcular`, no una hipótesis.
+
+- **Se avisa `mejor` o `salto` solo si la nueva mejor es una hipótesis analizada desde la última vez que corrió el resumen.** `resumen_estado.json` guarda `vistas` (las hipótesis analizadas hasta entonces); si la mejor ya estaba entre ellas, el cambio vino de un criterio o de unos pesos nuevos y no se avisa.
+- **La mejor igual queda anotada en el estado** (antes solo se anotaba al avisar), para que la siguiente comparación parta de la mejor de hoy.
+- **Se descartó guardar la versión del criterio en el estado y rebasar al cambiar:** no cubre un cambio de pesos de la ficha, que también mueve la mejor sin hipótesis nueva.
+- **Estados de antes de `vistas`** valen con la regla vieja una sola vez (avisan si cambió la mejor) y quedan con `vistas` desde la primera corrida.
+- Pruebas: `tests/test_x5v5_resumen.py` (cambio de criterio, cambio de pesos, mejor de verdad después del cambio y mejor nueva que llega junto con el cambio).
+
+## 2026-12-22 — X5V5-F4: las siete fichas quedan revisadas, con pesos y `a_minimo` provisorios
+
+Mauricio revisó la tabla de `docs/plans/x5v5_f4_fichas.md` y aceptó las recomendaciones ("siempre sigue tu recomendación"). Las siete fichas pasaron a `propuesta: false`.
+
+- **ETHUSD, spread de compra 2,02 a 0,70 USD.** Los 13,2 millones de ticks desde el 2026-06-01 dan una mediana de Ask − Bid de 0,70, igual cada mes; el 2,02 era 4,48 de BTCUSD × 0,45, hecho cuando no había ticks. Solo entra en el costo de spread que se informa, no en el puntaje. `ticks_desde` pasa a 2026-06-01.
+- **Pesos del criterio, opción B.** Se dejan los de BTCUSD hasta que cada activo junte cerca de 100 candidatas (BTCUSD tuvo 105); ahí se fijan los propios como versión nueva del criterio. Se descartó fijarlos ya con 6 a 22 corridas de una o dos hipótesis: los promedios dependen de lo que el loop alcanzó a probar y habría que moverlos otra vez. Mientras tanto las hipótesis de un mismo activo se comparan bien, porque todas usan los mismos pesos.
+- **Rangos ampliados donde la mejor caía en el borde:** NVDA, tope de `A` de 4 a 6; MSFT, tope de pérdida máxima de 270 a 350. Ampliar un rango no invalida lo ya corrido.
+- **Nivel de riesgo igual al de la demo** (0 en ETHUSD y TSLA, 10 en el resto), para que la línea base del loop siga siendo la demo. Con nivel 0 ETHUSD y TSLA igual caen 59 a 79 %, así que el tope de OA no es lo que explica esas caídas. La caída de 63,9 % de H000 en MSFT sale de tener 20 OA abiertas en un tramo en que el precio baja 34,6 %, con la pérdida máxima sin cortar (`X5/verificaciones_v5/F5/F5_resultados.md`).
+- **Sigue sin medir `a_minimo`** (`[X5V5-F6]`): los ticks de ETHUSD y las acciones cubren solo 23 días del aprendizaje y `X5V5_ticks.py` no sabe de sesión.
+
+## 2026-12-22 — X5V5: ya no hay máximos ni mínimos fijos, y el nivel de riesgo también se elige
+
+Al revisar `[X5V5-F4]`, Mauricio dijo que los rangos de la ficha no pueden ser topes: si la mejor hipótesis de un parámetro cae justo en el mínimo o el máximo que se probó, hay que desafiarlo y buscar un borde nuevo. Lo mismo vale para el nivel de riesgo: lo que cada hipótesis tiene que intentar superar es la función Tri-Objetivo (el criterio v3: valor final, peor caída y error estándar entre semillas), en cada activo y como sea.
+
+Esto no era un detalle: en BTCUSD la mejor corrida de H020 por puntaje quedó pegada a tres bordes a la vez (40 niveles, factor_B 0,2 y pérdida máxima 400), y NVDA y MSFT en el tope de `A` y de la pérdida máxima.
+
+- **`X5V5_hipotesis.py`**: `limites_de` ya no lee los rangos de la ficha ni de `X5_sampleo_config`; devuelve solo pisos de validez: `N` desde 2, `A` desde `a_minimo`, `factor_B` desde 0,01, `PERDIDA_MAX` desde 1 USD y `Δ` desde una hora, todos sin máximo. El `nivel_riesgo` es un entero de 0 a 100 que elige la hipótesis (antes tenía que ser el de la ficha). Se descartó dejar un tope enorme "por si acaso": no protege de nada que el criterio no vea.
+- **`a_minimo` se mantiene** porque no es un límite de búsqueda sino hasta dónde se le cree al motor (medido contra ticks en BTCUSD; en los demás sigue sin medir, `[X5V5-F6]`). Si la mejor queda pegada a él, se anota y no se baja.
+- **Skill del loop**: la meta es superar el puntaje de la mejor vigente; si el ganador de un parámetro es un borde de lo probado, la hipótesis siguiente de esa familia pasa el borde (1,5 a 2 veces, o la mitad si es el mínimo); el nivel de riesgo es una familia más. El techo de 14 sigue siendo de la plata real: si la mejor lo pasa, el análisis lo dice.
+- **Los rangos de las fichas** (`rangos`) quedan como dónde mirar primero. Las ampliaciones de NVDA y MSFT de `[X5V5-F4]` siguen escritas pero ya no limitan.
+- Las hipótesis ya corridas siguen siendo válidas (sus rangos declarados caen sobre los pisos). El sello de BTCUSD de H015 ya estaba roto por otros cambios (`[X5V5-F7]`); `X5V5_hipotesis.py` ya figuraba entre los scripts cambiados.
+- Pruebas: `tests/test_x5v5_hipotesis.py` (pisos, sin máximos, nivel de riesgo libre de 0 a 100) y `tests/test_x5v5_activos.py`.
+
+**Ticks y métodos por defecto (misma conversación).** Mauricio puede traer los ticks o no, y el loop no puede depender de ellos. Sin ticks el motor ya baja de hora a minuto y de minuto a vela con la regla por defecto: si la vela sube (apertura menor que cierre) el camino es apertura, mínimo, máximo, cierre; si baja, apertura, máximo, mínimo, cierre (`X4_v4_recolector._paso`, `tests/test_x4_v4_recolector.py`). Los ticks solo sirven como control (`X5V5_ticks.py`) y `[X5V5-F6]` pasa a ser opcional.
+
+**`a_minimo` se queda como pared, con un piso absoluto de 0,5 USD (Mauricio, 2026-12-22).** Se había propuesto dejarlo duro solo en BTCUSD (medido contra ticks) y en los demás activos solo avisar. Mauricio lo prefiere rígido: en la práctica MT5 ha dejado de funcionar por exceso de solicitudes, y un `A` chico las multiplica (más subidas de stop y más reemplazos de niveles). `limites_de` usa `max(a_minimo de la ficha, 0,5)`. Con los valores de hoy no cambia ningún piso (el más bajo es NVDA con 0,6); el 0,5 solo impide que una medición futura con ticks lo baje de ahí. Abierto: `factor_B` desde 0,01 permite una distancia de trailing `B = factor_B · A` de 0,005 USD, que genera el mismo problema de solicitudes; falta el número real de dónde se cae MT5.
+
+**Lo de `B` y MT5 (2026-12-22).** Mauricio no recuerda con qué valor se cayó MT5. En el zip de la demo del 2026-12-17 hay 3.852 avisos de "MT5 sin responder" y rechazos con el código 10031 (sin conexión con el servidor de operaciones) en 4 de los 9 logs de consola, pero ninguno de "demasiadas solicitudes" (10024) ni un conteo de solicitudes por minuto: se ve el síntoma, no la causa, así que no hay un número que fijar. Se descartó poner un piso duro en `factor_B` o en `B` sin ese dato: queda como criterio en el skill del loop (`B = factor_B · A` no baje de unos 0,25 USD, la distancia que da la receta de la demo con el piso de `A` de 0,5) y, si vuelve a ocurrir, se mira en los logs de X1.
+

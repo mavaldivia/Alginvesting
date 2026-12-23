@@ -7,6 +7,8 @@ devuelve algo fuera de lo que declaró.
 """
 
 import copy
+import dataclasses
+import math
 import sys
 from pathlib import Path
 
@@ -158,27 +160,42 @@ def test_el_texto_de_una_regla_tampoco_puede_ir_vacio(carpeta):
 
 # ─── Límites del activo ──────────────────────────────────────────────────────────────────────────
 
-def test_los_limites_de_btcusd_salen_de_la_ficha_y_del_sampleo():
+def test_los_limites_son_pisos_de_validez_y_no_hay_maximos():
     lim = h.limites_de('BTCUSD')
-    assert lim.a == (3.0, 20.0)                  # piso de la ficha (`a_minimo`), no el 1 del sampleo
-    assert lim.n == (40, 180) and lim.factor_b == (0.2, 0.7) and lim.perdida_max == (150.0, 400.0)
-    assert lim.delta_h[0] == 1.0 and lim.nivel_riesgo == 10
+    assert lim.a == (3.0, math.inf)               # piso de la ficha (`a_minimo`): hasta dónde se le cree al motor
+    assert lim.n == (2, math.inf) and lim.factor_b == (0.01, math.inf) and lim.perdida_max == (1.0, math.inf)
+    assert lim.delta_h == (1.0, math.inf) and lim.nivel_riesgo == 10
+
+
+def test_a_nunca_baja_de_0_5_aunque_la_ficha_diga_menos(monkeypatch):
+    """MT5 se satura de solicitudes con un `A` muy chico (Mauricio, 2026-12-22): el piso de 0,5 rige sobre `a_minimo`."""
+    ficha = dataclasses.replace(h.activos.ficha_de('BTCUSD'), a_minimo=0.2)
+    monkeypatch.setattr(h.activos, 'ficha_de', lambda activo: ficha)
+    assert h.limites_de('BTCUSD').a == (0.5, math.inf)
 
 
 @pytest.mark.parametrize('regla, rango, inicial', [
     ('a', (1.0, 1.0), 1.0),                 # bajo el `A` mínimo: el motor promete plata que no existe
-    ('a', (3.0, 25.0), 3.0),                # sobre el máximo del sampleo
-    ('factor_b', (0.1, 0.5), 0.5),
-    ('factor_b', (0.5, 0.9), 0.5),
-    ('perdida_max', (100.0, 250.0), 250.0),
-    ('perdida_max', (250.0, 500.0), 250.0),
+    ('factor_b', (0.0, 0.5), 0.5),
+    ('perdida_max', (0.0, 250.0), 250.0),
     ('delta_h', (0.5, 24.0), 24.0),         # menos de una hora
-    ('n', (30, 180), 180),
-    ('n', (180, 250), 180),
+    ('n', (1, 180), 180),                   # una grilla necesita dos puntas
 ])
-def test_un_rango_fuera_del_limite_del_activo_se_rechaza(carpeta, regla, rango, inicial):
+def test_un_rango_bajo_el_piso_del_activo_se_rechaza(carpeta, regla, rango, inicial):
     escribir(carpeta, declaracion=variante(**{f'{regla}__rango': rango, f'{regla}__inicial': inicial}))
-    assert any(p.startswith(f'reglas.{regla}.rango') and 'límite del activo' in p for p in problemas(carpeta))
+    assert any(p.startswith(f'reglas.{regla}.rango') and 'piso de validez' in p for p in problemas(carpeta))
+
+
+@pytest.mark.parametrize('regla, rango, inicial', [
+    ('a', (3.0, 25.0), 3.0),                # sobre el viejo máximo del sampleo (20)
+    ('factor_b', (0.1, 0.9), 0.5),          # bajo 0,2 y sobre 0,7, los viejos bordes
+    ('perdida_max', (100.0, 500.0), 250.0),
+    ('n', (30, 250), 180),
+])
+def test_no_hay_maximos_ni_los_viejos_minimos_del_sampleo(carpeta, regla, rango, inicial):
+    """Si la mejor cae en el borde de lo probado, la siguiente hipótesis tiene que poder pasarlo (2026-12-22, Mauricio)."""
+    escribir(carpeta, declaracion=variante(**{f'{regla}__rango': rango, f'{regla}__inicial': inicial}))
+    assert problemas(carpeta) == []
 
 
 def test_delta_no_tiene_tope_pero_si_minimo(carpeta):
@@ -202,8 +219,14 @@ def test_la_cantidad_de_niveles_es_entera(carpeta):
     assert any('reglas.n.rango' in p and 'entero' in p for p in problemas(carpeta))
 
 
-@pytest.mark.parametrize('nivel', [0, 14, 10.0, True, '10'])
-def test_el_nivel_de_riesgo_es_el_de_la_ficha(carpeta, nivel):
+@pytest.mark.parametrize('nivel', [0, 14, 25, 100])
+def test_el_nivel_de_riesgo_lo_elige_la_hipotesis(carpeta, nivel):
+    escribir(carpeta, declaracion=variante(nivel_riesgo=nivel))
+    assert problemas(carpeta) == []
+
+
+@pytest.mark.parametrize('nivel', [-1, 101, 10.0, True, '10'])
+def test_el_nivel_de_riesgo_es_un_entero_de_0_a_100(carpeta, nivel):
     escribir(carpeta, declaracion=variante(nivel_riesgo=nivel))
     assert any(p.startswith('nivel_riesgo') for p in problemas(carpeta))
 
@@ -560,9 +583,9 @@ def test_opciones_mal_formadas_se_rechazan(carpeta, cambio, texto):
     assert any(texto in p for p in problemas(carpeta)), problemas(carpeta)
 
 
-def test_una_opcion_fuera_del_limite_del_activo_se_rechaza_por_su_rango(carpeta):
-    escribir(carpeta, declaracion=con_opciones(a=(3.0, 500.0)), politica=POLITICA_P)
-    assert any('reglas.a.rango' in p and 'sale del límite del activo' in p for p in problemas(carpeta))
+def test_una_opcion_bajo_el_piso_del_activo_se_rechaza_por_su_rango(carpeta):
+    escribir(carpeta, declaracion=con_opciones(a=(1.0, 5.0)), politica=POLITICA_P)
+    assert any('reglas.a.rango' in p and 'piso de validez' in p for p in problemas(carpeta))
 
 
 @pytest.mark.parametrize('opciones', [[], 'uniforme', ['uniforme', ''], ['uniforme', 'uniforme']])

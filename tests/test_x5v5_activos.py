@@ -249,11 +249,11 @@ def test_si_la_demo_queda_fuera_del_rango_propuesto_el_rango_la_incluye_y_lo_dic
     assert 'Se amplió' in f.notas['rangos'] and 'pérdida máxima (demo 200)' in f.notas['rangos']
 
 
-def test_los_limites_de_la_hipotesis_salen_de_los_rangos_de_la_ficha(mundo):
+def test_los_limites_de_la_hipotesis_son_pisos_y_el_nivel_de_riesgo_parte_del_de_la_ficha(mundo):
     mundo.alta()
     lim = hip.limites_de('ETHUSD')
-    assert lim.perdida_max == (70.0, 200.0) and lim.a == (1.35, 9.0) and lim.nivel_riesgo == 0
-    assert hip.limites_de('BTCUSD').perdida_max == (150.0, 400.0)
+    assert lim.a == (1.35, float('inf')) and lim.perdida_max == (1.0, float('inf')) and lim.nivel_riesgo == 0
+    assert hip.limites_de('BTCUSD').perdida_max == (1.0, float('inf'))
 
 
 def test_la_ficha_propuesta_dice_de_donde_sale_cada_numero(mundo):

@@ -58,7 +58,7 @@ Lo corrí yo, con dos agentes en paralelo, uno por activo, cada uno con `/x5v5-l
 - El reinicio quedó `no probado`: el ensayo no cortó ningún proceso. Se prueba recién en el día.
 - Cada iteración gastó entre 48.000 y 60.000 tokens y duró unos 3 minutos. A ese ritmo un día sin `N` son cientos de iteraciones por activo y el tope de uso del plan corta las sesiones mucho antes de las 24 horas.
 - Los dos agentes publicaron el panel sin conflicto de versión, pero no a la vez, así que ese caso sigue sin probarse.
-- El aviso de H020 de BTCUSD dijo "H015 nueva mejor" siendo que H015 ya era la mejor: el estado del resumen guardaba H019, de antes del cambio al criterio v3, y la primera iteración después del cambio avisa sola. Pasa una vez por cambio de criterio.
+- El aviso de H020 de BTCUSD dijo "H015 nueva mejor" siendo que H015 ya era la mejor: el estado del resumen guardaba H019, de antes del cambio al criterio v3, y la primera iteración después del cambio avisa sola. Corregido en `[X5V5-G2]` (2026-12-22): un cambio de criterio o de pesos que mueve la mejor se anota sin avisar.
 - Las sesiones de los agentes no tenían `PushNotification`, así que los avisos no salieron. Va con `[X5V5-E1]`.
 - H021 de BTCUSD y su `sellos.json` quedan sin commit porque esa iteración no tuvo aviso. Es lo diseñado: los guarda `/guardar`.
 

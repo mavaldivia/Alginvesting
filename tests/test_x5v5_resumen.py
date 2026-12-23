@@ -17,6 +17,7 @@ import pytest
 sys.path.insert(0, str(Path(__file__).parent.parent / 'scripts'))
 
 import X5V5_activos as activos  # noqa: E402
+import X5V5_memoria as mem  # noqa: E402
 import X5V5_resumen as rs  # noqa: E402
 from test_x5v5_memoria import entorno  # noqa: E402,F401
 
@@ -138,3 +139,56 @@ def test_los_avisos_caben_en_una_notificacion_de_celular(entorno, monkeypatch):
     entorno.iteracion_completa('H001', -1.0, valor_final=99999.0, peor_caida=0.8)
     for a in armar(entorno).avisos:
         assert len(a.texto) <= rs.LARGO_AVISO and '\n' not in a.texto and '*' not in a.texto and '`' not in a.texto
+
+
+# ─── [X5V5-G2] Un cambio de criterio o de pesos no es una mejor nueva ───────────────────────────
+
+def con_criterio_v0_y_dos_hipotesis(entorno):
+    """Con v0 (mayor valor final) manda H000; con v3 (el puntaje) mandaría H001. El primer uso del resumen ya pasó."""
+    mem.recalcular('BTCUSD', 0, entorno.destino)
+    entorno.iteracion_completa('H000', -2.0, valor_final=1000.0, peor_caida=0.9)
+    assert armar(entorno).avisos == []
+    entorno.iteracion_completa('H001', -1.0, valor_final=900.0, peor_caida=0.5)
+    assert armar(entorno).avisos == [] and entorno.memoria()['mejor']['hipotesis'] == 'H000'
+
+
+def test_cambiar_de_criterio_y_que_cambie_la_ganadora_no_avisa_una_mejor_nueva(entorno):
+    con_criterio_v0_y_dos_hipotesis(entorno)
+    assert mem.recalcular('BTCUSD', 3, entorno.destino) == 'H001'
+    assert armar(entorno).avisos == []
+    entorno.iteracion_completa('H002', -3.0, valor_final=500.0, peor_caida=0.9)   # peor: la ganadora sigue siendo H001
+    assert armar(entorno).avisos == []
+
+
+def test_tras_el_cambio_de_criterio_una_mejor_de_verdad_si_avisa(entorno):
+    con_criterio_v0_y_dos_hipotesis(entorno)
+    mem.recalcular('BTCUSD', 3, entorno.destino)
+    assert armar(entorno).avisos == []
+    entorno.iteracion_completa('H002', 0.5, valor_final=1050.0, peor_caida=0.4)
+    res = armar(entorno)
+    assert tipos(res) == ['mejor'] and 'H002 es la nueva mejor' in res.avisos[0].texto and '(antes H001' in res.avisos[0].texto
+
+
+def test_la_mejor_nueva_que_llega_junto_con_el_cambio_de_criterio_si_avisa(entorno):
+    con_criterio_v0_y_dos_hipotesis(entorno)
+    mem.recalcular('BTCUSD', 3, entorno.destino)
+    entorno.iteracion_completa('H002', 0.5, valor_final=1050.0, peor_caida=0.4)   # sin armar entre medio (un corte, otra sesión)
+    assert tipos(armar(entorno)) == ['mejor']
+
+
+def test_cambiar_los_pesos_y_que_cambie_la_ganadora_no_avisa(entorno):
+    con_referencia(entorno)
+    entorno.iteracion_completa('H001', -3.0, valor_final=500.0, peor_caida=0.95)
+    assert armar(entorno).avisos == []
+    entorno.resultados['H001']['puntaje'] = 5.0   # los pesos de la ficha cambiaron: `recalcular` rehace los puntajes
+    assert mem.recalcular('BTCUSD', None, entorno.destino) == 'H001'
+    assert armar(entorno).avisos == []
+
+
+def test_si_cambia_el_puntaje_pero_no_la_ganadora_no_avisa(entorno):
+    con_referencia(entorno)
+    entorno.iteracion_completa('H001', -1.0, valor_final=1100.0, peor_caida=0.8)
+    armar(entorno)
+    entorno.resultados['H001']['puntaje'] = 9.0
+    mem.recalcular('BTCUSD', None, entorno.destino)
+    assert armar(entorno).avisos == []

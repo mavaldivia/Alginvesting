@@ -16,8 +16,9 @@ está en `memoria.json` (no abre `reservado/`):
      no lo duplican.
 
 Reglas (las dos perillas están en la ficha del activo, `X5V5_activos`):
-  - `mejor`: la mejor de la memoria cambió desde el último aviso. Si su valor final sube al menos `umbral_aviso_usd` sobre el
-    de la mejor anterior, el aviso es de tipo `salto`.
+  - `mejor`: la mejor de la memoria cambió desde el último aviso y la nueva es una hipótesis analizada desde entonces. Si su
+    valor final sube al menos `umbral_aviso_usd` sobre el de la mejor anterior, el aviso es de tipo `salto`. Si la mejor
+    cambió porque se cambió el criterio o los pesos (`recalcular`), sin hipótesis nueva, no se avisa: solo se anota (`[X5V5-G2]`).
   - `resumen`: pasaron `resumen_cada` iteraciones analizadas desde el último resumen avisado.
 La primera vez que corre para un activo no hay "último aviso": anota dónde está la memoria y no avisa nada, para que lo que
 ya existía no cuente como novedad.
@@ -146,6 +147,9 @@ def _aviso_mejor(m: dict, estado: dict, ficha: activos.Ficha) -> Aviso | None:
     mejor = m['mejor']['hipotesis'] if m['mejor'] else None
     if mejor is None or mejor == estado['mejor']:
         return None
+    # Un estado de antes de `vistas` no sabe qué se vio: ahí vale la regla de antes (avisa si cambió la mejor), una sola vez.
+    if mejor in estado.get('vistas', ()):
+        return None
     x = _metricas(m, mejor)
     antes = _metricas(m, estado['mejor']) if estado['mejor'] else None
     sube = x['valor_final'] - estado['valor_final_mejor'] if estado['valor_final_mejor'] is not None else 0.0
@@ -179,16 +183,18 @@ def armar(activo: str, destino: Path = gc.CARPETA_X5_V5, siguiente: str | None =
     mejor = m['mejor']['hipotesis'] if m['mejor'] else None
     estado = _leer_estado(activo, destino)
     avisos = []
+    vistas = _analizadas(m)
     if estado is None:
         estado = {'resumen_n': n, 'mejor': mejor, 'valor_final_mejor': _metricas(m, mejor)['valor_final'] if mejor else None}
     else:
         for a in (_aviso_mejor(m, estado, ficha), _aviso_resumen(m, estado, ficha, n, siguiente or '')):
             if a:
                 avisos.append(a)
-        if any(a.tipo in ('mejor', 'salto') for a in avisos):
+        if mejor:   # sin aviso (cambio de criterio o de pesos) la mejor igual queda anotada como la de partida
             estado['mejor'], estado['valor_final_mejor'] = mejor, _metricas(m, mejor)['valor_final']
         if any(a.tipo == 'resumen' for a in avisos):
             estado['resumen_n'] = n
+    estado['vistas'] = vistas
     texto = _resumen_md(m, siguiente or 'formular la siguiente', n)
     carpeta = Path(destino) / activo
     _escribir(carpeta / NOMBRE_RESUMEN, texto)

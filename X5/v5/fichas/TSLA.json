@@ -30,16 +30,17 @@
     ]
   },
   "notas": {
-    "rangos": "Los de `X5_sampleo_config.POR_ACTIVO` (`[X5V4-F4a]`), escalados desde BTCUSD por valor del lote y volatilidad.",
+    "rangos": "Los de `X5_sampleo_config.POR_ACTIVO` (`[X5V4-F4a]`), escalados desde BTCUSD por valor del lote y volatilidad. Desde el 2026-12-22 no son topes: son dónde mirar primero (el loop los pasa si la mejor cae en un borde; solo rige el piso `a_minimo`).",
     "sesion": "Horario regular de Nueva York (9:30 a 16:00), el de `market_status.py`, con las velas H1 en UTC. El reloj `Δ` solo regenera niveles en la vela de apertura de cada día; el pre-market y la noche no cuentan. Ver `X5V5_sesion.py`.",
     "ticks_desde": "Primer día con ticks.",
     "a_minimo": "3 de BTCUSD (medido contra ticks) × 0.72, la escala de `A`. No se midió contra ticks: con ticks de este activo hay que repetir `X5V5_ticks.py medir`.",
     "spread_compra_usd": "0,07 USD, de la demo: en las 9 compras de TSLA del 2026-12-15 al 2026-12-17 (`mt5/deals.csv`) el precio salió +0,05 a +0,07 sobre el soporte. Escalar desde BTCUSD daba 3,25 USD, absurdo para una acción de unos 370 USD. Solo cuenta en el costo de spread.",
     "nivel_riesgo": "El de este activo en la demo (`NIVEL_RIESGO_ACTIVO` de `config.py`).",
     "pesos": "Provisorios: los de BTCUSD. Los de este activo se fijan con el promedio de sus propias hipótesis, como se hizo en BTCUSD (`[X5V5-D5]`), y eso es otra versión del criterio.",
-    "periodo": "El primer 90 % de sus propios datos: aprende desde 2022-01-03 hasta el 2026-06-23 y reserva el 10 % final, desde el 2026-06-24. Fecha fija aunque lleguen datos nuevos."
+    "periodo": "El primer 90 % de sus propios datos: aprende desde 2022-01-03 hasta el 2026-06-23 y reserva el 10 % final, desde el 2026-06-24. Fecha fija aunque lleguen datos nuevos.",
+    "revision": "Revisada el 2026-12-22 con Mauricio (`docs/plans/x5v5_f4_fichas.md`). Siguen provisorios: los pesos del criterio (los de BTCUSD hasta que el activo junte cerca de 100 candidatas; ahí se fijan los propios como versión nueva del criterio) y `a_minimo` (sin medir contra ticks, `[X5V5-F6]`)."
   },
-  "propuesta": true,
+  "propuesta": false,
   "sesion": {
     "zona": "America/New_York",
     "abre": "09:30",

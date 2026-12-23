@@ -46,6 +46,7 @@ ACCIONES_USA = {
     'NVDA',
     'AMZN',
     'MSFT',
+    'ANT',
 }
 
 ZONA_UTC = ZoneInfo('UTC')
