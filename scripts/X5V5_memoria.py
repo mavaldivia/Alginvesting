@@ -8,6 +8,8 @@ corte. Un archivo por activo, `resources/x5/v5/{ACTIVO}/memoria.json` (fuera de 
     python scripts/X5V5_memoria.py --activo BTCUSD analizar H001 --que-paso "..." --aprendizaje "..." [--sigue "..."]
     python scripts/X5V5_memoria.py --activo BTCUSD leccion "..." --origen "..."
     python scripts/X5V5_memoria.py --activo BTCUSD recalcular [--criterio 3]
+    python scripts/X5V5_memoria.py --activo BTCUSD retirar H004 --razon "..." [--lecciones L005 L006]
+    python scripts/X5V5_memoria.py --activo BTCUSD reponer H004
 
 Qué guarda:
   - `hipotesis`: todas las que se formularon, también las malas y las quemadas. Cada una con qué cambió, su paso, las
@@ -21,6 +23,11 @@ Qué guarda:
   - `errores`: los errores técnicos (`errores/` de `X5V5_correr`), aparte de los resultados: una hipótesis que falló no
     tiene puntaje, y cada falla suma a su cuenta (`fallas`).
   - `lecciones`: lo aprendido, con su origen. Parte con las tres de X5_V4 (`P1`, `Q3`, `P3`) y el loop agrega las suyas.
+  - `retirada` (dentro de una hipótesis, `[X5V5-F10b]`): la razón de Mauricio para sacarla del mapa. Una hipótesis con un
+    supuesto falso en cómo se formuló o se midió no es concluyente: no cuenta para `mejor`, `frontera`, `quemadas`, el panel
+    ni el resumen, no bloquea formular otra y no se le muestra al loop. Su carpeta y su archivo `H*.py` quedan en disco, y
+    `reanudar` no la revive: la memoria manda sobre el disco en esto. Las lecciones que nacieron solo de ella quedan
+    marcadas y dejan de verse. `reponer` deshace el retiro.
 
 Pasos de una iteración y punto de reanudación. Una hipótesis pasa por tres pasos, y cada uno queda confirmado cuando existe
 su resultado en disco:
@@ -43,6 +50,7 @@ criterio o de pesos no repite corridas: `recalcular` vuelve a leer lo guardado y
 import argparse
 import json
 import os
+import re
 import sys
 from datetime import datetime, timezone
 from pathlib import Path
@@ -55,6 +63,7 @@ import X5V5_metricas as mt
 VERSION = 1
 NOMBRE = 'memoria.json'
 PASOS = ('formulada', 'corrida', 'analizada')
+ID_EN_TEXTO = re.compile(r'\bH\d{3}\b')
 QUE_SIGUE = {'formulada': 'correr', 'corrida': 'analizar'}
 CAMPOS_RESUMEN = ('puntaje', 'valor_final', 'resultado', 'peor_caida', 'caida_dias', 'recuperada', 'max_oa', 'compras',
                   'costo_spread_usd', 'nivel_riesgo', 'zona', 'quemada')
@@ -163,8 +172,13 @@ def abrir(activo: str, destino: Path = gc.CARPETA_X5_V5) -> dict:
 
 # ─── Cambios en el diccionario (sin tocar el disco) ───────────────────────────────────────────────
 
+def _vigentes(mem: dict) -> dict:
+    """Las hipótesis que no se retiraron."""
+    return {h: e for h, e in mem['hipotesis'].items() if not e.get('retirada')}
+
+
 def _abiertas(mem: dict) -> list:
-    return sorted(h for h, e in mem['hipotesis'].items() if e['paso'] != 'analizada')
+    return sorted(h for h, e in _vigentes(mem).items() if e['paso'] != 'analizada')
 
 
 def _entrada(declaracion: dict) -> dict:
@@ -212,8 +226,9 @@ def _poner_corrida(mem: dict, id_: str, carpeta: Path) -> None:
 
 def _decidir_mejor(mem: dict) -> tuple:
     """Vuelve a evaluar todo el historial. Devuelve (nueva mejor o None, entraron a la frontera)."""
-    metricas = {h: e['corrida']['metricas'] for h, e in mem['hipotesis'].items() if e['corrida']}
-    if not metricas:
+    metricas = {h: e['corrida']['metricas'] for h, e in _vigentes(mem).items() if e['corrida']}
+    if not metricas:   # sin hipótesis vigentes con corrida (p. ej. se retiró la única): no queda mejor
+        mem['mejor'], mem['frontera'], mem['quemadas'] = None, [], []
         return None, set()
     ev = mt.evaluar(metricas, mem['criterio'])
     antes = mem['mejor']['hipotesis'] if mem['mejor'] else None
@@ -256,7 +271,7 @@ def _errores_nuevos(mem: dict, carpeta_activo: Path, avisos: list) -> None:
 
 
 def _siguiente_id(mem: dict, activo: str, destino: Path, carpeta_hipotesis: Path) -> str:
-    ids = set(mem['hipotesis']) | {c.name for c in mt.corridas(activo, destino)}
+    ids = set(mem['hipotesis']) | {c.name for c in mt.corridas(activo, destino, con_retiradas=True)}
     raiz = Path(carpeta_hipotesis) / activo
     ids |= {p.stem for p in raiz.glob('H*.py')} if raiz.exists() else set()
     numeros = [int(hip.ID.match(i).group(1)) for i in ids if hip.ID.match(i)]
@@ -333,6 +348,75 @@ def recalcular(activo: str, criterio: int | None = None, destino: Path = gc.CARP
     return mem['mejor']['hipotesis'] if mem['mejor'] else None
 
 
+# ─── Retirar ──────────────────────────────────────────────────────────────────────────────────────
+
+def _ids_de(texto: str) -> set:
+    return {m.group(0) for m in ID_EN_TEXTO.finditer(texto or '')}
+
+
+def retirar(activo: str, id_: str, razon: str, lecciones: tuple = (), destino: Path = gc.CARPETA_X5_V5) -> dict:
+    """Saca `id_` del mapa (`[X5V5-F10b]`): una hipótesis con un supuesto falso en cómo se formuló o se midió no es
+    concluyente. No borra su carpeta. Marca como retiradas las lecciones cuyo origen nombra solo a `id_` y las de `lecciones`;
+    las que nombran a `id_` y a otra hipótesis no se tocan y se devuelven en `revisar`, para que Mauricio decida.
+    Devuelve `{'mejor': la mejor tras el retiro, 'era_la_mejor': bool, 'lecciones': [...], 'revisar': [...]}`."""
+    if len((razon or '').strip()) < hip.MIN_TEXTO:
+        raise ValueError(f'la razón es muy corta: dila en al menos {hip.MIN_TEXTO} caracteres.')
+    mem = abrir(activo, destino)
+    e = mem['hipotesis'].get(id_)
+    if e is None:
+        raise ValueError(f'{activo} {id_}: no está en la memoria.')
+    if e.get('retirada'):
+        raise ValueError(f'{activo} {id_}: ya está retirada ({e["retirada"]["razon"]}).')
+    por_id = {x['id']: x for x in mem['lecciones']}
+    desconocidas = [x for x in lecciones if x not in por_id]
+    if desconocidas:
+        raise ValueError(f'no existen las lecciones {", ".join(desconocidas)}.')
+    marcadas, revisar = set(lecciones), []
+    for x in mem['lecciones']:
+        nombradas = _ids_de(x['origen'])
+        if id_ in nombradas and not x.get('retirada'):
+            (marcadas.add(x['id']) if nombradas == {id_} else revisar.append(x['id']))
+    ahora = _ahora()
+    for x_id in marcadas:
+        por_id[x_id]['retirada'] = {'por': id_, 'fecha': ahora}
+    era_la_mejor = bool(mem['mejor'] and mem['mejor']['hipotesis'] == id_)
+    e['retirada'] = {'razon': razon.strip(), 'fecha': ahora, 'era_la_mejor': era_la_mejor, 'lecciones': sorted(marcadas)}
+    _decidir_mejor(mem)
+    _escribir(mem, destino)
+    return {'mejor': mem['mejor']['hipotesis'] if mem['mejor'] else None, 'era_la_mejor': era_la_mejor,
+            'lecciones': sorted(marcadas), 'revisar': [x for x in revisar if x not in marcadas]}
+
+
+def reponer(activo: str, id_: str, destino: Path = gc.CARPETA_X5_V5) -> str | None:
+    """Deshace `retirar`: la hipótesis y las lecciones que ese retiro marcó vuelven al mapa. Devuelve la mejor."""
+    mem = abrir(activo, destino)
+    e = mem['hipotesis'].get(id_)
+    if e is None or not e.get('retirada'):
+        raise ValueError(f'{activo} {id_}: no está retirada.')
+    del e['retirada']
+    for x in mem['lecciones']:
+        if (x.get('retirada') or {}).get('por') == id_:
+            del x['retirada']
+    _decidir_mejor(mem)
+    _escribir(mem, destino)
+    return mem['mejor']['hipotesis'] if mem['mejor'] else None
+
+
+def sobre_retirada(mem: dict) -> dict:
+    """{hipótesis vigente: la retirada de la que viene}: sigue `compara_con` (la hipótesis base) hasta dar con una retirada.
+    Una hipótesis formulada sobre una retirada hereda su supuesto falso: hay que reformularla desde las vigentes."""
+    salida = {}
+    for h, e in _vigentes(mem).items():
+        visto, base = set(), e.get('compara_con')
+        while base and base not in visto:
+            visto.add(base)
+            if (mem['hipotesis'].get(base) or {}).get('retirada'):
+                salida[h] = base
+                break
+            base = (mem['hipotesis'].get(base) or {}).get('compara_con')
+    return salida
+
+
 # ─── Reanudar ─────────────────────────────────────────────────────────────────────────────────────
 
 def _sincronizar(mem: dict, activo: str, destino: Path, carpeta_hipotesis: Path) -> list:
@@ -393,15 +477,27 @@ def texto_estado(mem: dict, r: Reanudacion) -> str:
     if mem['quemadas']:
         lineas.append(f'Quemadas: {", ".join(mem["quemadas"])}.')
     lineas.append(f'{"hipótesis":<10}{"paso":<11}{"puntaje":>9}{"valor final":>13}{"peor caída":>12}  qué cambió')
-    for h, e in sorted(mem['hipotesis'].items()):
+    for h, e in sorted(_vigentes(mem).items()):
         m = (e['corrida'] or {}).get('metricas')
         cifras = f'{m["puntaje"]:>9.3f}{m["valor_final"]:>13,.2f}{m["peor_caida"]:>11.1%}' if m else f'{"-":>9}{"-":>13}{"-":>12}'
         lineas.append(f'{h:<10}{e["paso"]:<11}{cifras}  {e["cambio"]}')
+    retiradas = {h: e['retirada'] for h, e in sorted(mem['hipotesis'].items()) if e.get('retirada')}
+    if retiradas:
+        lineas.append('Retiradas (supuesto falso: no son concluyentes y no cuentan; no se parte de ellas):')
+        lineas += [f'  {h}: {r["razon"]}' for h, r in retiradas.items()]
+    heredan = sobre_retirada(mem)
+    mejor = mem['mejor']['hipotesis'] if mem['mejor'] else None
+    if mejor in heredan:
+        lineas.append(f'Reformular: la mejor ({mejor}) se formuló sobre {heredan[mejor]}, que está retirada. No se la sigue '
+                      f'ajustando: la siguiente se formula desde las vigentes, mirando todo su mapa.')
+    otras = sorted(h for h in heredan if h != mejor)
+    if otras:
+        lineas.append(f'Formuladas sobre una retirada, a reformular: {", ".join(f"{h} (sobre {heredan[h]})" for h in otras)}.')
     if mem['errores']:
         lineas.append(f'Errores técnicos: {len(mem["errores"])} (el último: {mem["errores"][-1]["hipotesis"]}, '
                       f'{mem["errores"][-1]["tipo"]}).')
     lineas.append('Lecciones:')
-    lineas += [f'  {x["id"]} ({x["origen"]}): {x["texto"]}' for x in mem['lecciones']]
+    lineas += [f'  {x["id"]} ({x["origen"]}): {x["texto"]}' for x in mem['lecciones'] if not x.get('retirada')]
     lineas += [f'Aviso: {a}' for a in r.avisos]
     lineas.append(f'Sigue: {r.siguiente} {r.hipotesis}' + (f' (último paso confirmado: {r.ultimo_confirmado})'
                                                           if r.ultimo_confirmado else ''))
@@ -425,6 +521,12 @@ def main(argv=None) -> int:
     le.add_argument('--origen', required=True)
     rc = sub.add_parser('recalcular', help='vuelve a decidir la mejor sobre lo guardado, sin repetir corridas')
     rc.add_argument('--criterio', type=int)
+    rt = sub.add_parser('retirar', help='saca una hipótesis mal formulada del mapa (la carpeta queda en disco)')
+    rt.add_argument('id')
+    rt.add_argument('--razon', required=True, help='el supuesto falso, con las palabras de quien la retira')
+    rt.add_argument('--lecciones', nargs='*', default=[], help='lecciones que nacieron de ella y no se deducen del origen')
+    rp = sub.add_parser('reponer', help='deshace un retiro')
+    rp.add_argument('id')
     a = ap.parse_args(argv)
 
     try:
@@ -434,6 +536,18 @@ def main(argv=None) -> int:
         elif a.orden == 'leccion':
             print(agregar_leccion(a.activo, a.texto, a.origen, a.destino))
             return 0
+        elif a.orden == 'retirar':
+            reanudar(a.activo, a.destino, a.hipotesis)
+            r = retirar(a.activo, a.id, a.razon, tuple(a.lecciones), a.destino)
+            print(f'{a.id} retirada. Mejor ahora: {r["mejor"]}' + (' (la retirada era la mejor)' if r['era_la_mejor'] else '') + '.')
+            if r['lecciones']:
+                print(f'Lecciones marcadas: {", ".join(r["lecciones"])}.')
+            if r['revisar']:
+                print(f'Lecciones que la nombran junto a otra hipótesis, sin tocar: {", ".join(r["revisar"])}. Si también '
+                      f'nacieron de ella: reponer y retirar de nuevo con --lecciones {" ".join(r["revisar"])}.')
+        elif a.orden == 'reponer':
+            reanudar(a.activo, a.destino, a.hipotesis)
+            print(f'{a.id} repuesta. Mejor ahora: {reponer(a.activo, a.id, a.destino)}')
         elif a.orden == 'recalcular':
             reanudar(a.activo, a.destino, a.hipotesis)
             print(f'Mejor: {recalcular(a.activo, a.criterio, a.destino)}')

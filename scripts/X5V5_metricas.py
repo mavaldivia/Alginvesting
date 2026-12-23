@@ -258,11 +258,26 @@ def de_corrida(carpeta: Path) -> dict:
     return m
 
 
-def corridas(activo: str, destino: Path = gc.CARPETA_X5_V5) -> list:
-    """Carpetas de las corridas completas del activo (las que se están armando no cuentan)."""
+def retiradas(activo: str, destino: Path = gc.CARPETA_X5_V5) -> dict:
+    """{hipótesis: retirada} según `memoria.json` del activo (`[X5V5-F10b]`): hipótesis que Mauricio sacó del mapa, con su
+    razón. Su carpeta sigue en disco, pero no cuentan para la mejor, el panel ni el resumen. Una memoria ilegible levanta el
+    error: leerla como vacía devolvería al mapa lo que se retiró."""
+    ruta = Path(destino) / activo / 'memoria.json'
+    if not ruta.exists():
+        return {}
+    hipotesis = json.loads(ruta.read_text(encoding='utf-8')).get('hipotesis', {})
+    return {h: e['retirada'] for h, e in hipotesis.items() if e.get('retirada')}
+
+
+def corridas(activo: str, destino: Path = gc.CARPETA_X5_V5, con_retiradas: bool = False) -> list:
+    """Carpetas de las corridas completas del activo (las que se están armando no cuentan). Sin las retiradas, salvo que
+    `con_retiradas` pida lo que hay en disco (para numerar hipótesis nuevas y revisar integridad)."""
     raiz = Path(destino) / activo
-    return sorted(p for p in raiz.iterdir() if p.is_dir() and not p.name.startswith('.') and (p / 'corrida.json').exists()) \
-        if raiz.exists() else []
+    if not raiz.exists():
+        return []
+    fuera = set() if con_retiradas else set(retiradas(activo, destino))
+    return sorted(p for p in raiz.iterdir()
+                  if p.is_dir() and not p.name.startswith('.') and p.name not in fuera and (p / 'corrida.json').exists())
 
 
 def historial(activo: str, destino: Path = gc.CARPETA_X5_V5) -> dict:

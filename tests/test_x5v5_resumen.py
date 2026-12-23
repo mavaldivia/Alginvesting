@@ -192,3 +192,25 @@ def test_si_cambia_el_puntaje_pero_no_la_ganadora_no_avisa(entorno):
     entorno.resultados['H001']['puntaje'] = 9.0
     mem.recalcular('BTCUSD', None, entorno.destino)
     assert armar(entorno).avisos == []
+
+
+# ─── Hipótesis retiradas (`[X5V5-F10b]`) ──────────────────────────────────────────────────────────
+
+def test_retirar_la_mejor_no_avisa_una_mejor_nueva_y_la_saca_del_resumen(entorno):
+    con_referencia(entorno)
+    entorno.iteracion_completa('H001', -1.0, valor_final=1100.0, peor_caida=0.8)
+    assert tipos(armar(entorno)) == ['mejor']
+    mem.retirar('BTCUSD', 'H001', 'Creí que el tope actuaba y no actuaba.', destino=entorno.destino)
+    res = armar(entorno)
+    assert res.avisos == []   # la mejor vuelve a H000, que ya se había visto: no es una mejor nueva
+    assert '| H001' not in res.texto and '- Mejor: H000' in res.texto
+    assert '| H000 (mejor) |' in res.texto
+    assert 'Estado: 2 iteraciones cerradas' in res.texto   # la retirada igual cerró la suya
+
+
+def test_la_ultima_iteracion_del_resumen_es_la_ultima_vigente(entorno):
+    con_referencia(entorno)
+    entorno.iteracion_completa('H001', -1.0, valor_final=1100.0, peor_caida=0.8)
+    mem.retirar('BTCUSD', 'H001', 'Creí que el tope actuaba y no actuaba.', destino=entorno.destino)
+    assert '## Última iteración: H000' in armar(entorno).texto
+

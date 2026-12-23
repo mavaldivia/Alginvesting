@@ -404,6 +404,150 @@ def test_una_memoria_corrupta_no_se_reemplaza(entorno):
     assert ruta.read_text(encoding='utf-8') == '{"version": 1, "lecciones": ['
 
 
+# ─── Retirar una hipótesis mal formulada (`[X5V5-F10b]`) ─────────────────────────────────────────
+
+RAZON = 'Creí que el tope de OA actuaba y en esta corrida nunca llegó a actuar.'
+
+
+def con_tres(entorno):
+    """H000 de base (-1,9), H001 la mejor (-1,0) y H002 peor (-2,5)."""
+    entorno.iteracion_completa('H000', -1.90, valor_final=1091.0, peor_caida=0.889)
+    entorno.iteracion_completa('H001', -1.00, valor_final=2000.0, peor_caida=0.5)
+    entorno.iteracion_completa('H002', -2.50, valor_final=900.0, peor_caida=0.9)
+
+
+def test_una_retirada_sale_de_la_mejor_la_frontera_y_la_tabla_pero_su_carpeta_queda(entorno):
+    con_tres(entorno)
+    assert entorno.memoria()['mejor']['hipotesis'] == 'H001'
+    r = mem.retirar('BTCUSD', 'H001', RAZON, destino=entorno.destino)
+    assert (r['mejor'], r['era_la_mejor']) == ('H000', True)
+    m = entorno.memoria()
+    assert m['mejor']['hipotesis'] == 'H000' and 'H001' not in m['frontera'] and 'H001' not in m['quemadas']
+    assert m['hipotesis']['H001']['retirada']['razon'] == RAZON and m['hipotesis']['H001']['retirada']['era_la_mejor']
+    assert (entorno.destino / 'BTCUSD' / 'H001' / 'corrida.json').exists()   # no se borra nada
+    texto = mem.texto_estado(m, entorno.reanudar())
+    assert 'Mejor: H000' in texto and f'H001: {RAZON}' in texto and 'Retiradas' in texto
+    tabla = [l for l in texto.splitlines() if l.startswith('H00')]
+    assert [l.split()[0] for l in tabla] == ['H000', 'H002']   # la retirada no está en la tabla que ve el formulador
+
+
+def test_reanudar_no_revive_una_retirada_ni_deja_que_bloquee_o_repita_su_id(entorno):
+    con_tres(entorno)
+    mem.retirar('BTCUSD', 'H001', RAZON, destino=entorno.destino)
+    for _ in range(2):   # reanudar copia el disco a la memoria: dos veces no la trae de vuelta
+        r = entorno.reanudar()
+    assert (r.siguiente, r.hipotesis) == ('formular', 'H003')
+    m = entorno.memoria()
+    assert m['hipotesis']['H001'].get('retirada') and m['mejor']['hipotesis'] == 'H000'
+    mem.recalcular('BTCUSD', destino=entorno.destino)   # volver a leer las corridas tampoco la trae de vuelta
+    assert entorno.memoria()['mejor']['hipotesis'] == 'H000'
+
+
+def test_una_hipotesis_abierta_que_se_retira_ya_no_bloquea_formular_otra(entorno):
+    entorno.iteracion_completa('H000', -1.90, valor_final=1091.0, peor_caida=0.889)
+    entorno.escribir_hipotesis('H001')
+    mem.registrar_formulada('BTCUSD', 'H001', entorno.destino, entorno.hipotesis)
+    assert entorno.reanudar().siguiente == 'correr'
+    mem.retirar('BTCUSD', 'H001', RAZON, destino=entorno.destino)
+    r = entorno.reanudar()
+    assert (r.siguiente, r.hipotesis) == ('formular', 'H002')
+
+
+def test_las_lecciones_que_nacieron_solo_de_la_retirada_dejan_de_verse(entorno):
+    con_tres(entorno)
+    solo = mem.agregar_leccion('BTCUSD', 'El tope de OA protege más de lo que cuesta.', 'BTCUSD H001', entorno.destino)
+    mezcla = mem.agregar_leccion('BTCUSD', 'Δ de 7 días rinde más que 24 horas.', 'BTCUSD H001 y H002', entorno.destino)
+    aparte = mem.agregar_leccion('BTCUSD', 'Con más semillas el puntaje es más estable.', 'BTCUSD H002', entorno.destino)
+    r = mem.retirar('BTCUSD', 'H001', RAZON, destino=entorno.destino)
+    assert r['lecciones'] == [solo] and r['revisar'] == [mezcla]
+    texto = mem.texto_estado(entorno.memoria(), entorno.reanudar())
+    assert 'tope de OA protege' not in texto
+    assert 'Δ de 7 días rinde' in texto and 'Con más semillas' in texto and 'L001 (X5V4-P1)' in texto   # las demás siguen
+    assert aparte in texto
+    mem.reponer('BTCUSD', 'H001', entorno.destino)
+    r = mem.retirar('BTCUSD', 'H001', RAZON, lecciones=(mezcla,), destino=entorno.destino)
+    assert r['lecciones'] == [solo, mezcla] and r['revisar'] == []
+
+
+def test_reponer_deja_todo_como_estaba(entorno):
+    con_tres(entorno)
+    leccion = mem.agregar_leccion('BTCUSD', 'El tope de OA protege más de lo que cuesta.', 'BTCUSD H001', entorno.destino)
+    mem.retirar('BTCUSD', 'H001', RAZON, destino=entorno.destino)
+    assert mem.reponer('BTCUSD', 'H001', entorno.destino) == 'H001'
+    m = entorno.memoria()
+    assert 'retirada' not in m['hipotesis']['H001'] and m['mejor']['hipotesis'] == 'H001'
+    assert not any('retirada' in x for x in m['lecciones'])
+    assert leccion in mem.texto_estado(m, entorno.reanudar())
+
+
+def test_retirar_la_unica_hipotesis_deja_el_mapa_sin_mejor(entorno):
+    entorno.iteracion_completa('H000', -1.90, valor_final=1091.0, peor_caida=0.889)
+    mem.retirar('BTCUSD', 'H000', RAZON, destino=entorno.destino)
+    m = entorno.memoria()
+    assert m['mejor'] is None and m['frontera'] == []
+    assert 'Mejor: ninguna' in mem.texto_estado(m, entorno.reanudar())
+
+
+def test_no_se_retira_sin_razon_lo_que_no_existe_ni_dos_veces(entorno):
+    con_tres(entorno)
+    with pytest.raises(ValueError, match='razón es muy corta'):
+        mem.retirar('BTCUSD', 'H001', 'ok', destino=entorno.destino)
+    with pytest.raises(ValueError, match='no está en la memoria'):
+        mem.retirar('BTCUSD', 'H099', RAZON, destino=entorno.destino)
+    with pytest.raises(ValueError, match='no existen las lecciones'):
+        mem.retirar('BTCUSD', 'H001', RAZON, lecciones=('L999',), destino=entorno.destino)
+    assert 'retirada' not in entorno.memoria()['hipotesis']['H001']   # un error no deja nada a medias
+    mem.retirar('BTCUSD', 'H001', RAZON, destino=entorno.destino)
+    with pytest.raises(ValueError, match='ya está retirada'):
+        mem.retirar('BTCUSD', 'H001', RAZON, destino=entorno.destino)
+    with pytest.raises(ValueError, match='no está retirada'):
+        mem.reponer('BTCUSD', 'H002', entorno.destino)
+
+
+def test_lo_formulado_sobre_una_retirada_se_marca_para_reformular(entorno):
+    con_tres(entorno)
+    m = mem.abrir('BTCUSD', entorno.destino)
+    m['hipotesis']['H002']['compara_con'] = 'H001'   # H002 se formuló copiando a H001
+    mem._escribir(m, entorno.destino)
+    assert mem.sobre_retirada(entorno.memoria()) == {}
+    mem.retirar('BTCUSD', 'H001', RAZON, destino=entorno.destino)
+    m = entorno.memoria()
+    assert mem.sobre_retirada(m) == {'H002': 'H001'}   # H000 viene de nadie: no entra
+    assert 'Formuladas sobre una retirada, a reformular: H002 (sobre H001)' in mem.texto_estado(m, entorno.reanudar())
+
+
+def test_si_la_mejor_viene_de_una_retirada_el_estado_dice_que_se_reformula(entorno):
+    entorno.iteracion_completa('H000', -1.90, valor_final=1091.0, peor_caida=0.889)
+    entorno.iteracion_completa('H001', -2.50, valor_final=900.0, peor_caida=0.9)
+    entorno.iteracion_completa('H002', -1.00, valor_final=2000.0, peor_caida=0.5)   # la mejor
+    m = mem.abrir('BTCUSD', entorno.destino)
+    m['hipotesis']['H002']['compara_con'] = 'H001'
+    mem._escribir(m, entorno.destino)
+    mem.retirar('BTCUSD', 'H001', RAZON, destino=entorno.destino)
+    texto = mem.texto_estado(entorno.memoria(), entorno.reanudar())
+    assert 'Reformular: la mejor (H002) se formuló sobre H001, que está retirada' in texto
+    assert 'Formuladas sobre una retirada' not in texto   # la mejor no se repite en la otra línea
+
+
+def test_las_corridas_en_disco_dejan_fuera_a_las_retiradas_salvo_que_se_pidan(entorno):
+    con_tres(entorno)
+    mem.retirar('BTCUSD', 'H002', RAZON, destino=entorno.destino)
+    assert [c.name for c in mt.corridas('BTCUSD', entorno.destino)] == ['H000', 'H001']
+    assert [c.name for c in mt.corridas('BTCUSD', entorno.destino, con_retiradas=True)] == ['H000', 'H001', 'H002']
+    assert set(mt.retiradas('BTCUSD', entorno.destino)) == {'H002'}
+
+
+def test_la_linea_de_comandos_retira_y_repone(entorno, capsys):
+    con_tres(entorno)
+    assert mem.main(comando(entorno, 'retirar', 'H001', '--razon', RAZON)) == 0
+    salida = capsys.readouterr().out
+    assert 'H001 retirada. Mejor ahora: H000 (la retirada era la mejor)' in salida and f'H001: {RAZON}' in salida
+    assert mem.main(comando(entorno, 'retirar', 'H001', '--razon', RAZON)) == 1
+    assert 'ya está retirada' in capsys.readouterr().err
+    assert mem.main(comando(entorno, 'reponer', 'H001')) == 0
+    assert 'H001 repuesta. Mejor ahora: H001' in capsys.readouterr().out
+
+
 # ─── Línea de comandos ───────────────────────────────────────────────────────────────────────────
 
 def comando(entorno, *args) -> list:

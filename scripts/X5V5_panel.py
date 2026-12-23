@@ -28,7 +28,8 @@ Publicar: la sesión de Claude que corre el loop (no hay forma de publicar desde
   1. `python scripts/X5V5_panel.py`. Una corrida ilegible no detiene el panel: queda en `avisos` y se vuelve a intentar con
      la siguiente. Si el script falla por completo, se anota y el loop sigue; el panel queda con lo anterior.
   2. Si dice qué hay pendiente, una llamada a `publish_files` con `mode: patch` y los archivos que imprime. Si responde con
-     un conflicto de versión, `get_artifact` y reintentar una vez.
+     un conflicto de versión (409: no publica nada y trae la versión viva en `live`), volver a correr el paso 1 y
+     reintentar una vez con `base_version` = `live`.
   3. `python scripts/X5V5_panel.py publicado --version V` con la versión que devolvió `publish_files`.
 Un archivo cuyo contenido no cambió no se reescribe ni se vuelve a publicar. Si una publicación falla, no se anota como
 publicada y la siguiente vez vuelve a aparecer como pendiente.
@@ -330,7 +331,7 @@ def armar(origen: Path = gc.CARPETA_X5_V5, lista: list = None, salida: Path = SA
 
 
 def _armar(origen: Path, lista: list | None, salida: Path) -> list:
-    con_corridas = [p.name for p in sorted(origen.iterdir()) if p.is_dir() and mt.corridas(p.name, origen)]
+    con_corridas = [p.name for p in sorted(origen.iterdir()) if p.is_dir() and mt.corridas(p.name, origen, con_retiradas=True)]
     nombres = lista or con_corridas
     ruta_colores = Path(salida) / ARCHIVO_COLORES
     colores = json.loads(ruta_colores.read_text(encoding='utf-8')) if ruta_colores.exists() else {}

@@ -89,9 +89,10 @@ def _escribir(ruta: Path, contenido: str) -> None:
 
 # ─── Contenido ───────────────────────────────────────────────────────────────────────────────────
 
-def _analizadas(m: dict) -> list:
-    """Ids de las hipótesis cuya iteración quedó cerrada, de la más antigua a la más nueva."""
-    return sorted((h for h, e in m['hipotesis'].items() if e['paso'] == 'analizada'),
+def _analizadas(m: dict, con_retiradas: bool = False) -> list:
+    """Ids de las hipótesis cuya iteración quedó cerrada, de la más antigua a la más nueva. Sin las retiradas
+    (`[X5V5-F10b]`), salvo para contar iteraciones: una retirada igual cerró la suya."""
+    return sorted((h for h, e in m['hipotesis'].items() if e['paso'] == 'analizada' and (con_retiradas or not e.get('retirada'))),
                   key=lambda h: m['hipotesis'][h]['analisis']['fecha'])
 
 
@@ -137,6 +138,8 @@ def _resumen_md(m: dict, siguiente: str, n: int) -> str:
             l += ['', f'Qué sigue: {u["analisis"]["sigue"]}']
     l += ['', '## Historial', '', '| Hipótesis | Puntaje | Valor final | Peor caída | Qué cambió |', '|---|---|---|---|---|']
     for h, e in sorted(m['hipotesis'].items()):
+        if e.get('retirada'):
+            continue
         x = _metricas(m, h)
         cifras = (f'{_num(x["puntaje"], 2)} | {_usd(x["valor_final"])} | {_pct(x["peor_caida"])}' if x else '- | - | -')
         l.append(f'| {h}{" (mejor)" if h == mejor else ""} | {cifras} | {_recortar(e["cambio"], 120)} |')
@@ -179,11 +182,11 @@ def armar(activo: str, destino: Path = gc.CARPETA_X5_V5, siguiente: str | None =
     """Reescribe `resumen.md` y devuelve qué avisar. `siguiente` es lo que dice `X5V5_memoria` (formular, correr o analizar)."""
     m = mem.abrir(activo, destino)
     ficha = activos.ficha_de(activo)
-    n = len(_analizadas(m))
+    vistas = _analizadas(m, con_retiradas=True)
+    n = len(vistas)
     mejor = m['mejor']['hipotesis'] if m['mejor'] else None
     estado = _leer_estado(activo, destino)
     avisos = []
-    vistas = _analizadas(m)
     if estado is None:
         estado = {'resumen_n': n, 'mejor': mejor, 'valor_final_mejor': _metricas(m, mejor)['valor_final'] if mejor else None}
     else:

@@ -102,7 +102,7 @@ def _foto_activo(a: str, ctx: Ctx) -> dict:
         'mejor_puntaje': (mem.get('mejor') or {}).get('puntaje'),
         'mejores': mem.get('mejores', []),
         'errores': len(mem.get('errores', [])),
-        'corridas': {p.name: _sha(p / 'corrida.json') for p in mt.corridas(a, ctx.destino)},
+        'corridas': {p.name: _sha(p / 'corrida.json') for p in mt.corridas(a, ctx.destino, con_retiradas=True)},
         'corriendo': sorted(p.name for p in raiz.glob('.H*.corriendo')) if raiz.exists() else [],
         # el archivo de la hipótesis ya existe y la memoria todavía no lo anotó (un corte justo ahí lo deja así)
         'sin_registrar': sorted(p.stem for p in (ctx.hipotesis / a).glob('H*.py') if p.stem not in mem.get('hipotesis', {})),
@@ -279,7 +279,7 @@ def _reinicio(ini: dict, cortes: list, ahora: dict, args, ctx: Ctx) -> list:
 def _integridad(ini: dict, ahora: dict, args, ctx: Ctx) -> list:
     alteradas, vistas = [], 0
     for a in args.activos:
-        for carpeta in mt.corridas(a, ctx.destino):
+        for carpeta in mt.corridas(a, ctx.destino, con_retiradas=True):
             corrida = _leer(carpeta / 'corrida.json')
             for nombre, huella in (corrida.get('archivos') or {}).items():
                 if nombre.startswith('reservado/'):

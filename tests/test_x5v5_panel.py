@@ -107,6 +107,27 @@ def test_mejor_frontera_y_texto_de_la_memoria(origen, tmp_path):
     assert filas['H002']['que_paso'] is None
 
 
+def test_una_hipotesis_retirada_no_sale_en_el_panel_y_deja_de_poder_ser_la_mejor(origen, tmp_path):
+    """`[X5V5-F10b]`: la marca está en `memoria.json`; su carpeta sigue en disco."""
+    antes = tmp_path / 'antes'
+    pn.armar(origen, salida=antes)
+    mejor_antes = leer(antes, 'meta.json')['activos'][0]['mejor']
+    assert mejor_antes in ('H000', 'H001')
+    ruta = origen / 'BTCUSD' / 'memoria.json'
+    memoria = json.loads(ruta.read_text(encoding='utf-8'))
+    memoria['hipotesis'][mejor_antes] = {**memoria['hipotesis'][mejor_antes],
+                                         'retirada': {'razon': 'supuesto falso', 'fecha': 'x', 'era_la_mejor': True, 'lecciones': []}}
+    ruta.write_text(json.dumps(memoria), encoding='utf-8')
+    salida = tmp_path / 'panel'
+    pn.armar(origen, salida=salida)
+    meta = leer(salida, 'meta.json')['activos'][0]
+    assert mejor_antes not in {h['hipotesis'] for h in leer(salida, 'hipotesis.json')}
+    assert mejor_antes not in {c['hipotesis'] for c in leer(salida, 'curvas.json')}
+    assert meta['mejor'] != mejor_antes and mejor_antes not in meta['frontera'] + meta['quemadas']
+    assert sorted(h['puesto'] for h in leer(salida, 'hipotesis.json')) == [1, 2]   # el orden se rehace sin ella
+    assert (origen / 'BTCUSD' / mejor_antes / 'corrida.json').exists()
+
+
 def test_las_curvas_son_diarias_sin_huecos_y_calzan_con_la_cuenta(origen, tmp_path):
     salida = tmp_path / 'panel'
     pn.armar(origen, salida=salida)

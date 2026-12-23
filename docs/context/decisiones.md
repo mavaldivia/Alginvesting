@@ -1839,3 +1839,29 @@ Mauricio pidió entender los horarios de cada activo que se agregue, apoyándose
 - **Opción descartada (B).** Un hilo que mire cada minuto y guarde solo las transiciones: da la hora exacta pero agrega un hilo con MT5 a X0 sin haber visto antes qué sirve registrar. Si la foto por hora se queda corta, se afina con las velas M1 antes de pensar en el hilo.
 - **El import de `market_status` es perezoso** (dentro de `registrar`): trae `X1_trading` y `MetaTrader5`, y X0 reimporta su módulo en cada proceso worker. `X1_trading` no tiene efectos al cargarse (solo el guard `__main__`).
 - **Lo que no se hizo.** No se cambió `market_status.py`: primero se mira qué observa Windows. Que haya vela no prueba que se pueda operar (`trade_mode` y la edad del último tick lo dicen).
+
+## 2026-12-23 — Conflicto de versión del panel (G3) y retiro de hipótesis repetidas (F12)
+
+**G3.** Se provocó el conflicto con una `base_version` vieja contra el panel privado: `publish_files` responde 409 sin publicar nada y entrega la versión viva en `live`. El procedimiento queda: rearmar `datos/` con `X5V5_panel.py` y reintentar una vez con `base_version` = `live`, sin `get_artifact`. Rearmar antes del reintento evita publicar una copia de `datos/` más vieja que la del disco.
+
+**F12 (planificado, no hecho).** Mauricio pidió que, cuando dos hipótesis tengan puntos uno encima del otro en el panel, se retire una, en el ciclo y en las que existen hoy. Decisiones: (1) queda la de mayor puntaje y, si empatan, la primera; H000 y la mejor no se retiran. Se descartó "dejar siempre la última" porque la repetida no aporta una idea nueva. (2) Se retira marcando, sin borrar la carpeta, con el mecanismo de `[X5V5-F10b]`; por eso F12 depende de F10b. (3) Criterio de partida en el plano valor final y peor caída (1 % y 0,5 puntos), a afinar mirando el panel; con él, 26 de 118 hipótesis (20 si se exigen valores exactamente iguales).
+
+## 2026-12-23 — X5V5-R1: se acaba el tramo reservado, backtesting de principio a fin (Mauricio)
+
+Mauricio decidió que el tramo reservado ya no aplica: no habrá periodo de validación y todas las hipótesis se miden con todas las velas, de la primera a la última. Sustituye la regla del 90 / 10 del 2026-12-17 y deja sin uso a D6 (`X5V5_validar.py`), G4 (`X5V5_brecha.py`) y `X5V5_panel_reservado.py`.
+
+- **Qué se recalcula.** Los KPIs de las 118 hipótesis de hoy sobre el periodo completo. Las de una sola corrida salen del disco (curva del aprendizaje más `reservado/curva.parquet`, que es la misma cuenta). Las que corrieron variantes no guardaron la peor caída del periodo completo por semilla, así que se vuelven a correr, en la terminal de Mauricio.
+- **Pesos del criterio v3.** Se recalculan con la misma regla (`w_i = 1 / promedio(F_i)`) sobre el periodo completo: es la regla vigente con datos nuevos, no un criterio nuevo.
+- **F12 espera a R1.** Dos hipótesis que hoy se superponen en el plano pueden separarse con el periodo completo, así que el retiro de repetidas se mide después.
+- **Lo que queda sin cubrir.** Sin un tramo apartado, contra el sobreajuste quedan el error estándar entre semillas (F3) y la confiabilidad del promedio.
+
+## 2026-12-23 — X5V5-F10b: retirar una hipótesis mal formulada
+
+Regla de Mauricio (2026-12-22): si una hipótesis tuvo un supuesto falso en cómo se formuló o se midió, su resultado no es concluyente y sale del mapa; las siguientes se formulan desde las vigentes.
+
+- **Dónde vive la marca.** En la entrada de la hipótesis en `memoria.json` (`retirada`: razón, fecha, si era la mejor, lecciones marcadas). Se descartó guardarla en la carpeta de la corrida porque `--realinear` y las corridas de `[X5V5-R1]` la rehacen, y un archivo aparte por activo porque la memoria ya es lo que el loop recuerda y `reanudar` ya la respeta (solo copia lo que falta, no pisa lo anotado). Costo: si se pierde `memoria.json`, se pierden las retiradas junto con lo demás.
+- **Un solo filtro.** `mt.corridas` deja fuera a las retiradas por defecto, así el panel, los gráficos, la brecha y la memoria no tienen que acordarse. Solo numerar hipótesis nuevas y la revisión de integridad piden verlas todas.
+- **Lecciones.** Se marcan solas las que nombran solo a la retirada. Las que nombran a otra además se avisan y las decide Mauricio, porque marcar de más borraría algo válido.
+- **Reformular.** Se sigue `compara_con` (la hipótesis base): una hipótesis formulada sobre una retirada hereda su supuesto falso. Si la mejor está en ese caso, el estado lo dice y el loop formula desde las vigentes. Con la memoria real de BTCUSD, retirar H055 marca a seis hipótesis, porque cada una se formuló sobre la anterior.
+- **Quién retira.** Solo Mauricio (o F12 para las repetidas). El loop no retira nada por su cuenta.
+- **Lo que no se hizo.** No se retiró ninguna hipótesis real. No hay tipo `repetida` todavía: lo suma F12.
