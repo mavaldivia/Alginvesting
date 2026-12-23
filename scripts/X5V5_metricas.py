@@ -162,6 +162,18 @@ def _peor_caida(ts: pd.Series, valor: np.ndarray, capital: float) -> dict:
             'caida_dias': round((fin - ts.iloc[i_pico]) / pd.Timedelta(days=1), 2), 'recuperada': i_fin is not None}
 
 
+def tramo_final(base: float, curva: pd.DataFrame) -> dict:
+    """La cuenta que venía, mirada desde el corte (`[X5V5-G4]`; es la cuenta `venia` de `X5V5_validar`): parte en `base`
+    (su valor en la última vela antes del corte) y el máximo parte ahí. `curva` trae `ts` y `valor` del tramo final.
+    Una cuenta quemada antes del corte (sin tramo o con `base` <= 0) queda con valor final 0 y peor caída 1."""
+    if curva.empty or base <= 0:
+        return {'base': max(float(base), 0.0), 'valor_final': 0.0, 'peor_caida': 1.0, 'quemada': True}
+    valor = curva['valor'].to_numpy(float)
+    return {'base': float(base), 'valor_final': float(valor[-1]),
+            'peor_caida': _peor_caida(curva['ts'].reset_index(drop=True), valor, base)['peor_caida'],
+            'quemada': bool(valor.min() <= 0)}
+
+
 class Componente(NamedTuple):
     etiqueta: str
     unidad: str

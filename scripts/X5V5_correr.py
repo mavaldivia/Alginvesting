@@ -24,7 +24,9 @@ Qué se guarda, en `resources/x5/v5/{ACTIVO}/{H}/` (fuera de git):
   - `corridas.parquet` y `analisis.json` (solo con variantes, `[X5V5-B5]`): una fila por corrida y las conclusiones de la
     hipótesis; en ellas, la confiabilidad de la combinación ganadora (`[X5V5-C3]`).
   - `reservado/`: las mismas tres tablas con lo que cae desde `reservado_desde` de la ficha, más `estado.json` con el
-    resultado final de toda la cuenta. Lo que formula hipótesis no abre esa carpeta. Esta orden tampoco imprime nada de él.
+    resultado final de toda la cuenta. Con variantes trae además `corridas_reservado.parquet`: una fila por corrida con
+    su valor al partir el tramo, su valor final y su peor caída ahí (`[X5V5-G4]`; lo lee `X5V5_brecha.py`). Lo que
+    formula hipótesis no abre esa carpeta. Esta orden tampoco imprime nada de él.
   - `ejecucion.json`: hora, duración y versiones. Es lo único que cambia entre dos corridas iguales.
 
 Una corrida se arma en `.{H}.corriendo/` y se renombra a `{H}/` recién cuando está completa, así que una corrida cortada
@@ -208,12 +210,14 @@ def _una(indice: int) -> None:
     cargada, datos, corte = _CTX['cargada'], _CTX['datos'], _CTX['corte']
     sim, params, decl = _armar(cargada, c.valores, datos)
     res = sim.correr(datos[0])
-    aprendizaje, _ = _tablas(sim, res, corte)
+    aprendizaje, reservado = _tablas(sim, res, corte)
     m = _metricas(cargada.activo, aprendizaje, res, corte, params, decl)
     fila = {'indice': c.indice, 'combinacion': c.combinacion, 'j': c.j, **asdict(c.valores),
             'puntaje': m['puntaje'], 'valor_final': m['valor_final'], 'resultado': m['resultado'],
             'peor_caida': m['peor_caida'], 'compras': m['compras'], 'max_oa': m['max_oa'], 'quemada': m['quemada'],
-            'por_anio': {str(a): x for a, x in m['por_anio'].items()}}
+            'por_anio': {str(a): x for a, x in m['por_anio'].items()},
+            # Del tramo final solo lo que `X5V5_brecha.py` necesita; va a `reservado/`, no a `corridas.parquet` (`[X5V5-G4]`).
+            'reservado': met.tramo_final(float(aprendizaje['curva']['valor'].iloc[-1]), reservado['curva'])}
     ruta = _ruta_corrida(_CTX['runs'], indice)
     tmp = ruta.with_suffix('.tmp')
     tmp.write_text(_json(fila), encoding='utf-8')
@@ -262,9 +266,21 @@ def _correr_plan(tmp: Path, cargada: hip.Cargada, plan: list, datos: tuple, cort
     return _leer_corridas(runs, plan)
 
 
+def _leer_reservado(runs: Path, plan: list) -> pd.DataFrame:
+    """Una fila por corrida con lo que dejó su tramo final (`[X5V5-G4]`): va a `reservado/corridas_reservado.parquet`."""
+    filas = []
+    for c in plan:
+        f = json.loads(_ruta_corrida(runs, c.indice).read_text(encoding='utf-8'))
+        filas.append({'indice': f['indice'], 'combinacion': f['combinacion'], 'semilla': f['semilla'], **f['reservado']})
+    return pd.DataFrame(filas).astype({'indice': 'int64', 'combinacion': 'int64', 'semilla': 'Int64', 'base': 'float64',
+                                       'valor_final': 'float64', 'peor_caida': 'float64', 'quemada': 'bool'})
+
+
 def _leer_corridas(runs: Path, plan: list) -> pd.DataFrame:
     filas = [json.loads(_ruta_corrida(runs, c.indice).read_text(encoding='utf-8')) for c in plan]
     por_anio = [f.pop('por_anio') for f in filas]
+    for f in filas:
+        f.pop('reservado')   # el tramo final no entra a `corridas.parquet`: de ahí lee el análisis y todo lo que ve el loop
     df = pd.DataFrame(filas)
     for a in sorted({a for d in por_anio for a in d}, key=int):
         df[f'res_{a}'] = [d.get(a, float('nan')) for d in por_anio]
@@ -472,6 +488,7 @@ def correr(activo: str, id_: str, destino: Path = gc.CARPETA_X5_V5, carpeta_hipo
             corridas = _correr_plan(tmp, cargada, plan, datos, corte, procesos)
             corridas['puntaje'] = _puntaje_por_semilla(corridas, ficha)
             analisis = analizar(corridas, cargada.declaracion, ficha)
+            tramo_por_corrida = _leer_reservado(tmp / 'runs', plan)
         elegida = plan[analisis['ganadora']['corrida_guardada']] if multi else plan[0]
 
         sim, params, decl = _armar(cargada, elegida.valores, datos)
@@ -488,6 +505,7 @@ def correr(activo: str, id_: str, destino: Path = gc.CARPETA_X5_V5, carpeta_hipo
                 raise RuntimeError(f'la corrida guardada da puntaje {puntaje} y en la tanda dio '
                                    f'{analisis["ganadora"]["puntaje_guardada"]}: la corrida no es determinista')
             corridas.to_parquet(tmp / 'corridas.parquet', index=False)
+            tramo_por_corrida.to_parquet(tmp / 'reservado' / 'corridas_reservado.parquet', index=False)
             (tmp / 'analisis.json').write_text(_json(analisis), encoding='utf-8')
             g = analisis['ganadora']
             variantes = {'corridas': analisis['corridas'], 'combinaciones': analisis['combinaciones'],
