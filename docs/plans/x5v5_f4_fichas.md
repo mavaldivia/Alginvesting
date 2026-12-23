@@ -100,7 +100,7 @@ Todas las corridas salieron en zona verde y ninguna cuenta se quemó en H000. Su
 
 ### 3.6 ANT: 32 días y un solo régimen
 
-Aprende 32 días, de un solo régimen de precios, y reserva 4 días. Es poco para distinguir una hipótesis buena de una con suerte, y está en `decisiones.md` desde el alta. No es un número de la ficha para corregir, pero afecta cuánto confiar en su mejor.
+Aprende 32 días, de un solo régimen de precios, y reserva 4 días de calendario (36 velas, una sola sesión completa). Es poco para distinguir una hipótesis buena de una con suerte, y está en `decisiones.md` desde el alta. No es un número de la ficha para corregir, pero afecta cuánto confiar en su mejor.
 
 ## 4. Si apruebas las recomendaciones
 

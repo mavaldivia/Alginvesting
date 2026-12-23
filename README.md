@@ -330,6 +330,7 @@ python scripts/X2_fundamentals.py --forzar
 
 ## Changelog
 
+- **2026-12-22** — docs(x5-v5): revisión egm del alta de ANT, cupo de OA blando y ítems F10 y F10b al TO DO (F8)
 - **2026-12-22** — feat(x5-v5): sin máximos en las hipótesis, piso de A en 0,5, fichas revisadas, aviso de mejor corregido y ANT en market_status (F4, F5, F9, G2)
 - **2026-12-22** — docs(x5-v5): agrega al TO DO ocho ítems sueltos de F3 y del ensayo de G1 (F4 a F9, G2, G3)
 - **2026-12-22** — feat(x5-v5): panel con candado, script de evidencia y ensayo de la prueba de extremo a extremo (G1a)
