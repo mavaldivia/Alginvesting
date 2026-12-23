@@ -112,4 +112,35 @@ Dos cosas que se declaran y no se miden: que no hubo intervención (relanzar una
 
 ## Resultado
 
-El día se cerró a las 10 h 16 min de las 24 planeadas (2026-12-22 23:25 a 2026-12-23 09:41), por decisión de Mauricio. Qué pasó está en `docs/tracking/done.md` (`[X5V5-G1b]`) y `docs/context/decisiones.md` (2026-12-23). La lista de pruebas con su evidencia se llena en `[X5V5-G1]`, con la fila de 24 horas declarada como no cumplida.
+El día corrió 10 h 16 min de las 24 planeadas (2026-12-22 23:25 a 2026-12-23 09:41, hora de Santiago): lo cerré yo, no por una falla. Qué pasó durante el día está en `docs/tracking/done.md` (`[X5V5-G1b]`) y `docs/context/decisiones.md` (2026-12-23). El informe completo está en `resources/x5/v5/g1/dia/evidencia.md` (comando: `informe --pruebas --repetir ETHUSD H000`, con `--horas` y `--minimo` por defecto, para que la fila de 24 horas diga la verdad). Salieron 14 pruebas cumplidas, 3 falladas y 0 sin probar.
+
+Antes de leerlo: una de las 17 filas salía `falla` por un error de la comprobación y no del loop, y se corrigió (`scripts/X5V5_g1_evidencia.py`, con su prueba). Comparaba la hora en que se armó el panel con la del último análisis, pero `X5V5_panel.py` no mueve esa hora cuando `meta.json` no cambia, y después de H058 de BTCUSD la mejor no cambió. El panel sí traía H059, H060 y H038. Ahora la fila mira lo que importa: que el panel tenga todas las hipótesis del disco, la misma mejor que la memoria y todo publicado.
+
+### Lista de pruebas
+
+| Prueba | Estado | Evidencia | Lo que no se pudo probar |
+|---|---|---|---|
+| PA1: 101 niveles y ocho elegibles | ok | Las 2 pruebas del repositorio (`test_x5v5_niveles.py`) pasan. | Solo está respaldada por esas pruebas: ninguna hipótesis del día pidió 101 niveles. |
+| PA2: sin información futura, repetible con semilla fija | ok | 69 pruebas del repositorio pasan; rehacer ETHUSD H000 da los 3 archivos iguales; 494 archivos de las corridas del día tienen la huella que anotó cada corrida. | La repetición fue de H000, que es de una sola corrida. No repetí una de las hipótesis del día (traen variantes y semillas). |
+| PA3: hora prevista y hora efectiva de cada actualización de niveles | ok, con una salvedad | 74 corridas del día, 14 Δ distintos (de 1 a 120 horas), así que el cambio de frecuencia sí se vio. 26 pruebas del repositorio pasan. | El mayor atraso salió 14.767 h (H035, H036 y H037 de BTCUSD). Lo miré: son hipótesis que no regeneran por tiempo si el precio bajó más de 5 %; el reloj marcó cada hora, y la regeneración efectiva llegó cuando el precio volvió a estar 5,08 % bajo el de la anterior. Es la regla de la hipótesis y no el reloj, pero la fila no distingue las dos cosas: que el reloj nunca se atrase solo lo respaldan las pruebas del repositorio y no el día. |
+| PA4: hipótesis nuevas, cada una analizada y sin errores | falla | 74 hipótesis nuevas analizadas (BTCUSD 39 y ETHUSD 35); 2 quedaron abiertas (H061 y H039). 5 errores técnicos anotados: BTCUSD H028 y H061, ETHUSD H018 (dos veces) y H039. | Los 5 son `FueraDeLimites`: la política salió de su propio rango declarado (4 en la primera hora de datos, 2022-01-01, y H061 en 2023-11-07). Es el vigilante haciendo su trabajo, pero 5 en 76 intentos dice que la formulación todavía se equivoca con el rango. |
+| PA4: cada hipótesis parte con la cuenta reiniciada | ok | 74 corridas nuevas parten con 3.000 USD. | |
+| PA4: la mejor se recupera tras una corrida inferior | ok | BTCUSD: la mejor (H055) no se movió con 27 corridas inferiores; ETHUSD: la mejor (H037) tampoco, con 27. | |
+| PA4: tras reiniciar el proceso se recupera la memoria, la mejor y lo que estaba abierto | ok, con una salvedad | Un corte (ETHUSD, 03:04 UTC): retomó H018 desde su corrida a medias y cerró 21 iteraciones después. | Fue un solo corte y lo provocó un error técnico. El tope del plan nunca cortó una sesión, BTCUSD no se cortó, y no probé el corte a mano ni el reinicio del Mac. |
+| G1: dura 24 horas | falla | 10,2 h. | No se cumplió; no lo maquillo. |
+| G1: los dos loops con actividad a la vez | ok | 95 % del tiempo, 49 cierres alternados. | |
+| G1: un reporte sin leer no detiene los loops | ok | BTCUSD 17 avisos y 38 iteraciones cerradas después del primero; ETHUSD 12 avisos y 33. | El disco no dice si abrí `resumen.md` o el panel. Confirmado por mí (2026-12-23): no abrí `resumen.md` ni leí los avisos de las terminales; el panel sí lo miré cerca de un minuto, para validarlo, y el disco no dice cuándo. Los avisos al celular no salieron (las sesiones no tenían `PushNotification`; eso va con `[X5V5-E1]`). |
+| G1: lo anterior y el tramo reservado sin tocar | ok | 26 corridas anteriores iguales; validación y reservado sin cambios. | |
+| G1: el panel al día | ok | Mismas hipótesis y misma mejor que la memoria, sin avisos y todo publicado. | Con la corrección de la comprobación (arriba). |
+| G1: nada a medias | falla | Quedaron `BTCUSD/.H061.corriendo` y `ETHUSD/.H039.corriendo`. | Es por haber parado a mano en medio de una iteración. Se retoman solas al relanzar cada loop, o se cierran sin tokens con `scripts/X5V5_iteracion.py --activo ACTIVO` (unos 20 y 35 minutos, en otro terminal). Se recomienda dejarlas como están, para que el disco quede como terminó el día. |
+
+### Lo que se declara y no se mide
+
+- Intervención: el loop de ETHUSD se detuvo solo a las 00:03 por el error técnico de H018; Claude corrigió el `H018.py` y lo relanzó a las 00:20, con mi autorización (foto `corte_1.json`). Aparte de eso, ninguna sesión recibió un mensaje (confirmado por mí, 2026-12-23).
+- Conflicto de versión al publicar el panel: hubo uno (409) y se resolvió con `get_artifact` y un reintento. Es evidencia para `[X5V5-G3]`, que sigue abierto: ahí falta provocarlo a propósito y mirar que `publicacion.json` quede bien.
+
+### Lo que sigue
+
+- PA5 (consultar desde Orca sin detener la corrida) queda en `[X5V5-E2]`, y los avisos al celular en `[X5V5-E1]`.
+- Las dos mejores del día (BTCUSD H055 y ETHUSD H037) no están validadas en el tramo reservado. Eso es `[X5V5-D6]`, `[X5V5-F7]` y `[X5V5-G4]`.
+- Confirmo (2026-12-23) que el producto cumple mis expectativas hasta ahora. Me bastó un minuto en el panel para validarlo.

@@ -330,6 +330,7 @@ python scripts/X2_fundamentals.py --forzar
 
 ## Changelog
 
+- **2026-12-23** — feat(x5-v5): cierre de G1, lista de pruebas del día y comprobación del panel corregida
 - **2026-12-23** — feat(x5-v5): día de la prueba de BTCUSD y ETHUSD (10 h), hipótesis nuevas y cierre de G1b
 - **2026-12-22** — docs(x5-v5): revisión egm del alta de ANT, cupo de OA blando y ítems F10 y F10b al TO DO (F8)
 - **2026-12-22** — feat(x5-v5): sin máximos en las hipótesis, piso de A en 0,5, fichas revisadas, aviso de mejor corregido y ANT en market_status (F4, F5, F9, G2)

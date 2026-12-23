@@ -332,7 +332,6 @@ def _panel_al_dia(ini: dict, ahora: dict, args, ctx: Ctx) -> list:
     if meta is None or filas is None:
         return [Prueba('G1', 'El panel está al día', FALLA, 'no hay datos del panel')]
     problemas = []
-    generado = _utc(meta['generado'])
     for a in args.activos:
         m = next((x for x in meta['activos'] if x['activo'] == a), None)
         if m is None:
@@ -348,9 +347,6 @@ def _panel_al_dia(ini: dict, ahora: dict, args, ctx: Ctx) -> list:
             problemas.append(f'{a}: el panel dice mejor {m["mejor"]} y la memoria {ahora["activos"][a]["mejor"]}')
         if m.get('avisos'):
             problemas.append(f'{a}: el panel trae avisos ({len(m["avisos"])})')
-        ultimas = [_utc(x['analizada']) for x in ahora['activos'][a]['hipotesis'].values() if x['analizada']]
-        if ultimas and generado < max(ultimas):
-            problemas.append(f'{a}: el panel se armó antes de su último análisis')
     pendientes = pn.pendientes(pn.archivos_aprendizaje(ctx.panel), ctx.panel / 'publicacion.json')
     if pendientes:
         problemas.append(f'sin publicar: {", ".join(pendientes)}')

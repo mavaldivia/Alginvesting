@@ -166,8 +166,9 @@ def test_el_panel_con_algo_sin_publicar_o_sin_una_hipotesis_falla(mundo):
     assert 'sin publicar' in unico(mundo.estados(g1._panel_al_dia), 'panel').detalle
     mundo.panel(generado=27, quitar=('H003',))
     assert 'faltan' in unico(mundo.estados(g1._panel_al_dia), 'panel').detalle
+    # `generado` no se mueve cuando el contenido de meta.json no cambia (X5V5_panel.py), así que una hora vieja no es falla
     mundo.panel(generado=20)
-    assert 'antes de su último análisis' in unico(mundo.estados(g1._panel_al_dia), 'panel').detalle
+    assert unico(mundo.estados(g1._panel_al_dia), 'panel').estado == g1.OK
 
 
 # ─── Memoria, mejor y reinicio ───────────────────────────────────────────────────────────────────
