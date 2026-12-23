@@ -3561,3 +3561,10 @@ Claude: mostró los 3 próximos de X5_V5 (10 pendientes: F11, F10, G3). Aclaró 
 Mauricio: ya lo está haciendo en Windows; pidió dejar F11 como último to do por ahora.
 Claude: movió F11 al final de X5_V5 en `docs/tracking/todos.md`, bajo un encabezado "En espera de datos de Windows" para que no parezca opcional, y anotó que Mauricio lo corre desde 2026-12-23. Ajustó la línea de "Orden de ejecución". Los próximos 3 pasan a ser F10, G3 y F10b (los tres `[NW]`). Ningún ítem se cerró.
 (Cierre: 2026-12-23 10:57)
+
+## SECCIÓN 444
+Mauricio: /todos main, eligió F10 (probar la pérdida máxima en ANT) y dio el vamos a la iteración del loop de ANT. Después /cerrado y /guardar.
+Claude: dependencias F3 y G1 cerradas. Dejé la lección L004 en la memoria de ANT (la mejor es provisoria; la pérdida máxima nadie la movió: los 415 cierres de H001 fueron por trailing stop, pero fija el tope de OA, unas 12 OA con 200 USD, 25 con 100 y 6 con 400). Formulé H002 (solo pérdida máxima en 30, 60, 100, 150, 200, 300 y 400 USD, lo demás igual a H001) y cerré la iteración: gana 400 USD con puntaje 0,666 (antes 0,626), 3.455 USD y peor caída de 5,5 % (H001: 3.696 USD y 11,7 %). La mejora sale de la caída, no del valor final, y 400 es el borde de lo probado, así que H003 lo desafía. Panel actualizado en la versión 1798034744-bd07, aviso solo a la terminal (Remote Control inactivo), commit local 29cda12 del loop.
+Mauricio: pidió /cerrado; F10 seguía como pendiente en el TO DO.
+Claude: confirmé que el fondo estaba hecho y moví F10 a `done.md` (subsección de activos, junto a F8 y F9) y ajusté las referencias a F10 en `todos.md`.
+(Cierre: 2026-12-23 11:07)
