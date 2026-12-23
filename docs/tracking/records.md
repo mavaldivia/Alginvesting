@@ -3531,3 +3531,10 @@ Mauricio: /todos main, eligió el ítem 1 (`[X5V5-G1]`, lista final de la prueba
 Claude: Verificó que `[X5V5-G1b]` estaba cerrado y corrió `X5V5_g1_evidencia.py informe --pruebas --repetir ETHUSD H000` con `--horas` y `--minimo` por defecto: 14 cumplidas y 3 falladas (24 horas, hipótesis nuevas sin errores, nada a medias). Revisó dos filas raras: el atraso de 14.767 h en PA3 viene de H035 a H037 de BTCUSD (no regeneran por tiempo si el precio bajó más de 5 %), no del reloj; la fila "panel al día" fallaba por un error de la comprobación (`generado` no se mueve si `meta.json` no cambia), y la corrigió con su prueba (27 pasan).
 Claude: Escribió la lista de pruebas con su evidencia y lo que no se pudo probar en `docs/plans/x5v5_g1_prueba.md`, completó las marcas con las respuestas de Mauricio, anotó la decisión en `decisiones.md`, movió G1 a `done.md` y lo sacó del TO DO (quedan libres E1, F10, G4 y la Etapa 2). Revisión egm pendiente (la invoca Mauricio). H061 y H039 quedan abiertas a propósito.
 (Cierre: 2026-12-23 10:01)
+
+## SECCIÓN 440
+Mauricio: pidió `/todos main` (sección X5_V5) y luego eligió el ítem 1, `[X5V5-F7]` (volver a sellar la validación de BTCUSD).
+Claude: mostró los 3 próximos (F7, F9, F10; 12 pendientes en la sección) y comprobó que la dependencia `[X5V5-D6]` está cerrada. Con `X5V5_metricas.py` vio que la mejor de BTCUSD ya no es H015 sino H055 (puntaje 3,017; H057 da los mismos números), que H015 ya se abrió una vez (2026-12-22) y que el código sigue cambiando por `[X5V5-G4]`. No congeló nada y propuso dos caminos: dejar F7 en espera apuntando a la mejor vigente (recomendado) o congelar H055 hoy.
+Mauricio: aprobó reescribir F7 para que apunte a la mejor vigente.
+Claude: reescribió F7 en `docs/tracking/todos.md`: se sella la mejor al momento de hacerlo (no H015), se retira si G4 reemplaza el "abrir una sola vez", y quedó anotado el estado del 2026-12-23. No tocó score ni `[dep: X5V5-D6]`. Dato útil: los scripts de X5V5 se corren con `/opt/anaconda3/envs/revenAI/bin/python` (el `python` por defecto no tiene `mplfinance`). F7 sigue pendiente; sigue G4.
+(Cierre: 2026-12-23 10:14)
