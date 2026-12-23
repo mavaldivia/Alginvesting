@@ -30,6 +30,7 @@ CARPETA_DATA_TICKS = BASE_DIR / 'Data_ticks'    # {valor}.parquet: DateTime, Bid
 CARPETA_N_PROD = BASE_DIR / 'resources' / 'conjuntos_N'
 CARPETA_PLOTS = BASE_DIR / 'resources' / 'x0' / 'plots'
 CARPETA_LOGS = BASE_DIR / 'resources' / 'x0' / 'logs'
+CARPETA_HORARIOS = BASE_DIR / 'resources' / 'x0' / 'horarios'    # {VALOR}.jsonl (una foto por ciclo de X0) y linea_base.json: horarios_mercado.py
 CARPETA_LOGS_X1 = BASE_DIR / 'resources' / 'x1' / 'logs'
 CARPETA_FUNDAMENTALS = BASE_DIR / 'resources' / 'x2'
 CARPETA_X5_V4 = BASE_DIR / 'resources' / 'x5' / 'v4'    # una subcarpeta por (activo, semilla): X5V4_recolectar.py

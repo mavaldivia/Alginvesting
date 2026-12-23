@@ -66,6 +66,7 @@ from config import (
 )
 from X3_technical_features import actualizar_features as _x3_actualizar_features
 from X2_fundamentals import _CRYPTO
+from horarios_mercado import registrar as _registrar_horario
 
 
 # ─── Utilidades ───────────────────────────────────────────────────────────────
@@ -1820,6 +1821,10 @@ def _ciclo_activo(valor: str, n_list: list, carpeta_data: Path, carpeta_data_min
                             descargar_datos_ticks([valor], CARPETA_DATA_TICKS, verbose=es_primera_hora)
                         except Exception as e:
                             _log_error(CARPETA_LOGS, f'Descarga de ticks falló para {valor}, continuando', e)
+                    try:
+                        _registrar_horario(valor)
+                    except Exception as e:
+                        _log_error(CARPETA_LOGS, f'Registro de horarios falló para {valor}, continuando', e)
 
                 parquet_h1 = carpeta_data / f'{valor}.parquet'
                 if parquet_h1.exists():

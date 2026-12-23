@@ -129,6 +129,7 @@ scripts/
   X1_demo.py             # Registro y entrega de la demo de X1 en Windows: `correr` corre X1_trading.py sin cambios, guarda la consola en resources/x1/logs/ y, con un hilo, anota equity y OA/cupo de cada activo cada minuto (`equity_demo.csv`) y arma solo el zip semanal con el veredicto de P5 (SUBIR/ESPERAR/BAJAR/TECHO, mirando cada activo con su cupo); `empaquetar` deja un zip con consola, logs, estado de MT5, configuración, chequeo de las 4 pruebas de P2 y resumen de P5
   X2_fundamentals.py     # Score fundamental por activo
   X3_technical_features.py  # Features técnicas incrementales por activo
+  horarios_mercado.py    # Horarios de mercado por activo: X0 lo llama en cada ciclo y guarda una foto del estado en resources/x0/horarios/{VALOR}.jsonl; `base` saca el horario real de las velas H1
   market_status.py       # Estado de mercado por activo (abierto/pre-market/cerrado; acciones USA por horario NY + tick fresco) y próximo cambio de estado, vía MT5
   X4_backtester.py       # Backtester histórico (vela a vela, con intra-vela M1)
   X4B_crear_version_backtesting.py  # Scaffolding de una versión de X4
@@ -176,6 +177,7 @@ resources/               # Todo generado en Windows, fuera de git
   conjuntos_N/           # {VALOR}_{N}.json (producción) y {VALOR}_{N}_bt.json (cache backtesting)
   x0/logs/               # Logs de convergencia por combo {valor}_{N}.jsonl (append-only) + diag_conjunto_N/ (diagnóstico de crashes por tamaño de conjunto_N) + errores.log (traceback completo de errores del ciclo principal)
   x0/plots/              # Gráficos de X0 (Extremos, FO, Soportes, Zoom)
+  x0/horarios/           # {VALOR}.jsonl (una foto del estado de mercado por ciclo de X0, desde Windows) y linea_base.json (horario observado en las velas H1)
   x1/logs/               # errores.log — traceback completo de errores del loop de trading + cambios_{VALOR}.jsonl (últimos 1000 reemplazos O0/OE por activo, foto ANTES/DESPUÉS, `X1_LOG_CAMBIOS_MAX`) + eliminadas_broker_{VALOR}.jsonl (OE que el bróker eliminó por su cuenta, ej. `[session closed]`)
   x2/                    # scores.json, x2_history.json, x2_last_run.json
   x3/                    # Features técnicas por activo {VALOR}.csv
@@ -331,6 +333,7 @@ python scripts/X2_fundamentals.py --forzar
 
 ## Changelog
 
+- **2026-12-23** — feat(x0): registro de horarios de mercado por activo en cada ciclo de X0, línea base desde las velas H1 y F9 cerrado (F11)
 - **2026-12-23** — feat(x5-v5): brecha entre aprendizaje y tramo final por hipótesis, y F7 retirado (G4)
 - **2026-12-23** — docs(x5-v5): F7 reescrito para sellar la mejor vigente de BTCUSD, en espera de G4
 - **2026-12-23** — feat(x5-v5): cierre de G1, lista de pruebas del día y comprobación del panel corregida

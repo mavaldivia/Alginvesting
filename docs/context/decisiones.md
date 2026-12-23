@@ -1830,3 +1830,12 @@ Se cerró lo que quedaba por revisar de la decisión del 2026-12-22. El código 
 - **Qué queda de `X5V5_validar.py`.** Sigue como apertura estricta opcional y es el único que calcula la cuenta nueva de 3.000 USD desde el corte. `[X5V5-F7]` (sellar la mejor vigente) se retira, como decía su texto. El "abrir una sola vez por candidata" ya no es la única forma de mirar el tramo final, pero quien quiera la garantía estricta tiene el ritual intacto.
 - **Corridas anteriores.** No traen `corridas_reservado.parquet`: la brecha las calcula con su sola corrida guardada (`fuente` = `guardada`, sin `F3`). Las nuevas con semillas usan todas las de la combinación ganadora.
 - **Pendiente.** Revisión egm (`draft`) del diseño: la invoca Mauricio.
+
+## 2026-12-23 — X5V5-F11: horarios de mercado por activo, foto en cada ciclo de X0 (opción A, confirmada por Mauricio)
+
+Mauricio pidió entender los horarios de cada activo que se agregue, apoyándose en `market_status.py` dentro de X0 y guardando JSONs, porque eso corre en Windows. Cerrando F9 apareció la duda: ANT estaba fuera de `ACCIONES_USA`, y la línea base de velas muestra que GOOGL y ANT no tienen el horario de TSLA.
+
+- **Qué se hizo.** `scripts/horarios_mercado.py`: `registrar(valor)` agrega una línea a `resources/x0/horarios/{VALOR}.jsonl` y X0 la llama en cada ciclo (60 min), bajo `mt5_lock`, con su propio `try` (si falla, X0 sigue). `base` saca de las velas H1 de `Data/` la fracción de días con vela por día de la semana y hora de Nueva York, los días de semana sin velas y los de menos horas. Ruta en `config.py` (`CARPETA_HORARIOS`).
+- **Opción descartada (B).** Un hilo que mire cada minuto y guarde solo las transiciones: da la hora exacta pero agrega un hilo con MT5 a X0 sin haber visto antes qué sirve registrar. Si la foto por hora se queda corta, se afina con las velas M1 antes de pensar en el hilo.
+- **El import de `market_status` es perezoso** (dentro de `registrar`): trae `X1_trading` y `MetaTrader5`, y X0 reimporta su módulo en cada proceso worker. `X1_trading` no tiene efectos al cargarse (solo el guard `__main__`).
+- **Lo que no se hizo.** No se cambió `market_status.py`: primero se mira qué observa Windows. Que haya vela no prueba que se pueda operar (`trade_mode` y la edad del último tick lo dicen).
