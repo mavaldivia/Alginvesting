@@ -3643,3 +3643,11 @@ Claude: implementó el criterio v4 (alphas en las 7 fichas y BTCUSD, condición 
 Mauricio: preguntó si seguía el ciclo, si ya estaban hechas las correcciones del puntaje ponderado, y luego pidió detener el ciclo y dijo que cerraba la sesión.
 Claude: confirmó que las correcciones ya estaban, detuvo NVDA H009 (quedó a medias, retoma desde `.H009.corriendo`) y anotó `[X5V5-F18]` en el TO DO: revisar si el simulador respeta el límite de órdenes de la cuenta y cuenta el spread.
 (Cierre: 2026-12-24 12:37)
+
+## SECCIÓN 455
+Mauricio: pidió `/todos main` y eligió el primero, `[X5V5-C11]`: confirmar que `OA_max` en el tiempo es el tope de OA permitido y no las OA abiertas.
+Claude: leyó `cupo_oa` en `reglas_ordenes.py`, `X4_v4_recolector.py`, `X5V5_correr.py` y `X5V5_panel.py`, y lo comprobó con corridas reales. En ETHUSD H006, H022 y H032 el valor de cada día calza al 100 % con `piso(tope × valor / PERDIDA_MAX)` y difiere de las OA abiertas en 84 a 97 % de los días. Corrigió lo que había anotado en el TO DO: las OA abiertas sí pueden quedar sobre el tope (ETHUSD H032 hasta 1; BTCUSD H055, recalculado, hasta 9 en 21.272 de 43.557 horas), porque el tope frena las nuevas y no cierra las que ya hay.
+Claude: en `panel.js` la descripción de `OA_max` ahora dice que es el tope y que las abiertas pueden quedar sobre la línea, y la columna «Máx. OA» pasa a «Máx. OA abiertas». Las 67 pruebas de `tests/test_x5v5_panel.py` pasan con el entorno `revenAI` (con el `python3` de base no cargan). Sin publicar en claude.ai: va junto con `[X5V5-C12]`.
+Mauricio: confirmó la lectura ("si").
+Claude: cerró C11 pasándolo de `todos.md` a `done.md` y actualizó los contadores del encabezado. Un error propio: la primera edición de la línea de estado se comió el título de C12; restauró `todos.md` desde git y rehizo el cierre. Quedan 11 pendientes en X5_V5; los próximos son C12, F18 y F15.
+(Cierre: 2026-12-24 12:43)

@@ -389,7 +389,7 @@
     { clave: 'perdida_max', nombre: 'PERDIDA_MAX', unidad: 'USD', que: 'PERDIDA_MAX: pérdida a la que se cierra una OA (USD, a lote mínimo).' },
     { clave: 'tope', nombre: 'Tope', unidad: 'de la cuenta', que: 'Tope: fracción de la cuenta que perderían las OA abiertas si todas llegaran a su PERDIDA_MAX.' },
     { clave: 'n', nombre: 'N', unidad: 'niveles', que: 'N: cantidad de niveles que reparte la hipótesis.' },
-    { clave: 'cupo_oa', nombre: 'OA_max', unidad: 'OA', que: 'OA_max: cuántas OA deja abrir el motor a la vez, piso(tope × valor de la cuenta / PERDIDA_MAX); cambia con la cuenta.' },
+    { clave: 'cupo_oa', nombre: 'OA_max', unidad: 'OA', que: 'OA_max: tope de OA, cuántas deja abrir el motor a la vez, piso(tope × valor de la cuenta / PERDIDA_MAX); cambia con la cuenta. No son las OA abiertas: si la cuenta cae, el tope baja y las que ya están abiertas siguen, así que pueden quedar sobre la línea.' },
   ];
 
   function parametro(lienzo, p) {
@@ -554,7 +554,7 @@
       { id: 'recuperada', t: 'Recuperada', v: h => (h.recuperada ? 1 : 0), f: h => (h.recuperada ? 'sí' : 'no') },
       { id: 'nivel_riesgo', t: 'Nivel de riesgo', v: h => h.nivel_riesgo, f: h => h.nivel_riesgo + ' (' + h.zona + ')' },
       { id: 'en_juego_max', t: 'En juego máx.', v: h => h.en_juego_max, f: h => pct(h.en_juego_max, 0) },
-      { id: 'max_oa', t: 'Máx. OA', v: h => h.max_oa, f: h => num(h.max_oa, 0) },
+      { id: 'max_oa', t: 'Máx. OA abiertas', v: h => h.max_oa, f: h => num(h.max_oa, 0) },
       { id: 'compras', t: 'Compras', v: h => h.compras, f: h => num(h.compras, 0) },
       { id: 'costo_spread_usd', t: 'Costo de spread (USD)', v: h => h.costo_spread_usd, f: h => num(h.costo_spread_usd, 0) },
     ]);

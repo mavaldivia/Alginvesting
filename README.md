@@ -330,6 +330,7 @@ python scripts/X2_fundamentals.py --forzar
 
 ## Changelog
 
+- **2026-12-24** — fix(x5-v5): OA_max confirmado como tope de OA y no OA abiertas, con la descripción y la columna «Máx. OA abiertas» del panel aclaradas (C11)
 - **2026-12-24** — feat(x5-v5): criterio v4 con pesos α = (1, ½, 1), mínimo de 12 compras al año y α visibles en el panel; tope de factor_B en 1 (F14, F16, F17)
 - **2026-12-24** — feat(x5-v5): F13 cerrado con el borrado aplicado (274 a 49 MiB), repetidas retiradas sin carpeta y C11 y C12 anotados en el TO DO (F13)
 - **2026-12-24** — feat(x5-v5): skill /ejecutar_loops, hipótesis repetidas retiradas y solo las 8 mejores por activo (F12)
