@@ -5,16 +5,15 @@ Métricas de cada hipótesis y criterio de "mejor" de X5 v5 (`[X5V5-B3]`).
 
     caffeinate -i python scripts/X5V5_metricas.py --activo BTCUSD [--criterio 3]
 
-Las métricas salen de lo que `X5V5_correr` dejó guardado (`curva.parquet`, `eventos.parquet` y `corrida.json`), solo del
-tramo de aprendizaje: la carpeta `reservado/` no se abre aquí. `calcular` no lee nada: recibe las tablas, así que sirve
-igual para el tramo reservado cuando la validación (`[X5V5-D6]`) pase esas tablas a propósito.
+Las métricas salen de lo que `X5V5_correr` dejó guardado (`curva.parquet`, `eventos.parquet` y `corrida.json`), de
+principio a fin: no hay tramo apartado (`[X5V5-R1]`). `calcular` no lee nada: recibe las tablas.
 
 Por hipótesis:
-  - `valor_final` y `resultado` (valor final menos los 3.000 iniciales) al último dato del tramo.
+  - `valor_final` y `resultado` (valor final menos los 3.000 iniciales) a la última vela.
   - `peor_caida`: la mayor caída del valor de la cuenta respecto de su máximo, como fracción, con los 3.000 iniciales
     contando como el primer máximo. `caida_dias` cuenta desde el último momento en el máximo hasta que lo recuperó, o
-    hasta el corte si no lo recuperó (`recuperada` False). Es la caída de esa peor racha, no la de cualquier otra.
-  - `por_anio`: cuánto cambió el valor en cada año calendario (el primero parte de los 3.000, el último llega al corte).
+    hasta la última vela si no lo recuperó (`recuperada` False). Es la caída de esa peor racha, no la de cualquier otra.
+  - `por_anio`: cuánto cambió el valor en cada año calendario (el primero parte de los 3.000, el último llega a la última vela).
   - `max_oa` (más Órdenes Abiertas al cierre de una hora: los eventos traen la hora y no el minuto, así que dentro de
     una misma hora no se puede ordenar una compra contra un cierre; el simulador puede haber llegado a una más dentro
     de la hora), `compras` y `costo_spread_usd` (compras × spread de compra de la ficha × unidades por OA: el simulador
@@ -162,18 +161,6 @@ def _peor_caida(ts: pd.Series, valor: np.ndarray, capital: float) -> dict:
             'caida_dias': round((fin - ts.iloc[i_pico]) / pd.Timedelta(days=1), 2), 'recuperada': i_fin is not None}
 
 
-def tramo_final(base: float, curva: pd.DataFrame) -> dict:
-    """La cuenta que venía, mirada desde el corte (`[X5V5-G4]`; es la cuenta `venia` de `X5V5_validar`): parte en `base`
-    (su valor en la última vela antes del corte) y el máximo parte ahí. `curva` trae `ts` y `valor` del tramo final.
-    Una cuenta quemada antes del corte (sin tramo o con `base` <= 0) queda con valor final 0 y peor caída 1."""
-    if curva.empty or base <= 0:
-        return {'base': max(float(base), 0.0), 'valor_final': 0.0, 'peor_caida': 1.0, 'quemada': True}
-    valor = curva['valor'].to_numpy(float)
-    return {'base': float(base), 'valor_final': float(valor[-1]),
-            'peor_caida': _peor_caida(curva['ts'].reset_index(drop=True), valor, base)['peor_caida'],
-            'quemada': bool(valor.min() <= 0)}
-
-
 class Componente(NamedTuple):
     etiqueta: str
     unidad: str
@@ -233,7 +220,7 @@ def de_tablas(activo: str, curva: pd.DataFrame, eventos: pd.DataFrame, *, capita
 
 
 def de_corrida(carpeta: Path) -> dict:
-    """Métricas de una corrida guardada, solo del tramo de aprendizaje. Si la hipótesis tenía variantes (`[X5V5-B5]`),
+    """Métricas de una corrida guardada, de principio a fin. Si la hipótesis tenía variantes (`[X5V5-B5]`),
     la corrida guardada es una sola de la combinación ganadora, y los objetivos y el puntaje son los de la mejor
     combinación de `corridas.parquet` (sin ese archivo, el `puntaje` que dejó anotado la corrida)."""
     carpeta = Path(carpeta)
@@ -392,7 +379,7 @@ def main(argv=None) -> int:
         print(f'{args.activo}: no hay corridas en {Path(args.destino) / args.activo}')
         return 0
     ev = evaluar(metricas, args.criterio)
-    print(f'{args.activo}, criterio v{ev.version}, solo tramo de aprendizaje (hasta {max(m["hasta"] for m in metricas.values())})')
+    print(f'{args.activo}, criterio v{ev.version}, de principio a fin (hasta {max(m["hasta"] for m in metricas.values())})')
     print(_tabla(metricas, ev))
     if ev.mejor is None and ev.frontera:
         print('Las mejores son las de la frontera: ninguna otra tiene a la vez más valor final y menos caída.')

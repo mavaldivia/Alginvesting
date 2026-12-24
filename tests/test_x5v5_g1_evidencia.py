@@ -88,7 +88,7 @@ class Mundo:
         (datos / 'hipotesis.json').write_text(json.dumps(filas), encoding='utf-8')
         (datos / 'curvas.json').write_text('[]', encoding='utf-8')
         if publicar:
-            pn.marcar_publicado(pn.archivos_aprendizaje(self.ctx.panel), self.ctx.panel / 'publicacion.json', 'v1')
+            pn.marcar_publicado(pn.archivos_panel(self.ctx.panel), self.ctx.panel / 'publicacion.json', 'v1')
 
     def ahora(self) -> dict:
         return {**g1.foto(ACTIVOS, self.ctx), 'ts': hora(30)}
@@ -294,14 +294,13 @@ def test_un_archivo_cambiado_despues_de_la_corrida_se_nota(mundo):
     assert p.estado == g1.FALLA and 'ETHUSD H002/curva.parquet' in p.detalle
 
 
-def test_una_corrida_anterior_o_el_tramo_reservado_tocados_fallan(mundo):
+def test_una_corrida_anterior_tocada_falla(mundo):
     dia_completo(mundo)
-    p = unico(mundo.estados(g1._integridad), 'reservado')
+    p = unico(mundo.estados(g1._integridad), 'anterior')
     assert p.estado == g1.OK and '2 corridas anteriores iguales' in p.detalle
     (mundo.ctx.destino / 'BTCUSD' / 'H000' / 'corrida.json').write_text(json.dumps({'partida': {'capital': 3000.0}, 'archivos': {}, 'otra': 1}), encoding='utf-8')
-    (mundo.ctx.panel / 'datos' / 'validacion.json').write_text('[]', encoding='utf-8')
-    p = unico(mundo.estados(g1._integridad), 'reservado')
-    assert p.estado == g1.FALLA and 'BTCUSD H000' in p.detalle and 'datos/validacion.json' in p.detalle
+    p = unico(mundo.estados(g1._integridad), 'anterior')
+    assert p.estado == g1.FALLA and 'BTCUSD H000' in p.detalle
 
 
 def test_las_actualizaciones_traen_su_hora_prevista_y_efectiva(mundo):

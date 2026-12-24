@@ -7,7 +7,7 @@ Gráficos de cada componente por hipótesis, por separado (`[X5V5-B3]`, ampliado
 
 Deja en `resources/x5/v5/{ACTIVO}/graficos/`:
   - un gráfico por componente de `X5V5_metricas.COMPONENTES` (hoy `valor_final.png` y `peor_caida.png`): una línea por
-    hipótesis en el tiempo, solo del tramo de aprendizaje (`reservado/` no se abre). Más abajo siempre es peor.
+    hipótesis en el tiempo, de principio a fin. Más abajo siempre es peor.
   - un plano por cada par de componentes (hoy `plano_valor_final_peor_caida.png`): un punto por hipótesis, con las de
     la frontera marcadas. Con un componente nuevo en `COMPONENTES` salen solos su gráfico y sus planos.
   - `componentes.csv`: los datos detrás de los gráficos, una fila por hipótesis.
@@ -85,7 +85,7 @@ def _separar(valores: dict, minimo: float) -> dict:
 
 
 def cargar(activo: str, destino: Path = gc.CARPETA_X5_V5) -> dict:
-    """{hipótesis: (curva con ts y valor, capital)}, solo del aprendizaje."""
+    """{hipótesis: (curva con ts y valor, capital)}."""
     salida = {}
     for c in mt.corridas(activo, destino):
         capital = json.loads((c / 'corrida.json').read_text(encoding='utf-8'))['partida']['capital']
@@ -132,7 +132,7 @@ def graficar_serie(clave: str, curvas: dict, ev: mt.Evaluacion, quemadas: set, a
                   fontsize=9, labelcolor=TEXTO_2)
     sentido = 'más arriba es mejor' if k.sentido == 'max' else 'más abajo es peor'
     _titulo(fig, f'{activo}: {k.etiqueta.lower()} por hipótesis',
-            f'{sentido}; línea gruesa = en la frontera; solo tramo de aprendizaje, hasta {pd.Timestamp(hasta):%Y-%m-%d}')
+            f'{sentido}; línea gruesa = en la frontera; de principio a fin, hasta {pd.Timestamp(hasta):%Y-%m-%d}')
     fig.savefig(ruta, facecolor='white')
     plt.close(fig)
 

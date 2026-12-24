@@ -111,8 +111,9 @@ def test_el_resumen_trae_lo_de_la_plantilla(entorno):
     texto = armar(entorno).texto
     for esperado in ('# BTCUSD', 'hasta 2026-06-18', f'Sigue: {SIGUE}', 'Mejor: H001: valor final 4.135 USD',
                      'peor caída 78,9 %', 'Contra H000: +3.135 USD de valor final', '11,1 puntos menos de caída',
-                     'sin validar en el tramo reservado', 'Qué se aprendió', '## Historial', '| H000 |', '| H001 (mejor) |'):
+                     'Qué se aprendió', '## Historial', '| H000 |', '| H001 (mejor) |'):
         assert esperado in texto, esperado
+    assert 'alidación' not in texto
 
 
 def test_sin_hipotesis_no_hay_mejor_ni_falla(entorno):

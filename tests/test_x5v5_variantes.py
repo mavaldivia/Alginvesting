@@ -1,6 +1,6 @@
 """
 [X5V5-B5] Hipótesis con variantes (scripts/X5V5_correr.py): se corren todas las combinaciones, la hipótesis queda con la de
-mayor puntaje, el paralelo da lo mismo que el serie, una corrida cortada retoma y el análisis no mira el reservado.
+mayor puntaje, el paralelo da lo mismo que el serie, una corrida cortada retoma y todo se mide de principio a fin.
 
     conda run -n revenAI python -m pytest tests -q
 """
@@ -195,11 +195,13 @@ def test_si_cambia_el_codigo_no_se_retoma(hipotesis, tmp_path, monkeypatch):
     assert len(rehechas) == 6
 
 
-def test_cambiar_el_reservado_no_cambia_las_corridas_ni_el_analisis(hipotesis, tmp_path):
+def test_las_corridas_miran_todas_las_velas_hasta_la_ultima(hipotesis, tmp_path):
+    """Sin tramo apartado (`[X5V5-R1]`): lo que pasa en las últimas velas entra a las corridas y al análisis."""
     base = velas()
     futuro = base.copy()
-    futuro.loc[futuro.index >= pd.Timestamp('2026-06-19')] *= 1.3     # `reservado_desde` de la ficha
+    futuro.loc[futuro.index >= pd.Timestamp('2026-06-19')] *= 1.3
     uno = correr(hipotesis, tmp_path / 'uno', datos=(base, None, None))
     dos = correr(hipotesis, tmp_path / 'dos', datos=(futuro, None, None))
-    pd.testing.assert_frame_equal(pd.read_parquet(uno / 'corridas.parquet'), pd.read_parquet(dos / 'corridas.parquet'))
-    assert (uno / 'analisis.json').read_bytes() == (dos / 'analisis.json').read_bytes()
+    a, b = pd.read_parquet(uno / 'corridas.parquet'), pd.read_parquet(dos / 'corridas.parquet')
+    assert not a['valor_final'].equals(b['valor_final'])
+    assert not (uno / 'reservado').exists() and not (dos / 'reservado').exists()

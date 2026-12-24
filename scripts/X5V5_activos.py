@@ -6,12 +6,10 @@ Ficha por activo del loop de X5 v5 (`[X5V5-A1]`) y revisión de sus datos.
 La ficha tiene solo lo propio del loop. Lo del bróker (lote, unidades, apalancamiento, pérdida máxima) se lee de
 `config.py` con `construir_params`, como en el resto del proyecto. BTCUSD está en `FICHAS`; los demás se dan de alta con `alta` (más abajo).
 
-El corte no está en la ficha: es la última vela H1 que haya en `Data/`. Cada corrida toma los datos que existan en ese
-momento; si se actualizan, la siguiente toma los nuevos. `huella_datos` identifica los datos de una corrida y se guarda
-con ella. Lleva dos huellas por archivo:
-  - `aprendizaje`: solo las velas anteriores a `reservado_desde`. Si no cambia, las hipótesis siguen siendo comparables
-    (el valor al último día de aprendizaje no se mueve al llegar datos nuevos).
-  - `total`: todas las velas. Cambia cada vez que llegan datos, aunque sea solo en el tramo reservado.
+El corte no está en la ficha: es la última vela H1 que haya en `Data/`. Cada corrida va de la primera vela (`inicio`) a
+esa última, sin tramo apartado (`[X5V5-R1]`, 2026-12-23); si los datos se actualizan, la siguiente toma los nuevos.
+`huella_datos` identifica los datos de una corrida y se guarda con ella: una huella `total` por archivo (todas las
+velas), que cambia cada vez que llegan datos. Dos corridas con la misma huella son comparables; con otra, no.
 
 Un activo nuevo no se agrega a `FICHAS`: `alta` guarda su ficha en `X5/v5/fichas/{ACTIVO}.json` (`[X5V5-F1]`), con los
 rangos escalados desde BTCUSD y de dónde salió cada número, y deja listos su `H000.py` y su memoria. La ficha queda
@@ -42,8 +40,7 @@ COLUMNAS_PRECIO = ('Open', 'High', 'Low', 'Close')
 @dataclass(frozen=True)
 class Ficha:
     activo: str
-    inicio: str              # primera fecha que usa el loop (inclusive)
-    reservado_desde: str     # el loop aprende con las velas anteriores; desde aquí es el tramo para validar
+    inicio: str              # primera fecha que usa el loop (inclusive); la corrida llega hasta la última vela que haya
     ticks_desde: str         # primer día con ticks en `Data_ticks/` (control del motor, `[X5V5-A3]`)
     a_minimo: float          # `A` más bajo al que se le cree al motor: con menos, el orden entre hipótesis contra ticks no se sostiene
     opera: str               # '24/7' o 'sesion'
@@ -76,9 +73,6 @@ FICHAS = {
     'BTCUSD': Ficha(
         activo='BTCUSD',
         inicio=gc.FECHA_INICIAL,
-        # Último 10 % de 2022-01-01 a 2026-12-16 (1.811 días): el aprendizaje llega al 2026-06-18. Fija aunque lleguen
-        # datos nuevos (plan x5v5_plan.md, apartado 9).
-        reservado_desde='2026-06-19',
         ticks_desde='2026-01-01',
         # Medido contra ticks en 40 hipótesis por 6 meses (`X5/verificaciones_v5/A3/A3_resultados.md`, 2026-12-18): con
         # `A` >= 3 el orden entre hipótesis es el mismo en minutos y en ticks; con `A` = 2 hay pares al revés.
@@ -147,24 +141,20 @@ def _huella(df: pd.DataFrame) -> str:
     return hashlib.sha256(pd.util.hash_pandas_object(df, index=False).to_numpy().tobytes()).hexdigest()[:16]
 
 
-def _resumen_tabla(df: pd.DataFrame, reservado_desde: pd.Timestamp) -> dict:
+def _resumen_tabla(df: pd.DataFrame) -> dict:
     return {
         'filas': len(df),
         'desde': str(df['DateTime'].iloc[0]),
         'hasta': str(df['DateTime'].iloc[-1]),
-        'aprendizaje': _huella(df[df['DateTime'] < reservado_desde]),
         'total': _huella(df),
     }
 
 
 def huella_datos(activo: str, carpeta_h1: Path = gc.CARPETA_DATA, carpeta_m1: Path = gc.CARPETA_DATA_MINUTO) -> dict:
     """Datos de H1 y M1 que tomaría una corrida hoy, listos para guardar con ella."""
-    ficha = ficha_de(activo)
-    reservado = pd.Timestamp(ficha.reservado_desde)
     h1 = _leer(carpeta_h1, activo)
     m1 = _leer(carpeta_m1, activo)
-    return {'activo': activo, 'corte': str(h1['DateTime'].iloc[-1]), 'reservado_desde': ficha.reservado_desde,
-            'h1': _resumen_tabla(h1, reservado), 'm1': _resumen_tabla(m1, reservado)}
+    return {'activo': activo, 'corte': str(h1['DateTime'].iloc[-1]), 'h1': _resumen_tabla(h1), 'm1': _resumen_tabla(m1)}
 
 
 # ─── Revisión ────────────────────────────────────────────────────────────────
@@ -179,9 +169,8 @@ def _rangos(horas: pd.DatetimeIndex) -> list:
 
 
 def revisar(activo: str, carpeta_h1: Path = gc.CARPETA_DATA, carpeta_m1: Path = gc.CARPETA_DATA_MINUTO) -> dict:
-    """Corte, tramo reservado y avisos de los datos de `activo`. Un aviso no detiene nada: lo lee quien corre."""
+    """Corte y avisos de los datos de `activo`. Un aviso no detiene nada: lo lee quien corre."""
     ficha = ficha_de(activo)
-    reservado = pd.Timestamp(ficha.reservado_desde)
     inicio = pd.Timestamp(ficha.inicio)
     h1 = _leer(carpeta_h1, activo)
     m1 = _leer(carpeta_m1, activo)
@@ -218,11 +207,8 @@ def revisar(activo: str, carpeta_h1: Path = gc.CARPETA_DATA, carpeta_m1: Path = 
         avisos.append(f'{len(sin_minutos)} velas H1 sin ningún minuto (el motor las simula solo con la vela)')
     incompletas = int((cuenta_m1 < 60).sum())
 
-    aprendizaje = velas[velas < reservado]
     return {
-        'activo': activo, 'corte': corte, 'inicio': inicio, 'reservado_desde': reservado,
-        'velas_aprendizaje': len(aprendizaje), 'velas_reservado': int((velas >= reservado).sum()),
-        'ultima_aprendizaje': aprendizaje.iloc[-1] if len(aprendizaje) else None,
+        'activo': activo, 'corte': corte, 'inicio': inicio, 'velas': len(velas),
         'duplicados': duplicados, 'horas_sin_vela': len(faltan), 'tramos_sin_vela': rangos,
         'h1_sin_minutos': len(sin_minutos), 'horas_m1_incompletas': incompletas,
         'revisa_vacios': ficha.opera == '24/7', 'avisos': avisos, 'propuesta': ficha.propuesta,
@@ -231,8 +217,7 @@ def revisar(activo: str, carpeta_h1: Path = gc.CARPETA_DATA, carpeta_m1: Path = 
 
 def imprimir_revision(r: dict) -> None:
     print(f'{r["activo"]}: datos desde {r["inicio"]:%Y-%m-%d}, corte en la última vela H1 ({r["corte"]})')
-    print(f'  aprendizaje: {r["velas_aprendizaje"]} velas, hasta {r["ultima_aprendizaje"]}')
-    print(f'  reservado desde {r["reservado_desde"]:%Y-%m-%d}: {r["velas_reservado"]} velas')
+    print(f'  {r["velas"]} velas H1 de principio a fin')
     print(f'  horas con minutos incompletos (informativo): {r["horas_m1_incompletas"]}')
     if r['propuesta']:
         print(f'  ficha propuesta, pendiente de revisión de Mauricio ({ruta_ficha(r["activo"])})')
@@ -298,16 +283,10 @@ def h0_texto(activo: str, ficha: Ficha) -> str:
     return texto
 
 
-def periodo(activo: str, carpeta_h1: Path = gc.CARPETA_DATA) -> tuple:
-    """(inicio, reservado_desde) del activo: el loop aprende con el primer 90 % de sus datos y reserva el 10 % final.
-    Cada activo es independiente: el corte sale solo de sus velas, el 10 % de los días entre su primera y su última
-    vela (redondeado, con mínimo de un día) contado desde el final. Es una fecha fija: se mide al dar de alta el activo
-    y no se mueve si llegan datos nuevos. (La ficha de BTCUSD, dada de alta antes, ya la trae escrita.)"""
-    velas = _leer(carpeta_h1, activo)['DateTime']
-    primera, ultima = velas.min().normalize(), velas.max().normalize()
-    dias = (ultima - primera).days + 1
-    reservados = max(1, round(dias / 10))
-    return str(primera.date()), str((ultima - pd.Timedelta(days=reservados - 1)).date())
+def inicio_de(activo: str, carpeta_h1: Path = gc.CARPETA_DATA) -> str:
+    """Primera fecha del activo: el loop lo prueba de su primera vela a la última que haya, sin tramo apartado
+    (`[X5V5-R1]`). Cada activo es independiente: sale solo de sus velas."""
+    return str(_leer(carpeta_h1, activo)['DateTime'].min().normalize().date())
 
 
 def _exige_config(activo: str) -> None:
@@ -316,12 +295,12 @@ def _exige_config(activo: str) -> None:
 
 
 def _medidas(activo: str, base: Ficha, carpeta_h1: Path, carpeta_m1: Path) -> dict:
-    """Valor del lote mínimo (mediana), desvío del retorno por hora y rango mediano por minuto, solo en el aprendizaje."""
+    """Valor del lote mínimo (mediana), desvío del retorno por hora y rango mediano por minuto, de `inicio` a la última vela."""
     _exige_config(activo)
-    inicio, reservado = pd.Timestamp(base.inicio), pd.Timestamp(base.reservado_desde)
+    inicio = pd.Timestamp(base.inicio)
     h1, m1 = _leer(carpeta_h1, activo), _leer(carpeta_m1, activo)
-    h1 = h1[(h1['DateTime'] >= inicio) & (h1['DateTime'] < reservado)]
-    m1 = m1[(m1['DateTime'] >= inicio) & (m1['DateTime'] < reservado)]
+    h1 = h1[h1['DateTime'] >= inicio]
+    m1 = m1[m1['DateTime'] >= inicio]
     return {'lote': float((h1['Close'] * gc.MIN_LOTAJES[activo] * gc.UNITS[activo]).median()),
             'vol': float(np.log(h1['Close']).diff().std()),
             'rango': float(((m1['High'] - m1['Low']) / m1['Close']).median()),
@@ -333,19 +312,18 @@ def _redondeo(x: float, paso: float) -> float:
 
 
 def proponer(activo: str, carpeta_h1: Path = gc.CARPETA_DATA, carpeta_m1: Path = gc.CARPETA_DATA_MINUTO) -> Ficha:
-    """Ficha propuesta para `activo`: lo del bróker sale de `config.py`, el corte y el tramo reservado salen de sus propios
-    datos (`periodo`) y lo demás es una primera propuesta que escala desde BTCUSD. Cada número lleva en `notas` de dónde
+    """Ficha propuesta para `activo`: lo del bróker sale de `config.py`, el inicio sale de sus propios datos
+    (`inicio_de`) y lo demás es una primera propuesta que escala desde BTCUSD. Cada número lleva en `notas` de dónde
     salió, para que Mauricio la revise después."""
     import X5_sampleo_config as muestreo
     base = FICHAS[BASE]
     base_a, base_pm = muestreo.de_activo(BASE)['A_RANGO'], muestreo.de_activo(BASE)['PERDIDA_MAX_RANGO']
     _exige_config(activo)
-    inicio, reservado_desde = periodo(activo, carpeta_h1)
-    mide, mide_base = _medidas(activo, replace(base, inicio=inicio, reservado_desde=reservado_desde), carpeta_h1, carpeta_m1), \
+    inicio = inicio_de(activo, carpeta_h1)
+    mide, mide_base = _medidas(activo, replace(base, inicio=inicio), carpeta_h1, carpeta_m1), \
         _medidas(BASE, base, carpeta_h1, carpeta_m1)
     notas = {}
-    notas['periodo'] = (f'El primer 90 % de sus propios datos: aprende desde {inicio} hasta el {pd.Timestamp(reservado_desde) - pd.Timedelta(days=1):%Y-%m-%d} '
-                        f'y reserva el 10 % final, desde el {reservado_desde}. Fecha fija aunque lleguen datos nuevos.')
+    notas['periodo'] = f'De principio a fin: desde {inicio} hasta la última vela que haya, sin tramo apartado (`[X5V5-R1]`).'
     if activo in muestreo.POR_ACTIVO:
         a_rango = tuple(muestreo.POR_ACTIVO[activo]['A_RANGO'])
         pm_rango = tuple(muestreo.POR_ACTIVO[activo]['PERDIDA_MAX_RANGO'])
@@ -355,7 +333,7 @@ def proponer(activo: str, carpeta_h1: Path = gc.CARPETA_DATA, carpeta_m1: Path =
         a_rango = (_redondeo(base_a[0] * lote * rango, 0.05), _redondeo(base_a[1] * lote * rango, 0.5))
         pm_rango = (_redondeo(base_pm[0] * lote * vol, 5), _redondeo(base_pm[1] * lote * vol, 5))
         notas['rangos'] = (f'Escalados desde BTCUSD: A × valor del lote ({lote:.2f}) × rango por minuto ({rango:.2f}); '
-                           f'pérdida máxima × valor del lote × volatilidad por hora ({vol:.2f}). Medido en el aprendizaje.')
+                           f'pérdida máxima × valor del lote × volatilidad por hora ({vol:.2f}). Medido de principio a fin.')
         if mide['finde'] <= UMBRAL_FINDE:
             notas['rangos'] += ' La volatilidad por hora de un activo por sesión incluye los saltos de la apertura: revisar a mano.'
     escala_a = a_rango[1] / base_a[1]
@@ -387,7 +365,7 @@ def proponer(activo: str, carpeta_h1: Path = gc.CARPETA_DATA, carpeta_m1: Path =
     notas['pesos'] = ('Provisorios: los de BTCUSD. Los de este activo se fijan con el promedio de sus propias hipótesis, como se hizo '
                       'en BTCUSD (`[X5V5-D5]`), y eso es otra versión del criterio.')
     return Ficha(
-        activo=activo, inicio=inicio, reservado_desde=reservado_desde, ticks_desde=ticks_desde,
+        activo=activo, inicio=inicio, ticks_desde=ticks_desde,
         a_minimo=round(base.a_minimo * escala_a, 2), opera=opera,
         spread_compra_usd=round(base.spread_compra_usd * escala_a, 2), umbral_aviso_usd=base.umbral_aviso_usd,
         nivel_riesgo=gc.NIVEL_RIESGO_ACTIVO.get(activo, gc.NIVEL_RIESGO),
@@ -454,7 +432,7 @@ def imprimir_alta(r: dict) -> None:
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description='Fichas y datos de X5 v5')
     sub = parser.add_subparsers(dest='orden', required=True)
-    sub.add_parser('revisar', help='corte, tramo reservado y avisos de los datos').add_argument('activo')
+    sub.add_parser('revisar', help='corte y avisos de los datos').add_argument('activo')
     sub.add_parser('alta', help='ficha propuesta, H000 y memoria de un activo nuevo (no corre nada)').add_argument('activo')
     args = parser.parse_args(argv)
     try:

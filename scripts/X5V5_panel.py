@@ -8,8 +8,7 @@ Datos del panel de X5 v5 (`[X5V5-C1]`) y qué falta publicar (`[X5V5-C2]`).
     python scripts/X5V5_panel.py publicado --version V      # anota lo que se acaba de publicar
 
 Arma los archivos que lee la página `X5/v5/panel/` y los deja en `resources/x5/v5/panel/datos/` (fuera de git):
-  - `meta.json`: por activo, el capital, las fechas (inicio, fin del aprendizaje, `reservado_desde` y el corte de los
-    datos), el criterio vigente (versión, fórmula y, por cada término, su peso, su promedio y de dónde salió; `[X5V5-C6]`),
+  - `meta.json`: por activo, el capital, las fechas (`desde` y `hasta`: la primera y la última vela de las corridas), el criterio vigente (versión, fórmula y, por cada término, su peso, su promedio y de dónde salió; `[X5V5-C6]`),
     la mejor, la frontera, las quemadas y los avisos; y la lista de `COMPONENTES`.
   - `hipotesis.json`: una fila por hipótesis y activo, con las métricas de `X5V5_metricas` (`f1`, `f2`, `f3` y `aportes`, lo
     que suma cada `w_i · F_i`), su `puesto` según el criterio vigente (1 = la mejor; `[X5V5-C5]`) y su `color` (de 1 a 8 las
@@ -21,8 +20,7 @@ Arma los archivos que lee la página `X5/v5/panel/` y los deja en `resources/x5/
   - `curvas.json`: una fila por hipótesis y activo, con cada componente por día (el valor de la cuenta y la caída desde
     el máximo; un componente nuevo en `COMPONENTES` se suma solo). Los días parten en `desde` y no tienen huecos.
 
-Solo sale el tramo de aprendizaje: este script no abre `reservado/`. La curva del tramo reservado la arma otro script
-(`X5V5_panel_reservado.py`), que corre otra sesión y no la que formula hipótesis.
+Todo va de principio a fin: no hay tramo apartado (`[X5V5-R1]`).
 
 Publicar: la sesión de Claude que corre el loop (no hay forma de publicar desde Python) hace, tras cada corrida:
   1. `python scripts/X5V5_panel.py`. Una corrida ilegible no detiene el panel: queda en `avisos` y se vuelve a intentar con
@@ -242,12 +240,10 @@ def armar_activo(activo: str, origen: Path = gc.CARPETA_X5_V5, colores_previos: 
     orden = mt.ordenar(metricas, ev.version)
     colores = asignar_colores(orden[:PUESTOS_COLOR], colores_previos or {})
     hipotesis, curvas, previas = [], [], []
-    capital, corte, reservado_desde = None, None, None
+    capital = None
     for c, m, corrida, curva in legibles:
         h = c.name
         capital = corrida['partida']['capital']
-        corte = corte or corrida.get('datos', {}).get('corte')
-        reservado_desde = reservado_desde or corrida.get('reservado_desde')
         mem = memoria.get('hipotesis', {}).get(h, {})
         analisis = mem.get('analisis') or {}
         declarado = corrida.get('declaracion', {})
@@ -269,8 +265,7 @@ def armar_activo(activo: str, origen: Path = gc.CARPETA_X5_V5, colores_previos: 
                        **{clave: _lista(clave, s, inicio) for clave, s in series.items()}})
     meta = {
         'activo': activo, 'capital': capital,
-        'desde': min(c['desde'] for c in curvas), 'aprendizaje_hasta': _fecha(max(m['hasta'] for m in metricas.values())),
-        'reservado_desde': reservado_desde, 'corte': _fecha(corte),
+        'desde': min(c['desde'] for c in curvas), 'hasta': _fecha(max(m['hasta'] for m in metricas.values())),
         'criterio': _criterio(ev.version, ficha),
         'mejor': ev.mejor, 'frontera': ev.frontera, 'quemadas': ev.quemadas, 'avisos': avisos,
         'referencias': {c: k.referencia(capital) for c, k in mt.COMPONENTES.items() if k.referencia is not None},
@@ -375,8 +370,8 @@ def _armar(origen: Path, lista: list | None, salida: Path) -> list:
 
 # ─── Qué falta publicar ──────────────────────────────────────────────────────────────────────────
 
-def archivos_aprendizaje(salida: Path = SALIDA, pagina: Path = PAGINA) -> dict:
-    """{ruta en el artefacto: archivo en disco} de lo que publica la sesión del loop: la página y los datos del aprendizaje."""
+def archivos_panel(salida: Path = SALIDA, pagina: Path = PAGINA) -> dict:
+    """{ruta en el artefacto: archivo en disco} de lo que publica la sesión del loop: la página y sus datos."""
     d = Path(salida) / 'datos'
     return {**{n: Path(pagina) / n for n in ARCHIVOS_PAGINA}, **{f'datos/{n}.json': d / f'{n}.json' for n in ('meta', 'hipotesis', 'curvas')}}
 
@@ -404,7 +399,7 @@ def marcar_publicado(archivos: dict, estado: Path, version: str) -> None:
 
 
 def cli(descripcion: str, construir, archivos_de, nombre_estado: str, argv=None) -> int:
-    """Línea de comandos común del panel (aprendizaje y reservado): armar, ver qué falta publicar y anotar lo publicado."""
+    """Línea de comandos del panel: armar, ver qué falta publicar y anotar lo publicado."""
     ap = argparse.ArgumentParser(description=descripcion)
     ap.add_argument('orden', nargs='?', default='construir', choices=('construir', 'pendiente', 'publicado'),
                     help='construir (por defecto): arma los datos y dice qué falta publicar; pendiente: solo lo segundo; '
@@ -450,8 +445,8 @@ def _construir(args) -> list:
 
 
 def main(argv=None) -> int:
-    return cli('Arma los datos del panel de X5 v5 (solo aprendizaje) y dice qué falta publicar.', _construir,
-               archivos_aprendizaje, 'publicacion.json', argv)
+    return cli('Arma los datos del panel de X5 v5 y dice qué falta publicar.', _construir,
+               archivos_panel, 'publicacion.json', argv)
 
 
 if __name__ == '__main__':

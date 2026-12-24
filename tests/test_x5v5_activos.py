@@ -1,5 +1,5 @@
 """
-Fichas y revisión de datos de X5 v5 (scripts/X5V5_activos.py): corte, tramo reservado, avisos y huella de los datos.
+Fichas y revisión de datos de X5 v5 (scripts/X5V5_activos.py): corte, avisos y huella de los datos. Sin tramo apartado (`[X5V5-R1]`).
 
     conda run -n revenAI python -m pytest tests -q
 """
@@ -17,7 +17,7 @@ sys.path.insert(0, str(Path(__file__).parent.parent / 'scripts'))
 
 import X5V5_activos as a  # noqa: E402
 
-HORAS = pd.date_range('2026-06-17 00:00', '2026-06-20 23:00', freq='h')   # 96 velas: 48 antes y 48 desde 2026-06-19
+HORAS = pd.date_range('2026-06-17 00:00', '2026-06-20 23:00', freq='h')   # 96 velas
 
 
 def _velas(index) -> pd.DataFrame:
@@ -44,13 +44,9 @@ def datos(tmp_path):
     return carpetas, h1, m1
 
 
-def test_ficha_de_btcusd_calza_con_el_plan():
-    f = a.ficha_de('BTCUSD')
-    corte_del_plan = pd.Timestamp('2026-12-16')
-    dias = (corte_del_plan - pd.Timestamp(f.inicio)).days + 1
-    reservados = (corte_del_plan - pd.Timestamp(f.reservado_desde)).days + 1
-    assert (dias, reservados) == (1811, 181)
-    assert reservados / dias == pytest.approx(0.10, abs=0.001)
+def test_la_ficha_ya_no_trae_un_tramo_reservado():
+    assert 'reservado_desde' not in {c.name for c in dataclasses.fields(a.Ficha)}
+    assert a.ficha_de('BTCUSD').inicio == '2022-01-01'
 
 
 def test_ficha_de_btcusd_trae_el_a_minimo_medido_contra_ticks():
@@ -62,25 +58,23 @@ def test_ficha_desconocida_avisa_cuales_hay():
         a.ficha_de('XYZ')
 
 
-def test_corte_y_reserva(datos):
+def test_corte_y_velas(datos):
     (h1, m1), _, _ = datos
     r = a.revisar('BTCUSD', h1, m1)
     assert r['corte'] == pd.Timestamp('2026-06-20 23:00')
-    assert r['reservado_desde'] == pd.Timestamp('2026-06-19')
-    assert r['ultima_aprendizaje'] == pd.Timestamp('2026-06-18 23:00')
-    assert (r['velas_aprendizaje'], r['velas_reservado']) == (48, 48)
+    assert r['velas'] == 96
+    assert 'reservado_desde' not in r and 'velas_reservado' not in r
     assert r['avisos'] == []
 
 
-def test_datos_nuevos_mueven_el_corte_sin_tocar_la_reserva(datos):
+def test_datos_nuevos_mueven_el_corte(datos):
     (c_h1, c_m1), h1, m1 = datos
     nuevas = pd.date_range('2026-06-21 00:00', '2026-06-21 05:00', freq='h')
     nuevas_m1 = pd.date_range('2026-06-21 00:00', '2026-06-21 05:59', freq='min')
     _escribir(c_h1, c_m1, pd.concat([h1, _velas(nuevas)]), pd.concat([m1, _velas(nuevas_m1)]))
     r = a.revisar('BTCUSD', c_h1, c_m1)
     assert r['corte'] == pd.Timestamp('2026-06-21 05:00')
-    assert r['reservado_desde'] == pd.Timestamp('2026-06-19') and r['velas_aprendizaje'] == 48
-    assert r['velas_reservado'] == 54
+    assert r['velas'] == 102
 
 
 def test_avisa_horas_sin_vela_en_tramos(datos):
@@ -148,7 +142,7 @@ def test_huella_igual_con_los_mismos_datos_aunque_cambie_el_orden(datos):
     assert antes['corte'] == '2026-06-20 23:00:00'
 
 
-def test_huella_datos_nuevos_mueven_el_total_no_el_aprendizaje(datos):
+def test_huella_datos_nuevos_mueven_el_total(datos):
     (c_h1, c_m1), h1, m1 = datos
     antes = a.huella_datos('BTCUSD', c_h1, c_m1)
     nuevas = pd.date_range('2026-06-21 00:00', '2026-06-21 05:00', freq='h')
@@ -156,19 +150,19 @@ def test_huella_datos_nuevos_mueven_el_total_no_el_aprendizaje(datos):
     _escribir(c_h1, c_m1, pd.concat([h1, _velas(nuevas)]), pd.concat([m1, _velas(nuevas_m1)]))
     despues = a.huella_datos('BTCUSD', c_h1, c_m1)
     for tabla in ('h1', 'm1'):
-        assert despues[tabla]['aprendizaje'] == antes[tabla]['aprendizaje']
+        assert set(despues[tabla]) == {'filas', 'desde', 'hasta', 'total'}
         assert despues[tabla]['total'] != antes[tabla]['total']
     assert despues['corte'] == '2026-06-21 05:00:00'
 
 
-def test_huella_un_cambio_en_el_aprendizaje_mueve_las_dos(datos):
+def test_huella_un_cambio_en_una_vela_vieja_mueve_la_total_de_h1_y_no_la_de_m1(datos):
     (c_h1, c_m1), h1, m1 = datos
     antes = a.huella_datos('BTCUSD', c_h1, c_m1)
     h1_nuevo = h1.copy()
-    h1_nuevo.loc[3, 'Close'] += 0.5     # 2026-06-17 03:00, antes del tramo reservado
+    h1_nuevo.loc[3, 'Close'] += 0.5     # 2026-06-17 03:00
     _escribir(c_h1, c_m1, h1_nuevo, m1)
     despues = a.huella_datos('BTCUSD', c_h1, c_m1)
-    assert despues['h1']['aprendizaje'] != antes['h1']['aprendizaje'] and despues['h1']['total'] != antes['h1']['total']
+    assert despues['h1']['total'] != antes['h1']['total']
     assert despues['m1'] == antes['m1']
 
 
@@ -177,13 +171,13 @@ def test_main_sin_datos_o_sin_ficha_sale_con_error(capsys):
     assert 'no tiene ficha' in capsys.readouterr().err
 
 
-def test_main_revisar_imprime_corte_y_reserva(datos, monkeypatch, capsys):
+def test_main_revisar_imprime_el_corte_y_las_velas(datos, monkeypatch, capsys):
     (c_h1, c_m1), _, _ = datos
     original = a.revisar
     monkeypatch.setattr(a, 'revisar', lambda activo: original(activo, c_h1, c_m1))
     assert a.main(['revisar', 'BTCUSD']) == 0
     salida = capsys.readouterr().out
-    assert '2026-06-20 23:00:00' in salida and 'reservado desde 2026-06-19' in salida and 'Sin avisos.' in salida
+    assert '2026-06-20 23:00:00' in salida and '96 velas H1 de principio a fin' in salida and 'reservado' not in salida and 'Sin avisos.' in salida
 
 
 # ─── [X5V5-F1] Alta de un activo ─────────────────────────────────────────────
@@ -194,7 +188,7 @@ import config as gc  # noqa: E402
 import X5V5_hipotesis as hip  # noqa: E402
 import X5V5_memoria as memoria  # noqa: E402
 
-H1_ALTA = pd.date_range('2025-06-02 00:00', '2026-06-20 23:00', freq='h')   # 384 días: aprende hasta el 2026-05-13 y reserva 38
+H1_ALTA = pd.date_range('2025-06-02 00:00', '2026-06-20 23:00', freq='h')   # 384 días
 M1_ALTA = pd.date_range('2026-05-01 00:00', '2026-06-20 23:59', freq='min')
 
 
@@ -264,7 +258,7 @@ def test_la_ficha_propuesta_dice_de_donde_sale_cada_numero(mundo):
     assert f.a_minimo == pytest.approx(3.0 * 0.45) and f.spread_compra_usd == pytest.approx(4.48 * 0.45, abs=0.01)
     assert (f.peso_valor, f.peso_caida, f.peso_error) == (a.FICHAS['BTCUSD'].peso_valor, a.FICHAS['BTCUSD'].peso_caida,
                                                            a.FICHAS['BTCUSD'].peso_error)
-    assert f.notas['periodo'] and (f.inicio, f.reservado_desde) == ('2025-06-02', '2026-05-14')   # los de sus datos, no los de BTCUSD
+    assert f.notas['periodo'] and f.inicio == '2025-06-02'   # el de sus datos, no el de BTCUSD
 
 
 def test_alta_no_pisa_una_ficha_existente(mundo):
@@ -513,57 +507,34 @@ def test_si_no_se_puede_borrar_la_ficha_el_deshacer_sigue_y_no_tapa_el_error_ori
     assert not (mundo.hipotesis / 'ETHUSD').exists()   # H000 y su carpeta se borraron pese al fallo anterior
 
 
-# ─── [X5V5-F3] Período de aprendizaje de cada activo: el primer 90 % de sus datos ─────────────────
+# ─── [X5V5-F3] Primera fecha de cada activo; [X5V5-R1] sin tramo apartado ────────────────────────
 
 def _h1_desde(carpeta: Path, activo: str, desde: str, hasta: str):
     carpeta.mkdir(exist_ok=True)
     _velas(pd.date_range(desde, hasta, freq='h')).to_parquet(carpeta / f'{activo}.parquet')
 
 
-def test_un_activo_con_historia_completa_usa_su_propio_90_por_ciento_y_no_el_corte_de_btcusd(tmp_path):
-    """TSLA: 1.815 días desde el primer día hábil del 2022 hasta el 2026-12-22. Reserva 182 (el 10 %, redondeado): desde el
-    2026-06-24, no desde el 2026-06-19 de BTCUSD. Cada activo es independiente."""
-    _h1_desde(tmp_path, 'TSLA', '2022-01-03', '2026-12-22 14:00')
-    assert a.periodo('TSLA', tmp_path) == ('2022-01-03', '2026-06-24')
-
-
-def test_un_activo_con_historia_corta_aprende_el_90_por_ciento_de_sus_datos_y_reserva_el_resto(tmp_path):
-    """ANT: 36 días entre el 2026-11-17 y el 2026-12-22; 10 % = 3,6 días, que se redondea a 4: reserva del 19 al 22."""
+def test_cada_activo_parte_de_su_propia_primera_vela(tmp_path):
+    """TSLA parte el primer día hábil del 2022; ANT, el 2026-11-17: cada activo es independiente."""
+    _h1_desde(tmp_path, 'TSLA', '2022-01-03 14:00', '2026-12-22 14:00')
     _h1_desde(tmp_path, 'ANT', '2026-11-17 15:00', '2026-12-22 14:00')
-    assert a.periodo('ANT', tmp_path) == ('2026-11-17', '2026-12-19')
+    assert a.inicio_de('TSLA', tmp_path) == '2022-01-03'
+    assert a.inicio_de('ANT', tmp_path) == '2026-11-17'
 
 
-@pytest.mark.parametrize('dias, reservados', [(100, 10), (36, 4), (30, 3), (5, 1), (2, 1)])
-def test_se_reserva_el_diez_por_ciento_de_los_dias_con_un_minimo_de_uno(tmp_path, dias, reservados):
-    hasta = pd.Timestamp('2026-12-22')
-    _h1_desde(tmp_path, 'ANT', str(hasta - pd.Timedelta(days=dias - 1)), str(hasta + pd.Timedelta(hours=14)))
-    inicio, reservado = a.periodo('ANT', tmp_path)
-    assert inicio == str((hasta - pd.Timedelta(days=dias - 1)).date())
-    assert (hasta - pd.Timestamp(reservado)).days + 1 == reservados
-
-
-def test_la_ficha_de_btcusd_es_el_90_por_ciento_de_sus_datos():
-    f = a.FICHAS['BTCUSD']
-    dias = (pd.Timestamp('2026-12-16') - pd.Timestamp(f.inicio)).days + 1
-    reservados = (pd.Timestamp('2026-12-16') - pd.Timestamp(f.reservado_desde)).days + 1
-    assert round(dias / 10) == reservados
-
-
-def test_el_alta_deja_el_corte_del_activo_medido_en_sus_datos_y_lo_dice(mundo):
-    """Los datos de la prueba parten el 2025-06-02 y llegan al 2026-06-20: 384 días, 38 reservados."""
+def test_el_alta_deja_el_inicio_del_activo_medido_en_sus_datos_y_lo_dice(mundo):
+    """Los datos de la prueba parten el 2025-06-02 y llegan al 2026-06-20: se prueba de principio a fin."""
     f = mundo.alta()['ficha']
-    assert (f.inicio, f.reservado_desde) == ('2025-06-02', '2026-05-14')
-    assert 'propios datos' in f.notas['periodo'] and '2026-05-13' in f.notas['periodo'] and f.reservado_desde in f.notas['periodo']
+    assert f.inicio == '2025-06-02'
+    assert 'De principio a fin' in f.notas['periodo'] and '2025-06-02' in f.notas['periodo']
+    assert 'reserv' not in f.notas['periodo'].replace('sin tramo apartado', '')
 
 
-def test_el_alta_mide_las_medidas_de_la_ficha_solo_en_el_aprendizaje_del_activo(mundo, monkeypatch):
-    visto = {}
-    original = a._medidas
-
-    def espia(activo, base, *args, **kw):
-        visto[activo] = (base.inicio, base.reservado_desde)
-        return original(activo, base, *args, **kw)
-
-    monkeypatch.setattr(a, '_medidas', espia)
-    mundo.alta()
-    assert visto['ETHUSD'] == ('2025-06-02', '2026-05-14') and visto['BTCUSD'] == (a.FICHAS['BTCUSD'].inicio, a.FICHAS['BTCUSD'].reservado_desde)
+def test_las_medidas_de_la_ficha_cuentan_las_velas_hasta_la_ultima(datos):
+    (c_h1, c_m1), h1, m1 = datos
+    base = a.FICHAS['BTCUSD']
+    antes = a._medidas('BTCUSD', base, c_h1, c_m1)
+    h1_nuevo = h1.copy()
+    h1_nuevo.loc[h1_nuevo.index[-60:], 'Close'] *= 3     # el tramo final de la historia
+    _escribir(c_h1, c_m1, h1_nuevo, m1)
+    assert a._medidas('BTCUSD', base, c_h1, c_m1)['lote'] > antes['lote']

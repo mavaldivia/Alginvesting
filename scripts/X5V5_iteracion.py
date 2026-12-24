@@ -79,7 +79,7 @@ def _contra(x: dict, base: dict | None, nombre: str) -> str | None:
 
 
 def analisis_automatico(m: dict, id_: str, mejor_antes: str | None, analisis_variantes: dict | None = None) -> tuple:
-    """(que_paso, aprendizaje) de la hipótesis `id_`, solo con lo que dice la memoria: sin abrir `reservado/` y sin interpretar
+    """(que_paso, aprendizaje) de la hipótesis `id_`, solo con lo que dice la memoria y sin interpretar
     el mecanismo. `m` es la memoria; `mejor_antes` la mejor que había antes de esta corrida."""
     e = m['hipotesis'][id_]
     x = e['corrida']['metricas']
@@ -138,7 +138,7 @@ def _panel(activo: str, destino: Path) -> list:
         return [f'Panel: no se pudo armar ({type(e).__name__}: {e}); queda con lo anterior.']
     viejos = panel.activos_conservados()
     avisos = [f'Panel: {", ".join(viejos)} muestra lo de la vuelta anterior (no se pudo armar su panel); no está al día.'] if viejos else []
-    archivos = panel.archivos_aprendizaje()
+    archivos = panel.archivos_panel()
     pend = panel.pendientes(archivos, panel.SALIDA / 'publicacion.json')
     if not pend:
         return avisos or ['Panel: al día.']

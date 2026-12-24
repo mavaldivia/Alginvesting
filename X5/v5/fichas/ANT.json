@@ -1,7 +1,6 @@
 {
   "activo": "ANT",
   "inicio": "2026-11-17",
-  "reservado_desde": "2026-12-19",
   "ticks_desde": "2026-11-17",
   "a_minimo": 1.5,
   "opera": "sesion",
@@ -30,8 +29,8 @@
     ]
   },
   "notas": {
-    "periodo": "El primer 90 % de sus propios datos: aprende desde 2026-11-17 hasta el 2026-12-18 y reserva el 10 % final, desde el 2026-12-19. Fecha fija aunque lleguen datos nuevos.",
-    "rangos": "Escalados desde BTCUSD: A × valor del lote (0.20) × rango por minuto (2.55); pérdida máxima × valor del lote × volatilidad por hora (3.12). Medido en el aprendizaje. La volatilidad por hora de un activo por sesión incluye los saltos de la apertura: revisar a mano. Desde el 2026-12-22 no son topes: son dónde mirar primero (el loop los pasa si la mejor cae en un borde; solo rige el piso `a_minimo`).",
+    "periodo": "De principio a fin: desde 2026-11-17 hasta la última vela que haya, sin tramo apartado (`[X5V5-R1]`, 2026-12-23; antes reservaba el 10 % final, desde el 2026-12-19).",
+    "rangos": "Escalados desde BTCUSD: A × valor del lote (0.20) × rango por minuto (2.55); pérdida máxima × valor del lote × volatilidad por hora (3.12). Medido en el primer 90 % de sus datos (antes de `[X5V5-R1]`). La volatilidad por hora de un activo por sesión incluye los saltos de la apertura: revisar a mano. Desde el 2026-12-22 no son topes: son dónde mirar primero (el loop los pasa si la mejor cae en un borde; solo rige el piso `a_minimo`).",
     "sesion": "Horario regular de Nueva York (9:30 a 16:00), el de `market_status.py`, con las velas H1 en UTC. El reloj `Δ` solo regenera niveles en la vela de apertura de cada día; el pre-market y la noche no cuentan. Ver `X5V5_sesion.py`.",
     "ticks_desde": "Primer día con ticks.",
     "a_minimo": "3 de BTCUSD (medido contra ticks) × 0.50, la escala de `A`. No se midió contra ticks: con ticks de este activo hay que repetir `X5V5_ticks.py medir`.",

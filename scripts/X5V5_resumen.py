@@ -6,10 +6,10 @@ Resumen persistente para el celular y regla de avisos del loop de X5 v5 (`[X5V5-
     caffeinate -i python scripts/X5V5_resumen.py --activo BTCUSD
 
 Lo corre la sesión del loop al cerrar cada iteración (tras `X5V5_memoria.py analizar`). Hace dos cosas, solo con lo que ya
-está en `memoria.json` (no abre `reservado/`):
+está en `memoria.json`:
 
   1. Reescribe `resources/x5/v5/{ACTIVO}/resumen.md` (la plantilla breve del apartado 7 del encargo: activo, estado, fecha
-     simulada alcanzada, mejor contra H000, qué se aprendió, qué sigue y si hay validación). Es el resumen que queda
+     simulada alcanzada, mejor contra H000, qué se aprendió y qué sigue). Es el resumen que queda
      accesible aunque no lleguen avisos al celular.
   2. Dice qué hay que avisar, una línea por aviso (`mejor`, `salto` o `resumen`), para que la sesión la mande con el aviso
      de Claude Code. Cada aviso sale una sola vez: lo ya avisado queda en `resumen_estado.json` y un corte o una repetición
@@ -122,14 +122,13 @@ def _resumen_md(m: dict, siguiente: str, n: int) -> str:
     mejor = m['mejor']['hipotesis'] if m['mejor'] else None
     ultimas = _analizadas(m)
     l = [f'# {activo}: resumen del loop', '',
-         f'Actualizado el {ahora}. Criterio v{m["criterio"]}, solo el tramo de aprendizaje'
+         f'Actualizado el {ahora}. Criterio v{m["criterio"]}, de principio a fin'
          + (f' (hasta {_metricas(m, mejor)["hasta"][:10]}).' if mejor else '.'), '',
          f'- Estado: {n} iteraciones cerradas, {len(m["errores"])} {"error técnico" if len(m["errores"]) == 1 else "errores técnicos"}. Sigue: {siguiente}.']
     if mejor:
         l.append(f'- Mejor: {_linea_mejor(m, mejor)}.')
     else:
         l.append('- Mejor: ninguna todavía.')
-    l.append('- Validación: sin validar en el tramo reservado (`[X5V5-D6]`).')
     if ultimas:
         u = m['hipotesis'][ultimas[-1]]
         l += ['', f'## Última iteración: {ultimas[-1]}', '', f'Qué cambió: {u["cambio"]}', '',

@@ -233,17 +233,30 @@ class Datos:
         return t['DateTime'].to_numpy(), t['Bid'].to_numpy(dtype=float)
 
     def periodos(self, desde: str | None = None, hasta: str | None = None) -> list:
-        return periodos(self.ficha, desde, hasta)
+        return periodos(self.ficha, desde, hasta, fin_de_ticks(self.activo))
 
 
-def periodos(ficha: activos.Ficha, desde: str | None = None, hasta: str | None = None) -> list:
-    """[(nombre, ini, fin)] mes a mes dentro de los ticks y antes del tramo reservado."""
+def fin_de_ticks(activo: str) -> pd.Timestamp:
+    """Primer instante después del último día con ticks de `activo`."""
+    ultimo = pd.read_parquet(gc.CARPETA_DATA_TICKS / f'{activo}.parquet', columns=['DateTime'])['DateTime'].max()
+    return ultimo.normalize() + pd.Timedelta(days=1)
+
+
+def periodos(ficha: activos.Ficha, desde: str | None = None, hasta: str | None = None,
+             fin_datos: pd.Timestamp | None = None) -> list:
+    """[(nombre, ini, fin)] mes a mes dentro de los ticks: hasta el mes de `hasta` o, sin él, hasta `fin_datos` (el día del
+    último tick, `fin_de_ticks`). No hay tramo apartado (`[X5V5-R1]`)."""
     if not desde and not ficha.ticks_desde:
         raise ValueError(f'La ficha de {ficha.activo} no tiene `ticks_desde` (el activo no tenía ticks al darlo de alta): '
                          'pon en su ficha la fecha del primer tick, o pasa `desde`')
     ini = pd.Timestamp(desde) if desde else pd.Timestamp(ficha.ticks_desde)
-    corte = pd.Timestamp(ficha.reservado_desde)
-    fin = min(pd.Timestamp(hasta) + pd.offsets.MonthBegin(1), corte) if hasta else corte
+    if hasta:
+        fin = pd.Timestamp(hasta) + pd.offsets.MonthBegin(1)
+        fin = min(fin, fin_datos) if fin_datos is not None else fin
+    elif fin_datos is not None:
+        fin = fin_datos
+    else:
+        raise ValueError('falta `hasta` o `fin_datos`: sin tramo apartado, los ticks no traen un fin propio')
     salida = []
     for mes in pd.period_range(ini, fin - pd.Timedelta(days=1), freq='M'):
         salida.append((str(mes), max(mes.start_time, ini), min(mes.end_time.ceil('D'), fin)))
@@ -341,7 +354,7 @@ def medir(activo: str, salida: Path, por_a: int = HIPOTESIS_POR_A, desde=None, h
     salida.mkdir(parents=True, exist_ok=True)
     hipotesis = familia(activo, por_a)
     trozos = [hipotesis[i:i + 4] for i in range(0, len(hipotesis), 4)]
-    tareas = [(mes, ini, fin, t) for mes, ini, fin in periodos(activos.ficha_de(activo), desde, hasta) for t in trozos]
+    tareas = [(mes, ini, fin, t) for mes, ini, fin in periodos(activos.ficha_de(activo), desde, hasta, fin_de_ticks(activo)) for t in trozos]
     print(f'{len(hipotesis)} hipótesis x {len(tareas) // len(trozos)} meses = {len(hipotesis) * len(tareas) // len(trozos)} '
           f'casos, {procesos} procesos', flush=True)
     filas, t0 = [], time.time()

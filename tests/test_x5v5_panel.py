@@ -2,8 +2,8 @@
 [X5V5-C1] Datos del panel (scripts/X5V5_panel.py).
 
 Corridas guardadas a mano (curva, eventos, corrida.json y memoria.json) con el resultado conocido: los archivos del panel
-traen las mismas cifras que `X5V5_metricas`, una curva por día sin huecos, el texto de la memoria y nada del tramo
-reservado; un componente nuevo en `COMPONENTES` aparece solo.
+traen las mismas cifras que `X5V5_metricas`, una curva por día sin huecos y el texto de la memoria, todo de principio
+a fin (`[X5V5-R1]`: no hay tramo apartado); un componente nuevo en `COMPONENTES` aparece solo.
 
     conda run -n revenAI python -m pytest tests/test_x5v5_panel.py -q
 """
@@ -42,7 +42,7 @@ def guardar(raiz: Path, hipotesis: str, valores, activo='BTCUSD', a=3.0, azar=Fa
     pd.DataFrame({'ts': ts[:1], 'evento': ['compra']}).to_parquet(carpeta / 'eventos.parquet')
     (carpeta / 'corrida.json').write_text(json.dumps({
         'activo': activo, 'partida': {'capital': 3000.0, 'nivel_riesgo': 10}, 'ts_quemado': None,
-        'datos': {'corte': '2022-03-01 00:00:00'}, 'reservado_desde': '2022-02-20',
+        'datos': {'corte': '2022-03-01 00:00:00'},
         'declaracion': {'cambio': f'cambio de {hipotesis}', 'mecanismo': 'm', 'comprobacion': 'c', 'reglas': reglas(a, azar)},
         **({'variantes': variantes} if variantes else {})}), encoding='utf-8')
     if analisis is not None:
@@ -142,18 +142,22 @@ def test_las_curvas_son_diarias_sin_huecos_y_calzan_con_la_cuenta(origen, tmp_pa
     assert max(curvas['H001']['peor_caida']) == 0 and max(curvas['H000']['peor_caida']) > 0.1
 
 
-def test_los_datos_traen_las_fechas_del_tramo_reservado_sin_abrirlo(origen, tmp_path, monkeypatch):
+def test_los_datos_traen_las_fechas_de_la_primera_a_la_ultima_vela(origen, tmp_path):
+    salida = tmp_path / 'panel'
+    pn.armar(origen, salida=salida)
+    meta = leer(salida, 'meta.json')['activos'][0]
+    assert meta['desde'] == '2022-01-01' and meta['hasta'] == '2022-02-09'
+    assert not {'reservado_desde', 'corte', 'aprendizaje_hasta'} & set(meta)
+    assert max(len(c['valor_final']) for c in leer(salida, 'curvas.json')) == 40
+
+
+def test_el_panel_no_lee_una_carpeta_reservado_aunque_quede_de_una_corrida_anterior(origen, tmp_path, monkeypatch):
     (origen / 'BTCUSD' / 'H000' / 'reservado').mkdir()
     abiertos = []
     original = pd.read_parquet
     monkeypatch.setattr(pd, 'read_parquet', lambda ruta, *a, **k: (abiertos.append(Path(ruta)), original(ruta, *a, **k))[1])
-    salida = tmp_path / 'panel'
-    pn.armar(origen, salida=salida)
+    pn.armar(origen, salida=tmp_path / 'panel')
     assert abiertos and all('reservado' not in p.parts for p in abiertos)
-    meta = leer(salida, 'meta.json')['activos'][0]
-    assert meta['reservado_desde'] == '2022-02-20' and meta['corte'] == '2022-03-01'
-    assert meta['aprendizaje_hasta'] == '2022-02-09'
-    assert max(len(c['valor_final']) for c in leer(salida, 'curvas.json')) == 40    # nada pasa del 2022-02-09
 
 
 def test_con_un_componente_nuevo_salen_su_serie_y_su_definicion(origen, tmp_path, monkeypatch):
@@ -195,7 +199,7 @@ def test_con_la_corrida_real_de_h000_calza_con_las_metricas():
     assert fila['valor_final'] == pytest.approx(m['valor_final']) and fila['peor_caida'] == pytest.approx(m['peor_caida'])
     curva = next(c for c in p['curvas'] if c['hipotesis'] == 'H000')
     assert curva['valor_final'][-1] == pytest.approx(m['valor_final'], abs=0.01)
-    assert p['meta']['aprendizaje_hasta'] == '2026-06-18' and p['meta']['reservado_desde'] == '2026-06-19'
+    assert p['meta']['hasta'] == m['hasta'].strftime('%Y-%m-%d')
 
 
 # ─── [X5V5-C2] Qué falta publicar y una corrida que no se puede leer ─────────────────────────────
@@ -238,7 +242,7 @@ def test_si_todas_las_corridas_fallan_no_escribe_nada(origen, tmp_path):
 
 def test_lo_que_no_cambio_no_se_reescribe_y_no_queda_pendiente(origen, tmp_path):
     salida, pagina = tmp_path / 'panel', pagina_de_prueba(tmp_path)
-    archivos, estado = pn.archivos_aprendizaje(salida, pagina), salida / 'publicacion.json'
+    archivos, estado = pn.archivos_panel(salida, pagina), salida / 'publicacion.json'
     pn.armar(origen, salida=salida)
     assert sorted(pn.pendientes(archivos, estado)) == sorted(archivos)     # nunca se publicó nada
     pn.marcar_publicado(archivos, estado, 'v1')
@@ -250,7 +254,7 @@ def test_lo_que_no_cambio_no_se_reescribe_y_no_queda_pendiente(origen, tmp_path)
 
 def test_una_corrida_nueva_deja_pendientes_solo_los_datos_y_la_publicacion_los_limpia(origen, tmp_path):
     salida, pagina = tmp_path / 'panel', pagina_de_prueba(tmp_path)
-    archivos, estado = pn.archivos_aprendizaje(salida, pagina), salida / 'publicacion.json'
+    archivos, estado = pn.archivos_panel(salida, pagina), salida / 'publicacion.json'
     pn.armar(origen, salida=salida)
     pn.marcar_publicado(archivos, estado, 'v1')
     guardar(origen, 'H003', 3000 + 3 * np.arange(HORAS))                   # termina otra corrida
@@ -268,7 +272,7 @@ def test_una_corrida_nueva_deja_pendientes_solo_los_datos_y_la_publicacion_los_l
 
 def test_la_pagina_cambiada_tambien_queda_pendiente(origen, tmp_path):
     salida, pagina = tmp_path / 'panel', pagina_de_prueba(tmp_path)
-    archivos, estado = pn.archivos_aprendizaje(salida, pagina), salida / 'publicacion.json'
+    archivos, estado = pn.archivos_panel(salida, pagina), salida / 'publicacion.json'
     pn.armar(origen, salida=salida)
     pn.marcar_publicado(archivos, estado, 'v1')
     (pagina / 'panel.js').write_text('otro', encoding='utf-8')

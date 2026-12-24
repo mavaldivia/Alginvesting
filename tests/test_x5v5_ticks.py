@@ -220,12 +220,15 @@ def test_la_familia_tiene_nombres_distintos_y_la_de_la_demo_por_cada_a():
     assert t.familia('BTCUSD') == fam
 
 
-def test_los_meses_de_btcusd_van_de_enero_al_18_de_junio_de_2026():
-    p = t.periodos(activos.ficha_de('BTCUSD'))
+def test_los_meses_de_btcusd_van_de_enero_al_ultimo_dia_con_ticks():
+    p = t.periodos(activos.ficha_de('BTCUSD'), fin_datos=pd.Timestamp('2026-06-19'))
     assert [x[0] for x in p] == ['2026-01', '2026-02', '2026-03', '2026-04', '2026-05', '2026-06']
     assert p[0][1] == pd.Timestamp('2026-01-01') and p[-1][2] == pd.Timestamp('2026-06-19')
     assert p[-2][2] == pd.Timestamp('2026-06-01')
     assert [x[0] for x in t.periodos(activos.ficha_de('BTCUSD'), '2026-03', '2026-04')] == ['2026-03', '2026-04']
+    assert [x[0] for x in t.periodos(activos.ficha_de('BTCUSD'), '2026-03', '2026-08', pd.Timestamp('2026-05-10'))] == ['2026-03', '2026-04', '2026-05']
+    with pytest.raises(ValueError, match='fin_datos'):
+        t.periodos(activos.ficha_de('BTCUSD'))
 
 
 # ─── Criterio del A mínimo ───────────────────────────────────────────────────────────────────────

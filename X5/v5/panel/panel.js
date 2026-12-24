@@ -1,5 +1,5 @@
 /* Panel de hipótesis de X5 v5 ([X5V5-C1]). Lee datos/meta.json, datos/hipotesis.json y datos/curvas.json
-   (los arma scripts/X5V5_panel.py). Solo el tramo de aprendizaje, salvo el grupo "Periodo validación" de la tabla y la línea punteada, que son del reservado. */
+   (los arma scripts/X5V5_panel.py). Todo va de principio a fin: no hay tramo apartado ([X5V5-R1]). */
 (function () {
   'use strict';
 
@@ -13,9 +13,8 @@
     peor_caida: 'Cuánto está la cuenta por debajo de su máximo anterior. Los 3.000 del inicio cuentan como primer máximo.',
   };
 
-  const S = { meta: null, hip: [], cur: [], res: [], val: [], valAbierto: false, activo: null, ver: new Set(), colores: new Map(), otrosAbierto: false, ficha: null, orden: { col: 'puntaje', dir: -1 }, ancho: 0 };
+  const S = { meta: null, hip: [], cur: [], activo: null, ver: new Set(), colores: new Map(), otrosAbierto: false, ficha: null, orden: { col: 'puntaje', dir: -1 }, ancho: 0 };
   let pref = leerPref();
-  let idUnico = 0;
 
   // ─── Formato ──────────────────────────────────────────────────────────────────────────────────
   function num(v, dec) {
@@ -65,16 +64,12 @@
       if (!r.ok) throw new Error(n + ' ' + r.status);
       return r.json();
     });
-    // El tramo reservado lo publica otra sesión, a pedido: si el archivo no está, el panel sigue igual.
-    const opcional = n => fetch('datos/' + n + '.json', { cache: 'no-cache' }).then(r => (r.ok ? r.json() : [])).catch(() => []);
-    const [meta, hip, cur, res, val] = await Promise.all([leer('meta'), leer('hipotesis'), leer('curvas'), opcional('reservado'), opcional('validacion')]);
-    S.meta = meta; S.hip = hip; S.cur = cur; S.res = Array.isArray(res) ? res : []; S.val = Array.isArray(val) ? val : [];
+    const [meta, hip, cur] = await Promise.all([leer('meta'), leer('hipotesis'), leer('curvas')]);
+    S.meta = meta; S.hip = hip; S.cur = cur;
   }
   const info = () => S.meta.activos.find(a => a.activo === S.activo);
   const hipsDe = () => S.hip.filter(h => h.activo === S.activo).sort((a, b) => a.hipotesis.localeCompare(b.hipotesis));
   const cursDe = () => S.cur.filter(c => c.activo === S.activo);
-  const resDe = () => S.res.filter(c => c.activo === S.activo);
-  const valDe = h => S.val.find(v => v.activo === S.activo && v.hipotesis === h.hipotesis) || null;
   const componentes = () => S.meta.componentes;
 
   const porPuesto = () => hipsDe().sort((a, b) => a.puesto - b.puesto);
@@ -99,22 +94,16 @@
     const a = info(), hs = hipsDe(), mejor = hs.find(h => h.hipotesis === a.mejor);
     let t = a.activo + ': ' + hs.length + (hs.length === 1 ? ' hipótesis corrida' : ' hipótesis corridas');
     t += mejor
-      ? '. La mejor es ' + mejor.hipotesis + ', con puntaje ' + num(mejor.puntaje, 3) + '. Termina el aprendizaje (' + a.aprendizaje_hasta +
-        ') en ' + num(mejor.valor_final, 0) + ' USD de ' + num(a.capital, 0) + ' y su peor caída es ' + pct(mejor.peor_caida, 1) + '.'
+      ? '. La mejor es ' + mejor.hipotesis + ', con puntaje ' + num(mejor.puntaje, 3) + '. Termina el ' + a.hasta +
+        ' en ' + num(mejor.valor_final, 0) + ' USD de ' + num(a.capital, 0) + ' y su peor caída es ' + pct(mejor.peor_caida, 1) + '.'
       : '. Ninguna sobrevivió: todas quemaron la cuenta.';
     document.getElementById('resumen').textContent = t;
   }
   function pintarPie() {
     const a = info(), pie = document.getElementById('pie');
     pie.replaceChildren();
-    const rs = resDe(), clave = componentes()[0].clave;
-    const hastaRes = rs.length ? fmtDia(d3.max(rs, q => d3.utcDay.offset(parseDia(q.desde), q[clave].length - 1))) : null;
     [
-      'Datos del aprendizaje hasta ' + a.aprendizaje_hasta + '. El tramo reservado parte el ' + a.reservado_desde +
-        (rs.length
-          ? ' y la línea punteada (solo de las 8 en color) llega hasta el ' + hastaRes + '. Entra también al grupo "Periodo validación" de la tabla, con la corrida guardada de cada hipótesis. Se publica aparte, y mirarla para decidir qué probar le quita su valor para validar.'
-          : ' y no se grafica ni entra a las cifras: se abre una sola vez por candidata.'),
-      S.val.some(v => v.activo === a.activo) ? 'Validación en el tramo reservado: ' + S.val.filter(v => v.activo === a.activo).map(v => v.hipotesis + ' ' + (v.validada ? 'validada' : 'no validada')).join(', ') + '. Una candidata se abre una sola vez.' : null,
+      'Datos de principio a fin: del ' + a.desde + ' al ' + a.hasta + ', sin tramo apartado.',
       'Datos armados el ' + S.meta.generado.replace('T', ' ').replace('Z', ' UTC') + '.',
       (a.avisos || []).length ? 'No se pudo leer la corrida de ' + a.avisos.map(v => v.hipotesis).join(', ') + '. Se reintenta con la siguiente.' : null,
     ].filter(Boolean).forEach(t => { const p = document.createElement('p'); p.textContent = t; pie.appendChild(p); });
@@ -210,11 +199,6 @@
   function mensaje(lienzo, texto) {
     const p = document.createElement('p'); p.className = 'vacio'; p.textContent = texto; lienzo.appendChild(p);
   }
-  function rayas(svg, id) {
-    const p = svg.append('defs').append('pattern').attr('id', id).attr('width', 7).attr('height', 7)
-      .attr('patternUnits', 'userSpaceOnUse').attr('patternTransform', 'rotate(45)');
-    p.append('line').attr('x1', 0).attr('y1', 0).attr('x2', 0).attr('y2', 7).attr('class', 'raya-reserva');
-  }
   function separar(items, minimo, tope) {
     items.sort((a, b) => a.y - b.y);
     items.forEach((it, i) => { if (i && it.y - items[i - 1].y < minimo) it.y = items[i - 1].y + minimo; });
@@ -228,11 +212,9 @@
     const m = { t: 14, r: chico ? 46 : 58, b: 28, l: chico ? 46 : 56 };
     const visibles = cursDe().filter(c => S.ver.has(c.hipotesis) && c[comp.clave]);
     if (!visibles.length) { mensaje(lienzo, 'Marca al menos una hipótesis para ver su línea.'); return; }
-    const reservadas = resDe().filter(c => S.ver.has(c.hipotesis) && enColor(c.hipotesis) && c[comp.clave]);   // el punteado es solo de las 8 en color
-    const d0 = parseDia(a.desde), d1 = parseDia(a.corte || a.aprendizaje_hasta), dRes = parseDia(a.reservado_desde);
-    const dFin = parseDia(a.aprendizaje_hasta);
+    const d0 = parseDia(a.desde), d1 = parseDia(a.hasta);
     const x = d3.scaleUtc().domain([d0, d1]).range([m.l, W - m.r]);
-    const valores = visibles.concat(reservadas).flatMap(c => c[comp.clave]).filter(v => v != null);
+    const valores = visibles.flatMap(c => c[comp.clave]).filter(v => v != null);
     const ref = (a.referencias || {})[comp.clave];
     let lo = Math.min(0, d3.min(valores)), hi = d3.max(valores);
     if (ref != null) { lo = Math.min(lo, ref); hi = Math.max(hi, ref); }
@@ -240,15 +222,10 @@
     const y = d3.scaleLinear().domain(menosEsMejor ? [0, hi] : [lo, hi]).nice()
       .range(menosEsMejor ? [m.t, H - m.b] : [H - m.b, m.t]);
     const fEje = formatoEje(comp.unidad), fFino = formatoFino(comp.unidad);
-    const pid = 'rayas' + (++idUnico);
 
     const svg = d3.select(lienzo).append('svg').attr('viewBox', '0 0 ' + W + ' ' + H).attr('role', 'img').attr('tabindex', 0)
       .attr('aria-label', comp.etiqueta + ' de ' + visibles.length + (visibles.length === 1 ? ' hipótesis' : ' hipótesis') +
-        ' entre ' + a.desde + ' y ' + a.aprendizaje_hasta + '. La tabla de abajo trae las cifras.');
-    rayas(svg, pid);
-
-    svg.append('rect').attr('class', 'reserva').attr('x', x(dRes)).attr('y', m.t).attr('width', Math.max(0, x(d1) - x(dRes))).attr('height', H - m.t - m.b);
-    svg.append('rect').attr('fill', 'url(#' + pid + ')').attr('x', x(dRes)).attr('y', m.t).attr('width', Math.max(0, x(d1) - x(dRes))).attr('height', H - m.t - m.b);
+        ' entre ' + a.desde + ' y ' + a.hasta + '. La tabla de abajo trae las cifras.');
 
     svg.append('g').attr('class', 'eje').attr('transform', 'translate(' + m.l + ',0)')
       .call(d3.axisLeft(y).ticks(5).tickSize(-(W - m.l - m.r)).tickFormat(fEje).tickPadding(8));
@@ -270,46 +247,31 @@
       svg.append('path').datum(puntos(c)).attr('fill', 'none').attr('stroke-linejoin', 'round').attr('stroke-linecap', 'round')
         .attr('stroke-width', grosor(c)).style('stroke', colorDe(c.hipotesis)).attr('d', trazo);
     });
-    reservadas.slice().sort((p, q) => grosor(p) - grosor(q)).forEach(c => {
-      svg.append('path').datum(puntos(c)).attr('fill', 'none').attr('stroke-linecap', 'round').attr('stroke-dasharray', '6 4')
-        .attr('stroke-width', grosor(c)).style('stroke', colorDe(c.hipotesis)).attr('d', trazo);
-    });
 
     const prioridad = c => (c.hipotesis === mejor ? 0 : front.has(c.hipotesis) ? 1 : 2);
     const rot = visibles.filter(c => enColor(c.hipotesis)).sort((p, q) => prioridad(p) - prioridad(q) || p.hipotesis.localeCompare(q.hipotesis)).slice(0, 4)
       .map(c => {
-        const f = reservadas.find(z => z.hipotesis === c.hipotesis) || c, v = f[comp.clave];
-        return { h: c.hipotesis, y: y(v[v.length - 1]), x: x(d3.utcDay.offset(parseDia(f.desde), v.length - 1)) };
+        const v = c[comp.clave];
+        return { h: c.hipotesis, y: y(v[v.length - 1]), x: x(d3.utcDay.offset(parseDia(c.desde), v.length - 1)) };
       });
     separar(rot, 14, H - m.b);
     rot.forEach(r => svg.append('text').attr('class', 'rotulo').attr('x', r.x + 6).attr('y', r.y + 4).text(r.h));
 
-    if (d1 > dRes) {
-      const ley = document.createElement('p'); ley.className = 'leyenda';
-      const mu = document.createElement('span'); mu.className = 'muestra-reserva'; ley.appendChild(mu);
-      ley.appendChild(document.createTextNode('Tramo reservado, desde el ' + a.reservado_desde + (reservadas.length ? ': línea punteada.' : ': sin curva ni cifras.')));
-      lienzo.appendChild(ley);
-    }
-
     // Mira y tooltip: la mira se pega al día más cercano; con teclado, flechas.
     const tip = crearTip(lienzo);
     const mira = svg.append('line').attr('class', 'mira').attr('y1', m.t).attr('y2', H - m.b).style('display', 'none');
-    const finRes = reservadas.length ? d3.max(reservadas, q => d3.utcDay.offset(parseDia(q.desde), q[comp.clave].length - 1)) : dFin;
-    const nApr = Math.round((dFin - d0) / DIA_MS), nDias = Math.round((Math.max(dFin, finRes) - d0) / DIA_MS);
+    const nDias = Math.round((d1 - d0) / DIA_MS);
     const valorDia = (h, dia) => {
-      const buscar = s => {
-        if (!s) return null;
-        const i = dia - Math.round((parseDia(s.desde) - d0) / DIA_MS), v = s[comp.clave][i];
-        return i >= 0 && v != null ? v : null;
-      };
-      const v = buscar(visibles.find(c => c.hipotesis === h));
-      return v != null ? v : buscar(reservadas.find(c => c.hipotesis === h));
+      const s = visibles.find(c => c.hipotesis === h);
+      if (!s) return null;
+      const i = dia - Math.round((parseDia(s.desde) - d0) / DIA_MS), v = s[comp.clave][i];
+      return i >= 0 && v != null ? v : null;
     };
     function ver(dia) {
       const t = d3.utcDay.offset(d0, dia);
       mira.style('display', null).attr('x1', x(t)).attr('x2', x(t));
       tip.replaceChildren();
-      const f = document.createElement('div'); f.className = 'fecha'; f.textContent = fmtDia(t) + (dia > nApr ? ' · tramo reservado' : ''); tip.appendChild(f);
+      const f = document.createElement('div'); f.className = 'fecha'; f.textContent = fmtDia(t); tip.appendChild(f);
       const filas = [];
       visibles.forEach(c => {
         const v = valorDia(c.hipotesis, dia);
@@ -329,11 +291,6 @@
       .attr('fill', 'transparent').style('touch-action', 'pan-y');
     capa.on('pointermove', ev => {
       const t = x.invert(d3.pointer(ev, svg.node())[0]);
-      if (t > dFin && !reservadas.length) {
-        mira.style('display', 'none'); tip.replaceChildren();
-        const p = document.createElement('div'); p.textContent = 'Tramo reservado: sin cifras'; tip.appendChild(p);
-        ponerTip(tip, lienzo, d3.pointer(ev, svg.node())[0], m.t + 40, W); return;
-      }
       ver(limitar(Math.round((t - d0) / DIA_MS), 0, nDias));
     }).on('pointerleave pointercancel', soltar);
     let kb = nDias;
@@ -421,7 +378,7 @@
     const comps = componentes().filter(c => cursDe().some(r => r[c.clave]));
     comps.forEach(c => {
       const nota = (c.sentido === 'max' ? 'Más arriba es mejor. ' : 'Más abajo es peor. ') + (DEFINICIONES[c.clave] || '') +
-        ' Línea gruesa: la mejor o en la frontera.' + (resDe().length ? ' Punteada: tramo reservado.' : '');
+        ' Línea gruesa: la mejor o en la frontera.';
       const t = tarjeta(c.etiqueta + ' (' + (c.unidad === 'fracción' ? '%' : c.unidad) + ')', nota.trim());
       caja.appendChild(t.seccion);
       lineas(t.lienzo, c);
@@ -465,28 +422,12 @@
       { id: 'compras', t: 'Compras', v: h => h.compras, f: h => num(h.compras, 0) },
       { id: 'costo_spread_usd', t: 'Costo de spread (USD)', v: h => h.costo_spread_usd, f: h => num(h.costo_spread_usd, 0) },
     ]);
-    return { base: base, anios: anios.map(an => ({ id: 'a' + an, g: 'Resultado por año (USD)', t: an, v: h => (h.por_anio || {})[an], f: h => num((h.por_anio || {})[an], 0), signo: true })), validacion: columnasValidacion() };
-  }
-  // Periodo validación: el tramo reservado de la corrida guardada de cada hipótesis. Cerrado muestra la ganancia; abierto,
-  // la ganancia y el drawdown máximo. La ganancia es contra el valor de la cuenta cuando parte el tramo; el drawdown, contra
-  // el máximo de toda la cuenta, sea de antes o de dentro del tramo. Sale de datos/reservado.json.
-  const GRUPO_VALIDACION = 'Periodo validación';
-  const tramoDe = h => resDe().find(r => r.hipotesis === h.hipotesis) || null;
-  function columnasValidacion() {
-    if (!resDe().length) return [];
-    const mas = v => (v > 0 ? '+' : '') + pct(v, 1);
-    const ganancia = { id: 'val_ganancia', g: GRUPO_VALIDACION, t: 'Ganancia', signo: true,
-      v: h => (tramoDe(h) ? tramoDe(h).ganancia : null),
-      f: h => (tramoDe(h) && tramoDe(h).ganancia != null ? mas(tramoDe(h).ganancia) + ' (' + num(tramoDe(h).ganancia_usd, 0) + ' USD)' : '—') };
-    const drawdown = { id: 'val_drawdown', g: GRUPO_VALIDACION, t: 'Drawdown máx.',
-      v: h => (tramoDe(h) ? tramoDe(h).drawdown_max : null),
-      f: h => (tramoDe(h) ? pct(tramoDe(h).drawdown_max, 1) : '—') };
-    return S.valAbierto ? [ganancia, drawdown] : [ganancia];
+    return { base: base, anios: anios.map(an => ({ id: 'a' + an, g: 'Resultado por año (USD)', t: an, v: h => (h.por_anio || {})[an], f: h => num((h.por_anio || {})[an], 0), signo: true })) };
   }
   function pintarTabla() {
     const caja = document.getElementById('tabla');
     caja.replaceChildren();
-    const { base, anios, validacion } = columnas(), todas = base.slice(0, 2).concat(validacion, base.slice(2), anios);   // el periodo validación va junto al puntaje, para verlo sin deslizar
+    const { base, anios } = columnas(), todas = base.concat(anios);
     const cols = todas.slice();
     const tabla = document.createElement('table');
     const cab = document.createElement('thead');
@@ -499,13 +440,7 @@
       const g = document.createElement('tr'); g.className = 'grupo';
       grupos.forEach(x => {
         const th = document.createElement('th'); th.colSpan = x.n;
-        if (x.t === GRUPO_VALIDACION) {
-          const b = document.createElement('button'); b.type = 'button'; b.className = 'abre-grupo';
-          b.textContent = x.t + (S.valAbierto ? ' ◂' : ' ▸'); b.setAttribute('aria-expanded', S.valAbierto);
-          b.title = S.valAbierto ? 'Cerrar: dejar solo la ganancia' : 'Abrir: ganancia y drawdown máximo';
-          b.onclick = () => { S.valAbierto = !S.valAbierto; pref.valAbierto = S.valAbierto; guardarPref(); pintarTabla(); };
-          th.appendChild(b);
-        } else th.textContent = x.t;
+        th.textContent = x.t;
         g.appendChild(th);
       });
       cab.appendChild(g);
@@ -561,8 +496,6 @@
     if (h.mejor) nueva('mejor', 'mejor');
     if (h.en_frontera && !h.mejor) nueva('frontera', 'frontera');
     if (h.quemada) nueva('quemada', 'quemada');
-    const v = valDe(h);
-    if (v) nueva(v.validada ? 'validada' : 'no validada', v.validada ? 'validada' : 'no-validada');
     return out;
   }
   function elegirFicha(h) {
@@ -593,7 +526,6 @@
       g.append(dt, dd); dl.appendChild(g);
     });
     wrap.appendChild(dl); wrap.appendChild(bloquePuntaje(h)); wrap.appendChild(bloqueConfiabilidad(h));
-    const bv = bloqueValidacion(h); if (bv) wrap.appendChild(bv);
     caja.appendChild(wrap);
   }
   // La cuenta del puntaje de la hipótesis ([X5V5-C6]): cada término con su peso y su F, y la suma.
@@ -619,35 +551,6 @@
       cuerpo.appendChild(tr);
     });
     t.appendChild(cuerpo); scroll.appendChild(t); caja.appendChild(scroll);
-    return caja;
-  }
-  // La validación en el tramo reservado ([X5V5-D6]): la regla, las dos cuentas y si quedó validada. Viene de datos/validacion.json.
-  const CUENTA = { venia: 'La cuenta que venía', nueva: 'Una cuenta nueva de 3.000 USD' };
-  function bloqueValidacion(h) {
-    const v = valDe(h);
-    if (!v) return null;
-    const caja = document.createElement('div'); caja.className = 'kpi';
-    const tit = document.createElement('h3'); tit.textContent = 'Validación en el tramo reservado'; caja.appendChild(tit);
-    const nota = t => { const p = document.createElement('p'); p.className = 'nota'; p.textContent = t; return p; };
-    caja.appendChild(nota((v.validada ? 'Validada' : 'No validada') + ' contra ' + v.referencia + ', con los datos hasta el ' + v.hasta + '. ' + v.regla));
-    caja.appendChild(nota('Resultado en USD: promedio de las semillas, con el mínimo y el máximo entre corchetes. Los puntajes son los del criterio vigente sobre el tramo.'));
-    const scroll = document.createElement('div'); scroll.className = 'scroll';
-    const t = document.createElement('table'), cab = document.createElement('thead'), cr = document.createElement('tr');
-    ['Cuenta', 'Puntaje ' + h.hipotesis, 'Puntaje ' + v.referencia, 'Resultado ' + h.hipotesis, 'Resultado ' + v.referencia, 'Quemadas', '¿Gana?']
-      .forEach(x => { const th = document.createElement('th'); th.scope = 'col'; th.textContent = x; cr.appendChild(th); });
-    cab.appendChild(cr); t.appendChild(cab);
-    const cuerpo = document.createElement('tbody');
-    const resultado = k => num(k.resultado_promedio, 0) + (k.n > 1 ? ' [' + num(k.resultado_min, 0) + '; ' + num(k.resultado_max, 0) + ']' : '');
-    Object.keys(CUENTA).filter(c => v.cuentas[c]).forEach(c => {
-      const x = v.cuentas[c], tr = document.createElement('tr');
-      [CUENTA[c], num(x.candidata.puntaje, 3), num(x.referencia.puntaje, 3), resultado(x.candidata), resultado(x.referencia),
-        x.candidata.quemadas + ' de ' + x.candidata.n, x.gana ? 'sí' : 'no'].forEach((y, i) => {
-        const td = document.createElement('td'); td.textContent = y; if (i === 6) td.className = x.gana ? 'pos' : 'neg'; tr.appendChild(td);
-      });
-      cuerpo.appendChild(tr);
-    });
-    t.appendChild(cuerpo); scroll.appendChild(t); caja.appendChild(scroll);
-    if (v.conteo > 1) caja.appendChild(nota('El tramo se abrió ' + v.conteo + ' veces para esta candidata: la primera cuenta como validación y las siguientes ya no son limpias.'));
     return caja;
   }
   // La confiabilidad de la combinación ganadora ([X5V5-C3]): cada número con su fórmula y su cuenta, para poder revisarla.
@@ -726,7 +629,7 @@
       return;
     }
     if (!S.meta.activos.length) { document.getElementById('resumen').textContent = 'Todavía no hay hipótesis corridas.'; return; }
-    S.valAbierto = !!pref.valAbierto; S.otrosAbierto = !!pref.otrosAbierto;
+    S.otrosAbierto = !!pref.otrosAbierto;
     elegirActivo(S.meta.activos.some(a => a.activo === pref.activo) ? pref.activo : S.meta.activos[0].activo);
     todo();
     const caja = document.getElementById('graficos');

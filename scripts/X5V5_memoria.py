@@ -13,7 +13,7 @@ corte. Un archivo por activo, `resources/x5/v5/{ACTIVO}/memoria.json` (fuera de 
 
 Qué guarda:
   - `hipotesis`: todas las que se formularon, también las malas y las quemadas. Cada una con qué cambió, su paso, las
-    métricas de su corrida (solo del tramo de aprendizaje: `reservado/` no se abre aquí, igual que en `X5V5_metricas`),
+    métricas de su corrida (de principio a fin, como las saca `X5V5_metricas`),
     el resumen de sus variantes si las tenía (con el efecto de cada decisión, cuánto pesa la semilla y la confiabilidad
     de la ganadora, de `analisis.json`)
     y su análisis.
@@ -209,7 +209,7 @@ def _resumen(m: dict) -> dict:
 
 
 def _poner_corrida(mem: dict, id_: str, carpeta: Path) -> None:
-    """Lee la corrida guardada (solo el aprendizaje) y la anota. Si la hipótesis no estaba, la crea con su declaración."""
+    """Lee la corrida guardada y la anota. Si la hipótesis no estaba, la crea con su declaración."""
     corrida = json.loads((carpeta / 'corrida.json').read_text(encoding='utf-8'))
     e = mem['hipotesis'].get(id_) or _entrada(corrida['declaracion'])
     e['corrida'] = {'registrada': _ahora(), 'huella_hipotesis': corrida['huella_hipotesis'],

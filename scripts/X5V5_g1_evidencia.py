@@ -109,20 +109,9 @@ def _foto_activo(a: str, ctx: Ctx) -> dict:
     }
 
 
-def _marcas_reservado(activos: list, ctx: Ctx) -> dict:
-    """Fecha de modificación de lo que el loop no debe tocar: lo que arma el panel del tramo reservado y las validaciones."""
-    def mtime(ruta: Path):
-        return ruta.stat().st_mtime if ruta.exists() else None
-    marcas = {f'datos/{n}': mtime(ctx.panel / 'datos' / n) for n in ('reservado.json', 'validacion.json')}
-    for a in activos:
-        archivos = [p for p in (ctx.destino / a / 'validacion').rglob('*') if p.is_file()]
-        marcas[f'{a}/validacion'] = max((p.stat().st_mtime for p in archivos), default=None)
-    return marcas
-
-
 def foto(activos: list, ctx: Ctx) -> dict:
     return {'ts': pd.Timestamp.now('UTC').strftime('%Y-%m-%dT%H:%M:%SZ'), 'git': _git(ctx, 'rev-parse', 'HEAD'),
-            'activos': {a: _foto_activo(a, ctx) for a in activos}, 'reservado': _marcas_reservado(activos, ctx)}
+            'activos': {a: _foto_activo(a, ctx) for a in activos}}
 
 
 def _nuevas(a: str, ini: dict, ahora: dict) -> list:
@@ -282,8 +271,6 @@ def _integridad(ini: dict, ahora: dict, args, ctx: Ctx) -> list:
         for carpeta in mt.corridas(a, ctx.destino, con_retiradas=True):
             corrida = _leer(carpeta / 'corrida.json')
             for nombre, huella in (corrida.get('archivos') or {}).items():
-                if nombre.startswith('reservado/'):
-                    continue
                 vistas += 1
                 ruta = carpeta / nombre
                 if not ruta.exists() or _sha(ruta) != huella:
@@ -292,15 +279,9 @@ def _integridad(ini: dict, ahora: dict, args, ctx: Ctx) -> list:
                       f'distintos: {", ".join(alteradas)}' if alteradas else f'{vistas} archivos con la misma huella que anotó su corrida')]
     movidas = [f'{a} {h}' for a in args.activos for h, s in ini['activos'][a]['corridas'].items()
                if ahora['activos'][a]['corridas'].get(h) != s]
-    tocadas = [k for k, v in ini['reservado'].items() if ahora['reservado'].get(k) != v]
-    problemas = []
-    if movidas:
-        problemas.append(f'corridas anteriores cambiadas: {", ".join(movidas)}')
-    if tocadas:
-        problemas.append(f'tocado por el loop: {", ".join(tocadas)}')
     previas = sum(len(ini['activos'][a]['corridas']) for a in args.activos)
-    pruebas.append(Prueba('G1', 'Lo anterior y el tramo reservado no cambiaron', FALLA if problemas else OK,
-                          '; '.join(problemas) if problemas else f'{previas} corridas anteriores iguales; validación y reservado sin tocar'))
+    pruebas.append(Prueba('G1', 'Lo anterior no cambió', FALLA if movidas else OK,
+                          f'corridas anteriores cambiadas: {", ".join(movidas)}' if movidas else f'{previas} corridas anteriores iguales'))
     return pruebas
 
 
@@ -347,7 +328,7 @@ def _panel_al_dia(ini: dict, ahora: dict, args, ctx: Ctx) -> list:
             problemas.append(f'{a}: el panel dice mejor {m["mejor"]} y la memoria {ahora["activos"][a]["mejor"]}')
         if m.get('avisos'):
             problemas.append(f'{a}: el panel trae avisos ({len(m["avisos"])})')
-    pendientes = pn.pendientes(pn.archivos_aprendizaje(ctx.panel), ctx.panel / 'publicacion.json')
+    pendientes = pn.pendientes(pn.archivos_panel(ctx.panel), ctx.panel / 'publicacion.json')
     if pendientes:
         problemas.append(f'sin publicar: {", ".join(pendientes)}')
     detalle = '; '.join(problemas) if problemas else 'mismas hipótesis y misma mejor que la memoria, sin avisos y todo publicado'
@@ -424,10 +405,10 @@ def _repetir(args, ctx: Ctx) -> list:
         nueva = _leer(carpeta / 'corrida.json')
     if nueva['datos'] != original['datos']:
         return [Prueba('PA2', nombre, SIN, f'los datos cambiaron desde que corrió {activo} {id_} (otra vela al final): no son comparables')]
-    sin_reservado = lambda d: {k: v for k, v in d['archivos'].items() if not k.startswith('reservado/')}   # noqa: E731
-    distintos = sorted(k for k in set(sin_reservado(original)) | set(sin_reservado(nueva)) if sin_reservado(original).get(k) != sin_reservado(nueva).get(k))
+    a, b = original['archivos'], nueva['archivos']
+    distintos = sorted(k for k in set(a) | set(b) if a.get(k) != b.get(k))
     return [Prueba('PA2', nombre, FALLA if distintos else OK,
-                   f'{activo} {id_} distinto en {", ".join(distintos)}' if distintos else f'{activo} {id_}: {len(sin_reservado(nueva))} archivos iguales al rehacer la corrida')]
+                   f'{activo} {id_} distinto en {", ".join(distintos)}' if distintos else f'{activo} {id_}: {len(b)} archivos iguales al rehacer la corrida')]
 
 
 def comprobar(ini: dict, cortes: list, ahora: dict, args, ctx: Ctx) -> list:

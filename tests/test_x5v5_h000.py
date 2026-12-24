@@ -1,7 +1,7 @@
 """
 [X5V5-B4] H_0 de BTCUSD (X5/v5/hipotesis/BTCUSD/H000.py): pasa el revisor con los parámetros de la demo y, si ya se
 corrió (resources/x5/v5/BTCUSD/H000/, fuera de git), la cuenta de la curva calza con la que se arma a mano desde las
-compras y los cierres. No abre `reservado/`.
+compras y los cierres, y llega al mismo número que `estado.json` (la cuenta entera, `[X5V5-R1]`).
 
     conda run -n revenAI python -m pytest tests/test_x5v5_h000.py -q
 """
@@ -44,3 +44,12 @@ def test_h000_cuenta_de_la_curva_calza_con_la_hecha_a_mano():
     assert ultima.saldo == pytest.approx(saldo, abs=1e-6)
     assert ultima.flotante == pytest.approx(flotante, abs=1e-6)
     assert ultima.valor == pytest.approx(saldo + flotante, abs=1e-6)
+
+
+@pytest.mark.skipif(not (CORRIDA / 'estado.json').exists(), reason='H000 de BTCUSD sigue en el formato anterior a [X5V5-R1] (sin estado.json)')
+def test_h000_la_curva_entera_llega_al_resultado_que_cierra_el_simulador():
+    import json
+    estado = json.loads((CORRIDA / 'estado.json').read_text(encoding='utf-8'))
+    curva = pd.read_parquet(CORRIDA / 'curva.parquet')
+    assert curva.valor.iloc[-1] == pytest.approx(3000.0 + estado['resultado_usd'], abs=1e-6)
+    assert estado['velas'] == len(curva)
