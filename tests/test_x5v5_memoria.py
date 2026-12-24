@@ -583,7 +583,7 @@ def test_una_quemada_no_repite_a_una_que_no_se_quemo(entorno):
     assert mem.repetidas(entorno.memoria()) == {}
 
 
-def test_retirar_las_repetidas_deja_la_razon_y_la_que_queda_sin_borrar_carpetas_ni_marcar_lecciones(entorno):
+def test_retirar_las_repetidas_deja_la_razon_borra_su_carpeta_y_no_marca_lecciones(entorno):
     con_repetidas(entorno)
     leccion = mem.agregar_leccion('BTCUSD', 'El tope de OA protege más de lo que cuesta.', 'BTCUSD H000', entorno.destino)
     assert mem.retirar_repetidas('BTCUSD', entorno.destino) == {'H000': 'H001', 'H003': 'H001'}
@@ -592,7 +592,10 @@ def test_retirar_las_repetidas_deja_la_razon_y_la_que_queda_sin_borrar_carpetas_
     assert r['repetida_de'] == 'H001' and r['razon'].startswith('repetida de H001') and 'idénticas' in r['razon']
     assert r['lecciones'] == [] and 'parecidas' in m['hipotesis']['H003']['retirada']['razon']
     assert not any('retirada' in x for x in m['lecciones'])   # lo que enseñaba H000 sigue valiendo
-    assert (entorno.destino / 'BTCUSD' / 'H000' / 'corrida.json').exists()
+    assert r['carpeta_borrada'] and not (entorno.destino / 'BTCUSD' / 'H000').exists()   # sin corrida; queda su .py y su línea
+    assert not (entorno.destino / 'BTCUSD' / 'H003').exists() and (entorno.destino / 'BTCUSD' / 'H001' / 'corrida.json').exists()
+    assert (entorno.hipotesis / 'BTCUSD' / 'H000.py').exists() and m['hipotesis']['H000']['corrida']['metricas']['valor_final']
+    assert entorno.reanudar().avisos == []   # una repetida sin carpeta no es una corrida faltante
     assert m['mejor']['hipotesis'] == 'H001'   # la mejor era H000 o H001, idénticas: queda la última
     assert mem.repetidas(m) == {}   # una segunda pasada no encuentra nada
     texto = mem.texto_estado(m, entorno.reanudar())
@@ -625,13 +628,30 @@ def test_con_solo_una_nueva_peor_que_una_parecida_se_retira_ella_y_no_las_viejas
     assert mem.repetidas(entorno.memoria(), solo='H002') == {'H002': 'H001'}   # H000 espera el visto bueno
 
 
-def test_h000_no_esta_exenta_y_reponer_la_devuelve(entorno):
+def test_h000_no_esta_exenta_y_una_repetida_sin_carpeta_no_se_repone(entorno):
     entorno.iteracion_completa('H000', -1.00, valor_final=2000.0, peor_caida=0.5)
     entorno.iteracion_completa('H001', -1.00, valor_final=2000.0, peor_caida=0.5)
     mem.retirar_repetidas('BTCUSD', entorno.destino)
     assert set(mt.retiradas('BTCUSD', entorno.destino)) == {'H000'}
-    assert mem.reponer('BTCUSD', 'H000', entorno.destino) in ('H000', 'H001')
-    assert 'retirada' not in entorno.memoria()['hipotesis']['H000']
+    with pytest.raises(ValueError, match='su carpeta de corrida se borró'):
+        mem.reponer('BTCUSD', 'H000', entorno.destino)
+    assert entorno.memoria()['hipotesis']['H000']['retirada']['repetida_de'] == 'H001'   # un error no deja nada a medias
+
+
+def test_las_carpetas_de_repetidas_ya_retiradas_que_sobran_se_borran_en_la_proxima_pasada(entorno):
+    con_repetidas(entorno)
+    m = mem.abrir('BTCUSD', entorno.destino)   # como se retiraban antes de `[X5V5-F13]`: marca, pero la carpeta queda
+    for h in ('H000', 'H003'):
+        mem._retirar(m, h, f'repetida de H001 en la forma anterior.', repetida_de='H001')
+    mem._decidir_mejor(m)
+    mem._escribir(m, entorno.destino)
+    assert mem.carpetas_de_repetidas(entorno.memoria(), 'BTCUSD', entorno.destino) == ['H000', 'H003']
+    assert mem.retirar_repetidas('BTCUSD', entorno.destino, simular=True) == {}
+    assert (entorno.destino / 'BTCUSD' / 'H000').exists()                       # simular no borra
+    assert mem.retirar_repetidas('BTCUSD', entorno.destino) == {}               # nada nuevo que retirar...
+    assert not (entorno.destino / 'BTCUSD' / 'H000').exists() and not (entorno.destino / 'BTCUSD' / 'H003').exists()
+    assert (entorno.destino / 'BTCUSD' / 'H001').exists() and (entorno.destino / 'BTCUSD' / 'H002').exists()
+    assert entorno.memoria()['hipotesis']['H003']['retirada']['carpeta_borrada'] and entorno.reanudar().avisos == []
 
 
 def test_lo_formulado_sobre_una_repetida_no_se_marca_para_reformular(entorno):

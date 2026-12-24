@@ -313,6 +313,10 @@ def test_una_corrida_anterior_borrada_por_quedar_fuera_de_las_8_no_es_una_altera
     mundo._guardar_memoria('BTCUSD')
     p = unico(mundo.estados(g1._integridad), 'anterior')
     assert p.estado == g1.OK
+    mundo.mem['BTCUSD']['hipotesis']['H000'].pop('descartada')   # una repetida retirada sin carpeta tampoco lo es
+    mundo.mem['BTCUSD']['hipotesis']['H000']['retirada'] = {'razon': 'repetida de H001', 'repetida_de': 'H001', 'carpeta_borrada': True}
+    mundo._guardar_memoria('BTCUSD')
+    assert unico(mundo.estados(g1._integridad), 'anterior').estado == g1.OK
 
 
 def test_las_actualizaciones_traen_su_hora_prevista_y_efectiva(mundo):
