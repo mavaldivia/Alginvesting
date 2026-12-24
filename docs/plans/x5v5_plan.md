@@ -234,7 +234,7 @@ Solo anotado, sin código todavía.
 
 ## 16. Pedidos del 2026-12-23 (Mauricio): evolución de un parámetro y solo las 8 mejores
 
-Anotado y planificado, sin código todavía. Van en el TO DO como `[X5V5-C8]` y `[X5V5-F13]`, después de `[X5V5-R1]`.
+Van en el TO DO como `[X5V5-C8]` y `[X5V5-F13]`, después de `[X5V5-R1]`. C8 ya está hecho y cerrado (2026-12-24); F13 sigue planificado, sin código todavía.
 
 **Gráfico de la evolución de un parámetro C1** (`[X5V5-C8]`)
 - Qué quiero: en el panel, un gráfico donde filtro un activo, una hipótesis y un parámetro de categoría 1 (C1) y veo su evolución en el tiempo. Aunque solo se pueda para las hipótesis posteriores.

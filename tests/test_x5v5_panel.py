@@ -29,7 +29,8 @@ HORAS = 24 * 40
 
 
 def reglas(a=3.0, azar=False) -> dict:
-    return {'n': {'inicial': 180}, 'a': {'inicial': a}, 'factor_b': {'inicial': 0.5}, 'perdida_max': {'inicial': 250.0},
+    return {'n': {'inicial': 180, 'regla': 'Siempre 180 niveles'}, 'a': {'inicial': a, 'regla': f'Siempre {a:g} USD'},
+            'factor_b': {'inicial': 0.5, 'regla': 'Siempre 0,5'}, 'perdida_max': {'inicial': 250.0, 'regla': 'Siempre 250 USD'},
             'delta_h': {'inicial': 168.0}, 'd': {'azar': azar, 'regla': 'Uniforme al azar' if azar else 'Grilla pareja'}}
 
 
@@ -871,3 +872,57 @@ def test_rearmar_un_activo_deja_los_parametros_del_otro(dos_activos):
 def test_los_parametros_entran_a_lo_que_se_publica(origen, tmp_path):
     salida, pagina = tmp_path / 'panel', pagina_de_prueba(tmp_path)
     assert 'datos/parametros.json' in pn.archivos_panel(salida, pagina)
+
+
+# ─── [X5V5-C9] Título del gráfico de caída ─────────────────────────────────────────────────
+
+def test_el_grafico_de_caida_tiene_su_titulo_y_los_demas_siguen_con_la_etiqueta():
+    js = (pn.PAGINA / 'panel.js').read_text(encoding='utf-8')
+    assert "peor_caida: 'DrawDown (Caída desde el máximo)'" in js
+    assert "tarjeta((TITULOS[c.clave] || c.etiqueta) + ' (' + (c.unidad === 'fracción' ? '%' : c.unidad) + ')'" in js
+    assert mt.COMPONENTES['peor_caida'].etiqueta == 'Caída desde el máximo', 'el plano y la tabla siguen con la etiqueta de COMPONENTES'
+
+
+# ─── [X5V5-C10] Parámetros C1 en la ficha ──────────────────────────────────────────────────
+
+def _fila_hipotesis(salida: Path, hipotesis: str, activo='BTCUSD') -> dict:
+    return next(h for h in leer(salida, 'hipotesis.json') if h['activo'] == activo and h['hipotesis'] == hipotesis)
+
+
+def test_la_ficha_trae_los_seis_parametros_con_su_valor_y_su_regla(tmp_path):
+    t = np.arange(HORAS)
+    guardar(tmp_path, 'H000', 3000 + t, partida={'tope': 0.85}, a=6.0)
+    pn.armar(tmp_path, salida=tmp_path / 'panel')
+    filas = _fila_hipotesis(tmp_path / 'panel', 'H000')['parametros_c1']
+    assert [f['clave'] for f in filas] == ['a', 'factor_b', 'perdida_max', 'tope', 'n', 'cupo_oa']
+    por_clave = {f['clave']: f for f in filas}
+    assert (por_clave['a']['valor'], por_clave['a']['regla']) == (6.0, 'Siempre 6 USD')
+    assert (por_clave['factor_b']['valor'], por_clave['factor_b']['regla']) == (0.5, 'Siempre 0,5')
+    assert (por_clave['perdida_max']['valor'], por_clave['perdida_max']['regla']) == (250.0, 'Siempre 250 USD')
+    assert (por_clave['n']['valor'], por_clave['n']['regla']) == (180, 'Siempre 180 niveles')
+    assert (por_clave['tope']['valor'], por_clave['tope']['regla']) == (0.85, 'Nivel de riesgo 10: tope 0,85 de la cuenta')
+    primero = _fila_parametros(tmp_path / 'panel', 'H000')['series']['cupo_oa'][0][1]
+    assert por_clave['cupo_oa']['valor'] == primero == np.floor(0.85 * 3000 / 250.0)
+    assert por_clave['cupo_oa']['regla'] == 'piso(tope × valor de la cuenta / PERDIDA_MAX)'
+
+
+def test_una_hipotesis_con_variantes_muestra_los_valores_de_su_combinacion_ganadora(tmp_path):
+    ganadora = {'n': 180, 'a': 12.0, 'factor_b': 0.5, 'perdida_max': 60.0, 'delta_h': 168.0, 'd': None}
+    guardar(tmp_path, 'H000', 3000 + np.arange(HORAS), a=3.0, partida={'tope': 0.85},
+            variantes={'semillas_por_combinacion': 1, 'opciones': ganadora, 'puntaje_promedio': 0.5})
+    pn.armar(tmp_path, salida=tmp_path / 'panel')
+    por_clave = {f['clave']: f for f in _fila_hipotesis(tmp_path / 'panel', 'H000')['parametros_c1']}
+    assert por_clave['a']['valor'] == 12.0 and por_clave['perdida_max']['valor'] == 60.0
+
+
+def test_sin_tope_conocido_la_fila_del_tope_queda_sin_valor(origen, tmp_path):
+    pn.armar(origen, salida=tmp_path / 'panel')
+    por_clave = {f['clave']: f for f in _fila_hipotesis(tmp_path / 'panel', 'H000')['parametros_c1']}
+    assert por_clave['tope'] == {'clave': 'tope', 'valor': None, 'regla': 'Nivel de riesgo 10'}
+    assert por_clave['cupo_oa']['valor'] is None
+
+
+def test_la_pagina_pinta_el_bloque_de_parametros_al_final_de_la_ficha():
+    js = (pn.PAGINA / 'panel.js').read_text(encoding='utf-8')
+    assert 'wrap.appendChild(bloqueConfiabilidad(h)); wrap.appendChild(bloqueParametros(h));' in js
+    assert "tit.textContent = 'Parámetros C1'" in js

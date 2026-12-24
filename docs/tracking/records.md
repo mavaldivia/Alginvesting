@@ -3614,3 +3614,13 @@ Claude: creó `[X5V5-C9]` para el título, sin mezclarlo con C8. Reescribió F12
 Mauricio: preguntó si los C1 no varían porque las primeras hipótesis son estables y luego viene el dinamismo, y pidió que el loop explore C1 dinámicos con el estado (precios, drawdown, X2, X3), "inteligencia ahí siempre". Pidió además una descripción de cada parámetro C1 por hipótesis, visible en la ficha del panel, anotada en los to dos.
 Claude: respondió con los datos (ninguna hipótesis mueve A, factor_B ni el tope; PERDIDA_MAX se movió en 24 de 118: 23 en ETHUSD y H031 en BTCUSD) y que no había un orden escrito "primero estático". Dejó la instrucción en la skill `x5v5-loop`, en el plan y en memoria, y creó `[X5V5-C10]` (descripción de cada C1 en la ficha; las `regla` de cinco parámetros ya existen). C8 queda abierto solo por el visto bueno de Mauricio y la confirmación de que OA_max es el cupo del motor.
 (Cierre: 2026-12-24 00:34)
+
+## SECCIÓN 451
+Mauricio: `/todos main` y eligió `[X5V5-C8]`, que ya tenía lo de Claude hecho y solo esperaba su visto bueno. Miró el gráfico en el panel y dijo que lo veía bien.
+Claude: verificó las dependencias (C5 y R1 cerradas), le mostró las labores y lo que quedaba por confirmar (la distribución de `N` y `Δ` quedó fuera; `OA_max` es el cupo del motor). Cerró C8: lo pasó a `done.md` y ajustó las líneas de resumen de `todos.md` y la nota del plan.
+Mauricio: siguió con `[X5V5-C9]` (título del gráfico de caída como "DrawDown (Caída desde el máximo) (%)").
+Claude: sumó el mapa `TITULOS` en `panel.js` (la tarjeta de líneas lo usa antes que la etiqueta de `COMPONENTES`; el plano, la tabla y los ejes siguen igual), con una prueba, y actualizó el panel (versión `1798083574-d142`). Mauricio lo vio y quedó bien; C9 pasó a `done.md`.
+Mauricio: siguió con `[X5V5-C10]` (descripción de cada parámetro C1 en la ficha).
+Claude: `X5V5_panel.py` suma `parametros_c1` a `hipotesis.json` (seis filas: A, factor_B, PERDIDA_MAX, tope, N y OA_max, con su valor y cómo se decide; A, factor_B, PERDIDA_MAX y N toman la `regla` declarada, el tope se arma con el nivel de riesgo y OA_max con la fórmula del motor) y `panel.js` lo muestra al final de la ficha. Las 118 hipótesis traen las seis filas; lo revisó en local con el navegador (BTCUSD H055 y ETHUSD H022, sin errores de consola) y actualizó el panel (versión `1798083774-6c38`). Mauricio dijo que era lo que esperaba; C10 pasó a `done.md`.
+Claude: F13 es el siguiente de la sección pero espera a F12 (retirar las repetidas), que no tiene dependencias abiertas; se lo propuso a Mauricio. Mauricio cerró con `/guardar`.
+(Cierre: 2026-12-24 00:44)

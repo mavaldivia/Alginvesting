@@ -13,6 +13,11 @@
     peor_caida: 'Cuánto está la cuenta por debajo de su máximo anterior. Los 3.000 del inicio cuentan como primer máximo.',
   };
 
+  // Título propio de la tarjeta de líneas (Mauricio, 2026-12-24); el plano, la tabla y los ejes siguen con la etiqueta de COMPONENTES.
+  const TITULOS = {
+    peor_caida: 'DrawDown (Caída desde el máximo)',
+  };
+
   const S = { meta: null, hip: [], cur: [], par: [], param: null, activo: null, ver: new Set(), colores: new Map(), otrosAbierto: false, ficha: null, orden: { col: 'puntaje', dir: -1 }, ancho: 0 };
   let pref = leerPref();
 
@@ -509,7 +514,7 @@
     comps.forEach(c => {
       const nota = (c.sentido === 'max' ? 'Más arriba es mejor. ' : 'Más abajo es peor. ') + (DEFINICIONES[c.clave] || '') +
         ' Línea gruesa: la mejor o en la frontera.';
-      const t = tarjeta(c.etiqueta + ' (' + (c.unidad === 'fracción' ? '%' : c.unidad) + ')', nota.trim());
+      const t = tarjeta((TITULOS[c.clave] || c.etiqueta) + ' (' + (c.unidad === 'fracción' ? '%' : c.unidad) + ')', nota.trim());
       caja.appendChild(t.seccion);
       lineas(t.lienzo, c);
     });
@@ -656,7 +661,7 @@
       const dd = document.createElement('dd'); dd.textContent = par[1] || '—';
       g.append(dt, dd); dl.appendChild(g);
     });
-    wrap.appendChild(dl); wrap.appendChild(bloquePuntaje(h)); wrap.appendChild(bloqueConfiabilidad(h));
+    wrap.appendChild(dl); wrap.appendChild(bloquePuntaje(h)); wrap.appendChild(bloqueConfiabilidad(h)); wrap.appendChild(bloqueParametros(h));
     caja.appendChild(wrap);
   }
   // La cuenta del puntaje de la hipótesis ([X5V5-C6]): cada término con su peso y su F, y la suma.
@@ -744,6 +749,31 @@
           ', desvío ' + d3(a.desvio) + ', EE ' + d3(a.ee) + ', ' + a.n + ' semillas, confiabilidad ' + pct(a.confiabilidad, 0) + '.') +
         ' Cada hipótesis tiene su propio promedio: las semillas no se juntan.'));
     });
+    return caja;
+  }
+
+  // Los seis parámetros C1 de la hipótesis ([X5V5-C10]): su valor al partir y cómo los decide. Nombre y unidad salen de PARAMETROS.
+  const SUFIJO_PARAMETRO = { a: ' USD', perdida_max: ' USD', tope: ' de la cuenta', n: ' niveles', cupo_oa: ' OA' };
+  function bloqueParametros(h) {
+    const caja = document.createElement('div'); caja.className = 'kpi';
+    const tit = document.createElement('h3'); tit.textContent = 'Parámetros C1'; caja.appendChild(tit);
+    const nota = t => { const p = document.createElement('p'); p.className = 'nota'; p.textContent = t; return p; };
+    if (!h.parametros_c1) { caja.appendChild(nota('Sin el detalle de los parámetros: se arma con la próxima corrida del panel.')); return caja; }
+    caja.appendChild(nota('Valor con que parte la corrida (el de la combinación ganadora, si hubo variantes) y cómo lo decide la hipótesis; ' +
+      'lo que cambia con el estado lo dice la descripción.'));
+    const scroll = document.createElement('div'); scroll.className = 'scroll';
+    const tabla = document.createElement('table'), cab = document.createElement('thead'), cr = document.createElement('tr');
+    ['Parámetro', 'Valor', 'Cómo se decide'].forEach(x => { const th = document.createElement('th'); th.scope = 'col'; th.textContent = x; cr.appendChild(th); });
+    cab.appendChild(cr); tabla.appendChild(cab);
+    const cuerpo = document.createElement('tbody');
+    h.parametros_c1.forEach(f => {
+      const p = PARAMETROS.find(q => q.clave === f.clave);
+      const valor = f.valor == null ? '—' : num(f.valor, 2).replace(/,00$/, '').replace(/(,\d)0$/, '$1') + (SUFIJO_PARAMETRO[f.clave] || '');
+      const tr = document.createElement('tr');
+      [p ? p.nombre : f.clave, valor, f.regla || '—'].forEach((x, i) => { const td = document.createElement('td'); td.textContent = x; if (i === 1) td.className = 'da'; tr.appendChild(td); });
+      cuerpo.appendChild(tr);
+    });
+    tabla.appendChild(cuerpo); scroll.appendChild(tabla); caja.appendChild(scroll);
     return caja;
   }
 

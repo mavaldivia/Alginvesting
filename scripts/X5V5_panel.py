@@ -215,6 +215,26 @@ def _parametros(activo: str, hipotesis: str, corrida: dict, curva: pd.DataFrame,
             'declarado': declarado, 'calculado': calculado}
 
 
+def _coma(x: float) -> str:
+    return f'{x:g}'.replace('.', ',')
+
+
+def _parametros_c1(corrida: dict, fila_parametros: dict) -> list:
+    """Los seis parámetros C1 de la ficha de una hipótesis (`[X5V5-C10]`): `[{clave, valor, regla}]` en el orden A, factor_B,
+    PERDIDA_MAX, tope, N y OA_max. `valor` es con el que parte la corrida (en la combinación ganadora, si hubo variantes) y
+    `regla` cómo lo decide la hipótesis: la que ella declara para A, factor_B, PERDIDA_MAX y N; el tope y OA_max no la
+    traen y su texto se arma con el nivel de riesgo y con la fórmula del motor. La página pone nombre y unidad."""
+    reglas, valores = corrida['declaracion']['reglas'], _combinacion(corrida)['valores']
+    nivel, tope = corrida['partida']['nivel_riesgo'], corrida['partida'].get('tope')
+    cupo = fila_parametros['series'].get('cupo_oa')
+    return [
+        *({'clave': k, 'valor': valores[k], 'regla': reglas[k].get('regla')} for k in ('a', 'factor_b', 'perdida_max')),
+        {'clave': 'tope', 'valor': tope, 'regla': f'Nivel de riesgo {nivel}' + ('' if tope is None else f': tope {_coma(tope)} de la cuenta')},
+        {'clave': 'n', 'valor': valores['n'], 'regla': reglas['n'].get('regla')},
+        {'clave': 'cupo_oa', 'valor': cupo[0][1] if cupo else None, 'regla': 'piso(tope × valor de la cuenta / PERDIDA_MAX)'},
+    ]
+
+
 def _leer_actualizaciones(carpeta: Path) -> pd.DataFrame | None:
     ruta = carpeta / 'actualizaciones.parquet'
     return pd.read_parquet(ruta, columns=['ts_efectiva', 'n_niveles']) if ruta.exists() else None
@@ -301,6 +321,7 @@ def armar_activo(activo: str, origen: Path = gc.CARPETA_X5_V5, colores_previos: 
         analisis = mem.get('analisis') or {}
         declarado = corrida.get('declaracion', {})
         analisis_corrida, combinacion = _analisis(c), _combinacion(corrida)
+        fila_parametros = _parametros(activo, h, corrida, curva, _leer_actualizaciones(c))
         hipotesis.append({
             'activo': activo, 'hipotesis': h, **m, 'aportes': _aportes(m, ficha),
             'mejor': h == ev.mejor, 'en_frontera': h in ev.frontera, 'puesto': orden.index(h) + 1, 'color': colores.get(h),
@@ -310,13 +331,14 @@ def armar_activo(activo: str, origen: Path = gc.CARPETA_X5_V5, colores_previos: 
             'compara_con': mem.get('compara_con'), 'paso': mem.get('paso'),
             'que_paso': analisis.get('que_paso'), 'aprendizaje': analisis.get('aprendizaje'), 'sigue': analisis.get('sigue'),
             'confiabilidad': _confiabilidad(analisis_corrida, previas, combinacion),
+            'parametros_c1': _parametros_c1(corrida, fila_parametros),
         })
         previas.append((h, combinacion, _resumen_previo(analisis_corrida, m['puntaje'])))
         series = {clave: _serie_diaria(k, curva, capital) for clave, k in mt.COMPONENTES.items() if k.serie is not None}
         inicio = min(s.index[0] for s in series.values())
         curvas.append({'activo': activo, 'hipotesis': h, 'desde': _fecha(inicio),
                        **{clave: _lista(clave, s, inicio) for clave, s in series.items()}})
-        parametros.append(_parametros(activo, h, corrida, curva, _leer_actualizaciones(c)))
+        parametros.append(fila_parametros)
     meta = {
         'activo': activo, 'capital': capital,
         'desde': min(c['desde'] for c in curvas), 'hasta': _fecha(max(m['hasta'] for m in metricas.values())),
