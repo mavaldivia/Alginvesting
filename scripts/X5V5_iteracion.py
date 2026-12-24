@@ -102,6 +102,11 @@ def analisis_automatico(m: dict, id_: str, mejor_antes: str | None, analisis_var
                                                            for a, v in sorted(x['por_anio'].items())) + '.')
     if analisis_variantes:
         partes.append('Variantes: ' + corr.resumen_analisis(analisis_variantes).replace('\n', ' '))
+    cortada = mem.pendientes_de(e)
+    if cortada:   # `[X5V5-R5]`: lo anota el sistema solo; la hipótesis siguiente lo ve en la memoria
+        partes.append(f'Cortada por el tope de tiempo: corrieron {rs._num(cortada["hechas"])} de {rs._num(cortada["programadas"])} '
+                      f'backtestings ({rs._num(cortada["completas"])} de {rs._num(cortada["combinaciones"])} combinaciones completas); '
+                      f'lo que faltó está en {cortada["archivo"]}.')
 
     actual = m['mejor']['hipotesis'] if m['mejor'] else None
     if actual == id_ and mejor_antes != id_:

@@ -626,6 +626,16 @@ def test_el_rango_de_corridas_sale_del_tiempo_de_cada_activo():
     assert round(h.horas_estimadas('ETHUSD', 500), 2) == 1.6
 
 
+@pytest.mark.parametrize('activo', ['BTCUSD', 'ETHUSD', 'NVDA', 'MSFT', 'ANT', 'SIN_MEDIR'])
+def test_el_plazo_para_lanzar_deja_correr_todo_lo_que_cabe_en_2_horas(activo):
+    """`[X5V5-R5]`: una hipótesis del tamaño máximo lanza su última ronda antes del plazo; el tope solo corta a una más lenta
+    de lo medido."""
+    seg = h.activos.seg_backtesting(activo)
+    rondas = math.ceil(h.corridas_que_caben(activo) / h.PROCESOS)
+    assert (rondas - 1) * seg <= h.segundos_para_lanzar(activo) < rondas * seg
+    assert h.segundos_para_lanzar('BTCUSD') == 7200 - 180
+
+
 def test_una_hipotesis_nueva_corre_al_menos_500_backtestings(carpeta, con_rango):
     escribir(carpeta, declaracion=hipotesis_de(12), politica=POLITICA_P)
     assert any('12 corridas; el mínimo es 500' in p and 'amplitud' in p and 'profundidad' in p for p in problemas(carpeta))

@@ -29,6 +29,7 @@ Reglas fijas, sea cual sea la forma:
 import math
 from bisect import bisect_left
 from collections import Counter
+from functools import lru_cache
 from typing import Callable, NamedTuple, Sequence
 
 import numpy as np
@@ -89,19 +90,31 @@ class Niveles(NamedTuple):
     repetidos: int      # niveles que cayeron en un tick ya usado (no se guardan dos veces)
 
 
-def _cuantiles(u: np.ndarray, forma: Forma, desde: float, hasta: float) -> np.ndarray:
+@lru_cache(maxsize=8)
+def _rejilla(desde: float, hasta: float) -> tuple:
+    """(precios, pasos entre precios) de la integración. Solo cambian cuando cambia el rango visto, que es pocas veces, y no cada
+    vez que se regenera (`[X5V5-R6]`). Son de solo lectura: se comparten entre llamadas."""
     p = np.linspace(desde, hasta, PUNTOS)
+    dp = np.diff(p)
+    p.flags.writeable = dp.flags.writeable = False
+    return p, dp
+
+
+def _cuantiles(u: np.ndarray, forma: Forma, desde: float, hasta: float) -> np.ndarray:
+    p, dp = _rejilla(desde, hasta)
     w = np.asarray(forma(p), dtype=float)
     if w.shape != p.shape or not np.all(np.isfinite(w)) or np.any(w < 0):
         raise ValueError('la forma debe devolver un peso finito y no negativo por precio')
-    cdf = np.concatenate(([0.0], np.cumsum((w[1:] + w[:-1]) / 2 * np.diff(p))))
+    cdf = np.concatenate(([0.0], np.cumsum((w[1:] + w[:-1]) / 2 * dp)))
     if not cdf[-1] > 0:
         raise ValueError('la forma no deja peso entre el mínimo y el máximo')
     cdf /= cdf[-1]
     # Solo los tramos donde el peso acumulado avanza: los extremos del reparto caen donde empieza y termina la forma
     # (no en el borde del rango), y un hueco entre dos tramos no recibe niveles.
     sube = np.flatnonzero(np.diff(cdf) > 0)
-    usar = np.unique(np.concatenate((sube, sube + 1)))
+    usar = np.zeros(PUNTOS, dtype=bool)   # los índices de `sube` y los siguientes, sin repetir y en orden (lo que daba `np.unique`)
+    usar[sube] = True
+    usar[sube + 1] = True
     return np.interp(u, cdf[usar], p[usar])
 
 
@@ -114,6 +127,33 @@ def _quitar_por_oa(objetivo: list, oa: Sequence[float]) -> list:
         cerca = [j for j in (i - 1, i) if 0 <= j < len(objetivo)]
         objetivo.pop(min(cerca, key=lambda j: abs(objetivo[j] - o)))
     return objetivo
+
+
+def _reparto(n: int, modo: str, semilla, forma: Forma, k_ini: int, k_fin: int, desde: float, hasta: float,
+             tick: float) -> tuple:
+    """(niveles ordenados sin contar las OA, cuántos cayeron en un tick ya usado)."""
+    if modo == 'azar':
+        u = np.sort(np.random.default_rng(semilla).uniform(0.0, 1.0, n))
+    else:
+        u = np.linspace(0.0, 1.0, n) if n > 1 else np.array([0.5])
+    if k_ini == k_fin:
+        q = np.full(n, desde)
+    elif forma is uniforme:
+        q = desde + u * (hasta - desde)   # mismo resultado que `_cuantiles`, sin integrar
+    else:
+        q = _cuantiles(u, forma, desde, hasta)
+
+    k = np.clip(np.rint(q / tick), k_ini, k_fin)
+    objetivo = sorted({round(x * tick, 10) for x in k.tolist()})
+    return objetivo, n - len(objetivo)
+
+
+@lru_cache(maxsize=64)
+def _reparto_uniforme(n: int, modo: str, semilla, k_ini: int, k_fin: int, desde: float, hasta: float, tick: float) -> tuple:
+    """`_reparto` con la forma uniforme, que no depende de nada más que de estos números: una grilla que se regenera con el mismo
+    rango sale igual cada vez, y se calcula una sola (`[X5V5-R6]`). Devuelve una tupla: quien la use la copia."""
+    objetivo, repetidos = _reparto(n, modo, semilla, uniforme, k_ini, k_fin, desde, hasta, tick)
+    return tuple(objetivo), repetidos
 
 
 def generar(n: int, minimo: float, maximo: float, *, forma: Forma = uniforme, modo: str = 'regular', semilla=None,
@@ -131,20 +171,11 @@ def generar(n: int, minimo: float, maximo: float, *, forma: Forma = uniforme, mo
         raise ValueError(f'entre {minimo} y {maximo} no hay ningún múltiplo de {tick}')
     desde, hasta = round(k_ini * tick, 10), round(k_fin * tick, 10)
 
-    if modo == 'azar':
-        u = np.sort(np.random.default_rng(semilla).uniform(0.0, 1.0, n))
+    if forma is uniforme and isinstance(semilla, (int, np.integer, type(None))):   # una semilla en lista no es hashable: sin caché
+        objetivo, repetidos = _reparto_uniforme(n, modo, semilla, k_ini, k_fin, desde, hasta, tick)
+        objetivo = list(objetivo)
     else:
-        u = np.linspace(0.0, 1.0, n) if n > 1 else np.array([0.5])
-    if k_ini == k_fin:
-        q = np.full(n, desde)
-    elif forma is uniforme:
-        q = desde + u * (hasta - desde)   # mismo resultado que `_cuantiles`, sin integrar
-    else:
-        q = _cuantiles(u, forma, desde, hasta)
-
-    k = np.clip(np.rint(q / tick), k_ini, k_fin)
-    objetivo = sorted({round(float(x) * tick, 10) for x in k})
-    repetidos = n - len(objetivo)
+        objetivo, repetidos = _reparto(n, modo, semilla, forma, k_ini, k_fin, desde, hasta, tick)
     oa = [round(float(o), 10) for o in oa]
     objetivo = _quitar_por_oa(objetivo, oa)
     niveles = tuple(sorted(set(objetivo) | set(oa)))

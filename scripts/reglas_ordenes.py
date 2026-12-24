@@ -12,6 +12,7 @@ Orden de un ciclo, por activo y con el mercado abierto: `decidir_ordenes`, `nuev
 """
 
 import math
+from bisect import bisect_left
 from typing import NamedTuple
 
 
@@ -30,14 +31,27 @@ def distancia_ok(soporte: float, precio: float, a: float, min_lotaje: float, uni
 
 
 def decidir_ordenes(soportes, oe, oa, precio: float, a: float, min_lotaje: float, units: float, max_oe: int,
-                    pausa: bool = False, bloqueados=(), cupo: int | None = None) -> Decision:
+                    pausa: bool = False, bloqueados=(), cupo: int | None = None, lista: frozenset | None = None) -> Decision:
     """Qué OE poner y cancelar ahora.
 
     `soportes`: lista vigente ya normalizada. `oe`/`oa`: soportes que hoy son OE y OA. `max_oe`: N del activo.
     `pausa`: alguna OA cumple `pausa_por_stop`. `bloqueados`: soportes que no se pueden poner por ahora.
-    `cupo`: tope de OA (`cupo_oa`); None = sin tope, como X1."""
+    `cupo`: tope de OA (`cupo_oa`); None = sin tope, como X1.
+    `lista` (`[X5V5-R6]`, solo una ayuda de velocidad del simulador): `set(soportes)` ya armado. Quien la pasa garantiza que
+    `soportes` viene ordenada de menor a mayor y sin repetidos, como la deja `normalizar_soportes`; con eso la decisión usa
+    una búsqueda binaria en vez de revisar todos los niveles. El resultado es el mismo (`tests/test_reglas_ordenes.py`)."""
     if cupo is not None and len(oa) >= cupo:
         return Decision(cancelar=tuple(oe))
+
+    if lista is not None and not (set(oe) - lista):
+        # Sin salientes la decisión es: poner los niveles libres a distancia A (los que cumplen `distancia_ok` son un tramo
+        # del principio de la lista, porque la condición solo se hace más difícil al subir el nivel) y cancelar el exceso.
+        ocupados = set(oe) | set(oa)
+        hasta = bisect_left(soportes, True, key=lambda s: not distancia_ok(s, precio, a, min_lotaje, units))
+        poner = sorted(set(soportes[:hasta]) - ocupados - set(bloqueados), reverse=True)
+        exceso = len(oe) - max_oe
+        cancelar = sorted(oe)[:exceso] if exceso > 0 and not pausa else ()
+        return Decision(tuple(poner), tuple(cancelar))
 
     lista = set(soportes)
     ocupados = set(oe) | set(oa)
@@ -69,6 +83,8 @@ def limitar_oe(d: Decision, oe, limite: int) -> Decision:
     que sobran son las más lejanas del precio (las de soporte más bajo). Una OE puesta que sobra se cancela; una que iba a
     ponerse no se pone y el soporte sigue en O0. Es la misma regla de X1 ante el límite de órdenes de la cuenta
     (`oe_a_liberar`: sale la más lejana y, si la nueva es la más lejana, la nueva se queda en O0), vista de una vez."""
+    if len(oe) + len(d.poner) <= limite:   # `quedan` no puede ser mayor que esto: no hay exceso
+        return d
     quedan = (set(oe) - set(d.cancelar)) | set(d.poner)
     exceso = len(quedan) - limite
     if exceso <= 0:
@@ -77,28 +93,47 @@ def limitar_oe(d: Decision, oe, limite: int) -> Decision:
     return Decision(tuple(s for s in d.poner if s not in sobran), tuple(sorted(set(d.cancelar) | (sobran & set(oe)))))
 
 
+def constantes_stop(volumen: float, a: float, b: float, min_lotaje: float, units: float) -> tuple:
+    """Lo de `nuevo_stop` que no depende del precio ni de la OA (`[X5V5-R6]`): (k, L, a_m). El trailing deja el stop en
+    `precio - k` y una OA sin stop lo abre cuando `(precio - precio_apertura) * L >= a_m`. El simulador lo calcula una vez por
+    cada valor de `A` y `B`, y no una vez por OA y por vela."""
+    m = volumen / min_lotaje
+    L = volumen * units
+    return b * m / L, L, a * m
+
+
 def nuevo_stop(precio: float, precio_apertura: float, stop: float, volumen: float, a: float, b: float,
                min_lotaje: float, units: float) -> float | None:
     """Trailing stop de una OA (`stop` = 0 es sin stop). Retorna el stop a enviar, o None si no cambia."""
-    m = volumen / min_lotaje
-    L = volumen * units
-    candidato = precio - b * m / L
+    k, L, a_m = constantes_stop(volumen, a, b, min_lotaje, units)
+    candidato = precio - k
     if stop == 0:
-        if (precio - precio_apertura) * L < a * m:
+        if (precio - precio_apertura) * L < a_m:
             return None
     elif candidato <= stop:
         return None
     return float(round(candidato, 2))
 
 
+def umbral_perdida_max(volumen: float, perdida_max: float, min_lotaje: float, units: float) -> tuple:
+    """(L, tope) de `perdida_max_alcanzada`: la pérdida es `(precio_apertura - precio) * L` y se alcanza al pasar `tope`."""
+    return volumen * units, perdida_max * (volumen / min_lotaje)
+
+
 def perdida_max_alcanzada(precio: float, precio_apertura: float, volumen: float, perdida_max: float,
                           min_lotaje: float, units: float) -> bool:
-    return (precio_apertura - precio) * (volumen * units) > perdida_max * (volumen / min_lotaje)
+    L, tope = umbral_perdida_max(volumen, perdida_max, min_lotaje, units)
+    return (precio_apertura - precio) * L > tope
+
+
+def umbral_pausa(b: float, min_lotaje: float, units: float) -> float:
+    """Distancia en precio sobre el stop desde la cual una OA con trailing stop pausa los reemplazos (B/2)."""
+    return b / (min_lotaje * units) / 2
 
 
 def pausa_por_stop(precio: float, stop: float, b: float, min_lotaje: float, units: float) -> bool:
     """True si una OA con trailing stop tiene el precio a más de B/2 (en precio) sobre su stop."""
-    return stop != 0 and (precio - stop) > b / (min_lotaje * units) / 2
+    return stop != 0 and (precio - stop) > umbral_pausa(b, min_lotaje, units)
 
 
 def cupo_oa(fraccion: float, valor_cuenta: float, perdida_max: float, lotaje: float, min_lotaje: float) -> int:

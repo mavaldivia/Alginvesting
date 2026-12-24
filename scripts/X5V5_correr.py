@@ -25,6 +25,8 @@ Qué se guarda, en `resources/x5/v5/{ACTIVO}/{H}/` (fuera de git):
     con su cierre. Lo que el simulador no anota (poner y sacar OE) no está.
   - `corridas.parquet` y `analisis.json` (solo con variantes, `[X5V5-B5]`): una fila por corrida y las conclusiones de la
     hipótesis; en ellas, la confiabilidad de la combinación ganadora (`[X5V5-C3]`).
+  - `pendientes.json` (solo si el tope de 2 horas cortó la tanda, `[X5V5-R5]`): lo que no alcanzó a correr (cuántas faltaron, qué
+    combinaciones, con qué valores y semillas), para que la hipótesis siguiente lo tenga en su contexto. La memoria lo muestra sola.
   - `estado.json`: el resultado final de toda la cuenta (resultado, cerrado, abierto, máximo de OA, tope y vela de
     quiebra) tal como lo cierra el simulador: sirve para comprobar que la curva guardada llega al mismo número.
   - `ejecucion.json`: hora, duración y versiones. Es lo único que cambia entre dos corridas iguales.
@@ -54,11 +56,12 @@ import json
 import math
 import multiprocessing
 import platform
+import random
 import shutil
 import sys
 import time
 import traceback
-from concurrent.futures import ProcessPoolExecutor, as_completed
+from concurrent.futures import FIRST_COMPLETED, ProcessPoolExecutor, wait
 from dataclasses import asdict
 from datetime import datetime, timezone
 from pathlib import Path
@@ -79,6 +82,8 @@ CURVA = ['ts', 'saldo', 'valor', 'flotante', 'caida', 'n_oa', 'n_oe', 'precio', 
          'perdida_max', 'tope', 'cupo_oa']
 MOTIVOS_O0 = ('tope_oa', 'pausa_x1', 'sobre_el_precio', 'distancia_menor_a_A', 'otro')
 TABLAS = ('curva', 'actualizaciones', 'eventos')
+TRABAJO = ('runs', 'plan.json', 'tiempo.json')   # lo que solo existe mientras la hipótesis se corre
+PENDIENTES = 'pendientes.json'                  # lo que no alcanzó a correr una hipótesis cortada por tiempo (`[X5V5-R5]`)
 PREVIAS = '.previas'   # corridas anteriores a `--rehacer`, junto a las de cada activo (el punto las deja fuera de `corridas`)
 
 
@@ -225,57 +230,166 @@ def _una(indice: int) -> None:
     os.replace(tmp, ruta)
 
 
-def _correr_plan(tmp: Path, cargada: hip.Cargada, plan: list, datos: tuple, procesos: int) -> pd.DataFrame:
-    """Corre las corridas que faltan (en paralelo si `procesos` > 1) y devuelve una fila por corrida."""
+def _reloj() -> float:
+    """Segundos que no cuentan el Mac dormido (`monotonic` se detiene al suspender): el tope es de trabajo, no de calendario."""
+    return time.monotonic()
+
+
+def _orden(plan: list, huella: str) -> list:
+    """Índices del plan en el orden en que se lanzan (`[X5V5-R5]`): las combinaciones barajadas, con una semilla que sale de la
+    huella de la hipótesis (la misma hipótesis siempre en el mismo orden), y dentro de cada una sus semillas seguidas. Si el
+    tope de tiempo corta la tanda, lo corrido cubre la grilla entera y no solo sus primeras filas, y una combinación casi
+    nunca queda con semillas a medias. Los índices no cambian: la tabla de corridas sigue en el orden del plan."""
+    por_combinacion = {}
+    for c in plan:
+        por_combinacion.setdefault(c.combinacion, []).append(c.indice)
+    claves = list(por_combinacion)
+    random.Random(int(huella, 16)).shuffle(claves)
+    return [i for k in claves for i in por_combinacion[k]]
+
+
+def _tiempo_previo(tmp: Path) -> float:
+    """Segundos de tanda que ya se gastaron en sesiones anteriores de esta misma hipótesis (una tanda cortada que retoma no
+    parte con el reloj en cero: el tope de 2 horas es de la hipótesis)."""
+    ruta = tmp / 'tiempo.json'
+    return float(json.loads(ruta.read_text(encoding='utf-8'))['segundos']) if ruta.exists() else 0.0
+
+
+def _correr_plan(tmp: Path, cargada: hip.Cargada, plan: list, datos: tuple, procesos: int, tope_s: float) -> tuple:
+    """Corre las corridas que faltan (en paralelo si `procesos` > 1), sin lanzar una nueva pasado `tope_s` segundos de tanda
+    (`[X5V5-R5]`; las que ya van terminan). Devuelve (una fila por corrida de las combinaciones completas, lo que faltó o None).
+    Una combinación con semillas a medias no entra a la tabla: no tiene puntaje."""
     runs = tmp / 'runs'
     runs.mkdir(exist_ok=True)
     _CTX.update(cargada=cargada, plan=plan, datos=datos, runs=runs)
-    pendientes = [c.indice for c in plan if not _ruta_corrida(runs, c.indice).exists()]
+    pendientes = [i for i in _orden(plan, cargada.huella) if not _ruta_corrida(runs, i).exists()]
     hechas_antes = len(plan) - len(pendientes)
     decl = cargada.declaracion
     print(f'{cargada.activo} {cargada.id}: {len(plan)} corridas ({hip.n_combinaciones(decl)} combinaciones x '
-          f'{hip.semillas_por_combinacion(decl)} semillas); ya hechas {hechas_antes}; procesos {procesos}', flush=True)
+          f'{hip.semillas_por_combinacion(decl)} semillas); ya hechas {hechas_antes}; procesos {procesos}; '
+          f'no se lanzan nuevas pasados {tope_s / 60:.0f} min', flush=True)
 
-    t0 = ultimo = time.time()
+    previo = _tiempo_previo(tmp)
+    t0 = ultimo = _reloj()
     hechas = 0
+
+    def transcurrido() -> float:
+        return previo + _reloj() - t0
+
+    def anotar_tiempo():
+        ruta = tmp / 'tiempo.json'
+        ruta.with_suffix('.tmp').write_text(json.dumps({'segundos': transcurrido()}), encoding='utf-8')
+        os.replace(ruta.with_suffix('.tmp'), ruta)
 
     def avanzar():
         nonlocal hechas, ultimo
         hechas += 1
-        ahora = time.time()
+        anotar_tiempo()   # cada corrida que termina: si se corta, la siguiente sabe cuánto de las 2 horas ya se gastó
+        ahora = _reloj()
         if hechas == len(pendientes) or ahora - ultimo >= 10:
             ultimo = ahora
             faltan = (ahora - t0) / hechas * (len(pendientes) - hechas)
             print(f'  {hechas_antes + hechas}/{len(plan)} corridas, faltan unos {faltan / 60:.0f} min', flush=True)
 
+    cola = iter(pendientes)
     if procesos <= 1 or len(pendientes) <= 1:
-        for i in pendientes:
+        for i in cola:
+            if transcurrido() > tope_s:
+                break
             _una(i)
             avanzar()
     else:
         with ProcessPoolExecutor(max_workers=min(procesos, len(pendientes)),
                                  mp_context=multiprocessing.get_context('fork')) as pool:
-            futuros = [pool.submit(_una, i) for i in pendientes]
+            en_vuelo = set()
+            lugares = min(procesos, len(pendientes))
+            agotado = False
+
+            def lanzar():
+                nonlocal agotado
+                # Solo hasta `lugares` en vuelo: lo que se manda de más queda en la cola interna de la pool y ya no se puede cancelar.
+                while not agotado and len(en_vuelo) < lugares:
+                    if transcurrido() > tope_s:
+                        agotado = True
+                        return
+                    i = next(cola, None)
+                    if i is None:
+                        agotado = True
+                        return
+                    en_vuelo.add(pool.submit(_una, i))
+
             try:
-                for f in as_completed(futuros):
-                    f.result()
-                    avanzar()
+                lanzar()
+                while en_vuelo:
+                    listos, _ = wait(en_vuelo, return_when=FIRST_COMPLETED)
+                    for f in listos:
+                        en_vuelo.discard(f)
+                        f.result()
+                        avanzar()
+                    lanzar()
             except BaseException:
-                for f in futuros:
+                for f in en_vuelo:
                     f.cancel()
                 raise
-    return _leer_corridas(runs, plan)
+    anotar_tiempo()
+    return _leer_corridas(runs, plan, cargada.declaracion, transcurrido())
 
 
-def _leer_corridas(runs: Path, plan: list) -> pd.DataFrame:
-    filas = [json.loads(_ruta_corrida(runs, c.indice).read_text(encoding='utf-8')) for c in plan]
+def _leer_corridas(runs: Path, plan: list, declaracion: dict, segundos: float) -> tuple:
+    """(una fila por corrida de las combinaciones que terminaron todas sus semillas, en el orden del plan; `_pendientes_de` si
+    faltó algo o None). Con la tanda completa es la tabla de siempre."""
+    hechas = {c.indice for c in plan if _ruta_corrida(runs, c.indice).exists()}
+    k = hip.semillas_por_combinacion(declaracion)
+    cuenta = {}
+    for c in plan:
+        cuenta[c.combinacion] = cuenta.get(c.combinacion, 0) + (c.indice in hechas)
+    completas = [c for c in plan if c.indice in hechas and cuenta[c.combinacion] == k]
+    filas = [json.loads(_ruta_corrida(runs, c.indice).read_text(encoding='utf-8')) for c in completas]
     por_anio = [f.pop('por_anio') for f in filas]
     df = pd.DataFrame(filas)
+    if df.empty:
+        return df, _pendientes_de(plan, hechas, declaracion, segundos)
     for a in sorted({a for d in por_anio for a in d}, key=int):
         df[f'res_{a}'] = [d.get(a, float('nan')) for d in por_anio]
-    return df.astype({'indice': 'int64', 'combinacion': 'int64', 'j': 'int64', 'n': 'float64', 'a': 'float64',
-                      'factor_b': 'float64', 'perdida_max': 'float64', 'delta_h': 'float64', 'd': 'string',
-                      'semilla': 'Int64', 'compras': 'int64', 'max_oa': 'int64', 'quemada': 'bool'})
+    df = df.astype({'indice': 'int64', 'combinacion': 'int64', 'j': 'int64', 'n': 'float64', 'a': 'float64',
+                    'factor_b': 'float64', 'perdida_max': 'float64', 'delta_h': 'float64', 'd': 'string',
+                    'semilla': 'Int64', 'compras': 'int64', 'max_oa': 'int64', 'quemada': 'bool'})
+    return df, _pendientes_de(plan, hechas, declaracion, segundos)
+
+
+def _pendientes_de(plan: list, hechas: set, declaracion: dict, segundos: float) -> dict | None:
+    """Lo que no alcanzó a correr una tanda cortada por tiempo (`[X5V5-R5]`), para que la hipótesis siguiente lo tenga en su
+    contexto: cuántas faltaron, qué combinaciones quedaron completas, a medias o sin correr, cuánto muestreo tuvo cada opción de
+    cada decisión y, combinación por combinación, qué valores y qué semillas faltaron. None si corrió todo."""
+    if len(hechas) == len(plan):
+        return None
+    k = hip.semillas_por_combinacion(declaracion)
+    por_combinacion = {}
+    for c in plan:
+        por_combinacion.setdefault(c.combinacion, []).append(c)
+    completas = a_medias = sin_correr = 0
+    faltantes = []
+    for ic, corridas in por_combinacion.items():
+        hechas_c = sum(c.indice in hechas for c in corridas)
+        if hechas_c == k:
+            completas += 1
+            continue
+        a_medias, sin_correr = a_medias + (hechas_c > 0), sin_correr + (hechas_c == 0)
+        valores = corridas[0].valores
+        faltantes.append({'combinacion': ic, 'opciones': {d: _python(getattr(valores, d)) for d in hip.DECISIONES},
+                          'corridas_hechas': hechas_c,
+                          'semillas_faltantes': [c.valores.semilla for c in corridas if c.indice not in hechas]
+                          if corridas[0].valores.semilla is not None else None})
+    por_decision = {}
+    for d, opciones in hip.opciones_de(declaracion).items():
+        if len(opciones) > 1:
+            por_decision[d] = [{'opcion': o, 'programadas': sum(getattr(c.valores, d) == o for c in plan),
+                                'hechas': sum(c.indice in hechas and getattr(c.valores, d) == o for c in plan)}
+                               for o in opciones]
+    return {'motivo': 'tiempo', 'tope_horas': hip.HORAS_MAX, 'segundos': round(segundos), 'programadas': len(plan),
+            'hechas': len(hechas), 'faltan': len(plan) - len(hechas), 'combinaciones': len(por_combinacion),
+            'completas': completas, 'a_medias': a_medias, 'sin_correr': sin_correr, 'semillas_por_combinacion': k,
+            'por_decision': por_decision, 'combinaciones_faltantes': faltantes}
 
 
 def _python(x):
@@ -367,6 +481,8 @@ def analizar(corridas: pd.DataFrame, declaracion: dict, ficha, dias: float) -> d
         for o in opciones:
             en_corridas = corridas[d] == o
             en_comb = comb[d] == o
+            if not en_corridas.any():   # tanda cortada por tiempo (`[X5V5-R5]`): esta opción no alcanzó a correr
+                continue
             filas.append({'opcion': o, 'puntaje_promedio': float(corridas.loc[en_corridas, 'puntaje'].mean()),
                           'diferencia_con_el_promedio': float(corridas.loc[en_corridas, 'puntaje'].mean() - media_total),
                           'mejor_combinacion': float(comb.loc[en_comb, 'puntaje'].max()),
@@ -446,7 +562,7 @@ def _preparar_carpeta(tmp: Path, huella_plan: dict | None):
     ruta = tmp / 'plan.json'
     if huella_plan is not None and ruta.exists() and json.loads(ruta.read_text(encoding='utf-8')) == json.loads(_json(huella_plan)):
         for p in tmp.iterdir():
-            if p.name not in ('runs', 'plan.json'):
+            if p.name not in TRABAJO:
                 shutil.rmtree(p) if p.is_dir() else p.unlink()
     else:
         if tmp.exists():
@@ -458,14 +574,18 @@ def _preparar_carpeta(tmp: Path, huella_plan: dict | None):
 
 def correr(activo: str, id_: str, destino: Path = gc.CARPETA_X5_V5, carpeta_hipotesis: Path = gc.CARPETA_X5_V5_HIPOTESIS,
            datos: tuple | None = None, huella: dict | None = None, version: str | None = None,
-           procesos: int = 1, rehacer: bool = False) -> Path:
+           procesos: int = 1, rehacer: bool = False, tiempo_max_s: float | None = None) -> Path:
     """Corre la hipótesis y devuelve la carpeta de la corrida. `datos` = (velas H1, `Minutos`, tabla `S_t`); `huella`
     y `version` se calculan si no se pasan (se pasan en las pruebas y cuando varias corridas comparten datos).
     `rehacer`: si ya estaba corrida, la corre otra vez; la anterior pasa a `PREVIAS` solo cuando la nueva está completa.
 
     Con variantes (más de una corrida: combinaciones, o niveles al azar con varias semillas) se corren todas, en
     `procesos` procesos, y la carpeta guarda la corrida completa de una sola (la de la combinación ganadora cuyo puntaje
-    queda más cerca de su promedio) más `corridas.parquet` y `analisis.json`. Si se corta, la siguiente retoma."""
+    queda más cerca de su promedio) más `corridas.parquet` y `analisis.json`. Si se corta, la siguiente retoma.
+
+    Tope de tiempo (`[X5V5-R5]`): pasados `tiempo_max_s` segundos de tanda (por defecto `hip.segundos_para_lanzar`) no se lanza
+    ninguna corrida nueva; las que ya van terminan. Si faltó algo, la hipótesis se analiza con las combinaciones que quedaron
+    completas y lo que faltó queda en `pendientes.json` y en `variantes.pendientes` de `corrida.json`, de donde lo toma la memoria."""
     ficha = activos.ficha_de(activo)
     hip.sellar(activo, id_, carpeta_hipotesis)
     cargada = hip.cargar(activo, id_, carpeta_hipotesis)
@@ -478,6 +598,7 @@ def correr(activo: str, id_: str, destino: Path = gc.CARPETA_X5_V5, carpeta_hipo
         print(f'{activo} {id_}: ya está corrida en {final}; no se repite.', flush=True)
         return final
     tmp = carpeta_activo / f'.{id_}.corriendo'
+    tope_s = hip.segundos_para_lanzar(activo) if tiempo_max_s is None else tiempo_max_s
 
     version = version or recolector.version_codigo()
     sim = None
@@ -490,9 +611,12 @@ def correr(activo: str, id_: str, destino: Path = gc.CARPETA_X5_V5, carpeta_hipo
         _preparar_carpeta(tmp, {'huella_hipotesis': cargada.huella, 'datos': huella, 'version_codigo': version,
                                 'corridas': len(plan)} if multi else None)
 
-        analisis = corridas = None
+        analisis = corridas = pendientes = None
         if multi:
-            corridas = _correr_plan(tmp, cargada, plan, datos, procesos)
+            corridas, pendientes = _correr_plan(tmp, cargada, plan, datos, procesos, tope_s)
+            if corridas.empty:
+                raise RuntimeError(f'ninguna combinación alcanzó a correr todas sus semillas en {pendientes["segundos"]} s '
+                                   f'(tope {tope_s:.0f} s para lanzar): no hay con qué analizar la hipótesis')
             corridas['puntaje'] = _puntaje_por_semilla(corridas, ficha)
             analisis = analizar(corridas, cargada.declaracion, ficha, _dias_de(velas.index))
         elegida = plan[analisis['ganadora']['corrida_guardada']] if multi else plan[0]
@@ -518,13 +642,19 @@ def correr(activo: str, id_: str, destino: Path = gc.CARPETA_X5_V5, carpeta_hipo
                          'semilla_guardada': g['semilla_guardada'], 'puntaje_promedio': g['puntaje_promedio'],
                          'puntaje': g['puntaje'], 'puntaje_desvio': g['puntaje_desvio'],
                          'puntaje_guardada': g['puntaje_guardada']}
+            if pendientes:
+                (tmp / PENDIENTES).write_text(_json(pendientes), encoding='utf-8')
+                variantes['programadas'] = pendientes['programadas']
+                variantes['pendientes'] = {**{k: pendientes[k] for k in ('motivo', 'tope_horas', 'segundos', 'programadas', 'hechas',
+                                                                         'faltan', 'combinaciones', 'completas', 'a_medias', 'sin_correr')},
+                                           'archivo': PENDIENTES}
 
         quemada = res['ts_quemado']
         _escribir_estado(tmp, res, len(velas))
 
         reglas = decl['reglas']
         archivos = {str(p.relative_to(tmp)): _huella_archivo(p) for p in sorted(tmp.rglob('*'))
-                    if p.is_file() and p.relative_to(tmp).parts[0] not in ('runs', 'plan.json')}
+                    if p.is_file() and p.relative_to(tmp).parts[0] not in TRABAJO}
         manifiesto = {
             'activo': activo, 'hipotesis': id_, 'declaracion': cargada.declaracion, 'huella_hipotesis': cargada.huella,
             'sello': hip.leer_sellos(activo, carpeta_hipotesis)[id_],
@@ -543,10 +673,12 @@ def correr(activo: str, id_: str, destino: Path = gc.CARPETA_X5_V5, carpeta_hipo
         (tmp / 'ejecucion.json').write_text(_json({
             'inicio': inicio.isoformat(timespec='seconds'), 'segundos': round(time.time() - t0, 1),
             'python': platform.python_version(), 'pandas': pd.__version__,
-            **({'procesos': procesos, 'corridas': len(plan)} if multi else {})}), encoding='utf-8')
+            **({'procesos': procesos, 'corridas': len(plan)} if multi else {}),
+            **({'corridas_hechas': pendientes['hechas'], 'cortada_por_tiempo': True} if pendientes else {})}), encoding='utf-8')
         if multi:
             shutil.rmtree(tmp / 'runs')
             (tmp / 'plan.json').unlink()
+            (tmp / 'tiempo.json').unlink(missing_ok=True)
         if final.exists():   # solo con `rehacer`: la anterior se guarda aparte recién ahora que la nueva está completa
             previa = carpeta_activo / PREVIAS / f'{id_}_{inicio:%Y%m%dT%H%M%S}'
             previa.parent.mkdir(exist_ok=True)
@@ -564,6 +696,10 @@ def correr(activo: str, id_: str, destino: Path = gc.CARPETA_X5_V5, carpeta_hipo
     resumen = f'valor {curva["valor"].iloc[-1]:,.2f} al {curva["ts"].iloc[-1]}' if len(curva) else 'sin velas'
     if multi:
         print(resumen_analisis(analisis), flush=True)
+    if pendientes:
+        print(f'{activo} {id_}: CORTADA POR TIEMPO. Corrieron {pendientes["hechas"]} de {pendientes["programadas"]} backtestings '
+              f'({pendientes["completas"]} de {pendientes["combinaciones"]} combinaciones completas, {pendientes["a_medias"]} a medias '
+              f'fuera del análisis); lo que faltó queda en {final / PENDIENTES}.', flush=True)
     print(f'{activo} {id_}: lista en {time.time() - t0:.0f} s, {len(plan)} corridas; la guardada termina en {resumen}. '
           f'Guardada en {final}' if multi else
           f'{activo} {id_}: lista en {time.time() - t0:.0f} s, {len(sim.horas)} velas; termina en {resumen}. '

@@ -606,10 +606,12 @@ def _necesita_intravela(est_a: dict, candle, activo: str, cfg) -> bool:
     return False
 
 
-def _escalar_bloque_m1(bloque_raw: pd.DataFrame, candle_h1) -> pd.DataFrame:
-    bloque = bloque_raw[['Open', 'High', 'Low', 'Close']].copy().reset_index(drop=True)
-    orig_high = bloque['High'].max()
-    orig_low = bloque['Low'].min()
+def _escalar_valores_m1(valores: np.ndarray, candle_h1) -> np.ndarray:
+    """Los minutos (columnas Open, High, Low, Close) ajustados al OHLC de la vela H1, como arreglo nuevo. Es la cuenta de
+    `_escalar_bloque_m1` sin pandas (`[X5V5-R6]`): las mismas operaciones, una por una, así que da los mismos números
+    (`tests/test_x4_v4_recolector.py` lo compara con la versión de pandas sobre minutos reales)."""
+    orig_high = np.nanmax(valores[:, 1])
+    orig_low = np.nanmin(valores[:, 2])
     h1_high = candle_h1['High']
     h1_low = candle_h1['Low']
     h1_open = candle_h1['Open']
@@ -619,17 +621,18 @@ def _escalar_bloque_m1(bloque_raw: pd.DataFrame, candle_h1) -> pd.DataFrame:
     h1_rango = h1_high - h1_low
 
     if orig_rango == 0 or h1_rango == 0:
-        for col in ['Open', 'High', 'Low', 'Close']:
-            bloque[col] = h1_close
-        return bloque
+        return np.full(valores.shape, h1_close, dtype=float)
 
     scale = h1_rango / orig_rango
-    for col in ['Open', 'High', 'Low', 'Close']:
-        bloque[col] = h1_low + (bloque[col] - orig_low) * scale
+    escalado = h1_low + (valores - orig_low) * scale
+    escalado[0, 0] = h1_open
+    escalado[-1, 3] = h1_close
+    return escalado
 
-    bloque.loc[0, 'Open'] = h1_open
-    bloque.loc[len(bloque) - 1, 'Close'] = h1_close
-    return bloque
+
+def _escalar_bloque_m1(bloque_raw: pd.DataFrame, candle_h1) -> pd.DataFrame:
+    columnas = ['Open', 'High', 'Low', 'Close']
+    return pd.DataFrame(_escalar_valores_m1(bloque_raw[columnas].to_numpy(dtype=float), candle_h1), columns=columnas)
 
 
 def _bloque_m1(datos_m1: pd.DataFrame, candle_h1, activo: str, ts, semilla=None) -> pd.DataFrame:

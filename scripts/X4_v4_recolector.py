@@ -18,6 +18,8 @@ Un soporte se identifica por su precio redondeado a 2 decimales, aunque en un sa
 """
 
 from bisect import bisect_left
+from itertools import repeat
+from operator import attrgetter, sub
 from types import SimpleNamespace
 from typing import NamedTuple
 
@@ -56,7 +58,7 @@ class Minutos:
 
     def __init__(self, datos_m1: pd.DataFrame):
         datos = datos_m1.sort_values('DateTime').reset_index(drop=True)
-        self.datos = datos[['Open', 'High', 'Low', 'Close']]
+        self.valores = datos[['Open', 'High', 'Low', 'Close']].to_numpy(dtype=float)   # una fila por minuto
         self.fechas = datos['DateTime'].to_numpy()  # de cada fila de `datos`; el control con ticks ubica cada minuto
         n = datos.groupby(datos['DateTime'].dt.floor('h')).size()
         fin = n.cumsum()
@@ -67,7 +69,15 @@ class Minutos:
         tramo = self.por_hora.get(ts)
         if tramo is None:
             return None
-        return x4._escalar_bloque_m1(self.datos.iloc[tramo[0]:tramo[1]], vela)
+        return pd.DataFrame(x4._escalar_valores_m1(self.valores[tramo[0]:tramo[1]], vela), columns=['Open', 'High', 'Low', 'Close'])
+
+    def filas(self, vela, ts):
+        """Lo mismo que `bloque`, como arreglo de (Open, High, Low, Close) por minuto, sin armar un DataFrame (`[X5V5-R6]`:
+        escalar los minutos con pandas era lo más caro de una vela que mira minutos)."""
+        tramo = self.por_hora.get(ts)
+        if tramo is None:
+            return None
+        return x4._escalar_valores_m1(self.valores[tramo[0]:tramo[1]], vela)
 
 
 def cargar_datos(activo: str, desde: str = gc.FECHA_INICIAL) -> tuple:
@@ -76,6 +86,9 @@ def cargar_datos(activo: str, desde: str = gc.FECHA_INICIAL) -> tuple:
                           CARPETA_DATA_MINUTO=gc.CARPETA_DATA_MINUTO)
     m1 = x4._cargar_datos_m1(cfg)[activo]
     return x4._cargar_datos_h1(cfg)[activo], None if m1 is None else Minutos(m1)
+
+
+_PRECIO_DE = attrgetter('precio')
 
 
 class _OA:
@@ -93,6 +106,7 @@ class Simulador:
 
     def __init__(self, soportes, params: Params, minutos: Minutos | None):
         self.p = params
+        self._const = None   # (params, k, L, a_m, tope de pérdida) de `_constantes`, con los `params` de los que salió
         self.soportes = reglas.normalizar_soportes(soportes)
         self.minutos = minutos
         self.L = params.lote * params.units
@@ -115,10 +129,21 @@ class Simulador:
         self._operable = True
         self._venia_de_fuera = False
 
+    @property
+    def soportes(self) -> list:
+        return self._soportes
+
+    @soportes.setter
+    def soportes(self, valor):
+        self._soportes = valor
+        # `set(soportes)` ya armado para `decidir_ordenes`; solo vale si la lista viene ordenada, como la deja `normalizar_soportes`.
+        self._lista = frozenset(valor) if all(a < b for a, b in zip(valor, valor[1:])) else None
+
     # ─── Cuenta ───────────────────────────────────────────────────────────────
 
     def valor_cuenta(self, precio: float) -> float:
-        return self.balance + sum(precio - pos.precio for pos in self.oa.values()) * self.L
+        # Mismas restas y mismo orden de suma que `sum(precio - pos.precio for pos in oa)`, todo en C (`[X5V5-R6]`).
+        return self.balance + sum(map(sub, repeat(precio), map(_PRECIO_DE, self.oa.values()))) * self.L
 
     def _cupo(self, valor: float) -> int:
         p = self.p
@@ -128,6 +153,17 @@ class Simulador:
 
     def _distancia_ok(self, soporte: float, precio: float) -> bool:
         return reglas.distancia_ok(soporte, precio, self.p.a, self.p.min_lotaje, self.p.units)
+
+    def _constantes(self) -> tuple:
+        """(k, L, a_m, tope de pérdida) de `reglas_ordenes` para los `A`, `B` y `PERDIDA_MAX` de hoy (`[X5V5-R6]`): se calculan
+        una vez por cada cambio de parámetros y no una vez por OA y por vela. Con ellas el simulador hace en línea lo que
+        `reglas.nuevo_stop` y `reglas.perdida_max_alcanzada` hacen OA por OA (`tests/test_x4_v4_recolector.py` lo compara)."""
+        p = self.p
+        c = self._const
+        if c is None or c[0] is not p:
+            k, L, a_m = reglas.constantes_stop(p.lote, p.a, p.b, p.min_lotaje, p.units)
+            c = self._const = (p, k, L, a_m, reglas.umbral_perdida_max(p.lote, p.perdida_max, p.min_lotaje, p.units)[1])
+        return c[1:]
 
     def _nuevo_stop(self, precio: float, pos: _OA) -> float | None:
         p = self.p
@@ -153,7 +189,7 @@ class Simulador:
             if len(self.oa) >= cupo:
                 self.tope_activado = True
         d = reglas.decidir_ordenes(self.soportes, self.oe, self.oa, precio, p.a, p.min_lotaje, p.units,
-                                   max_oe=len(self.soportes), pausa=self._pausa(precio), cupo=cupo)
+                                   max_oe=len(self.soportes), pausa=self._pausa(precio), cupo=cupo, lista=self._lista)
         if p.limite_oe is not None:
             d = reglas.limitar_oe(d, self.oe, p.limite_oe)
         self.oe.difference_update(d.cancelar)
@@ -167,7 +203,7 @@ class Simulador:
         self.por_soporte[soporte]['compras'] += 1
 
     def _llenar_oe(self, ts, apertura: float, minimo: float):
-        if not self._operable:
+        if not self._operable or not self.oe or max(self.oe) < min(apertura, minimo):   # ninguna OE a la altura de la vela
             return
         salto = [s for s in self.oe if s >= apertura]
         if salto:
@@ -228,25 +264,41 @@ class Simulador:
         maximo, minimo = max(maximo, cierre), min(minimo, cierre)
         self._llenar_oe(ts, apertura, minimo)
         self.max_oa = max(self.max_oa, len(self.oa))
-        for pos in self.oa.values():
-            stop = self._nuevo_stop(maximo, pos)
-            if stop is not None:
-                pos.stop = stop
-        for s, pos in list(self.oa.items()):
-            # Con stop puesto no se mira la pérdida máxima: el stop queda sobre el precio de compra y el bróker
-            # cierra ahí antes de que el precio llegue a la pérdida máxima.
-            if not pos.stop:
-                if mirar_perdida_max and self._perdida_max(minimo, pos.precio):
-                    self._cerrar(s, minimo, ts, 'perdida_max')
-            elif minimo <= pos.stop:
-                self._cerrar(s, pos.stop, ts, 'trailing_stop')
-        for s, pos in self.oa.items():
-            dato = self.por_soporte[s]
-            dato['peor_flotante_usd'] = min(dato['peor_flotante_usd'], (minimo - pos.precio) * self.L)
+        if self.oa:
+            # Por cada OA, en este orden: el trailing stop, el cierre y el peor flotante. Las OA no se afectan entre sí; los
+            # cierres se hacen al final y en el mismo orden, así el saldo suma igual. `A`, `B` y la pérdida máxima ya vienen
+            # hechos cuentas (`_constantes`): las condiciones son las de `reglas.nuevo_stop` y `perdida_max_alcanzada`.
+            k, L, a_m, tope_perdida = self._constantes()
+            candidato = maximo - k
+            redondeado = float(round(candidato, 2))
+            por_soporte = self.por_soporte
+            cierres = []
+            for s, pos in self.oa.items():
+                stop = pos.stop
+                if stop == 0:
+                    if (maximo - pos.precio) * L >= a_m:
+                        pos.stop = stop = redondeado
+                elif candidato > stop:
+                    pos.stop = stop = redondeado
+                # Con stop puesto no se mira la pérdida máxima: el stop queda sobre el precio de compra y el bróker
+                # cierra ahí antes de que el precio llegue a la pérdida máxima.
+                if not stop:
+                    if mirar_perdida_max and (pos.precio - minimo) * L > tope_perdida:
+                        cierres.append((s, minimo, 'perdida_max'))
+                        continue
+                elif minimo <= stop:
+                    cierres.append((s, stop, 'trailing_stop'))
+                    continue
+                dato = por_soporte[s]
+                peor = (minimo - pos.precio) * L
+                if peor < dato['peor_flotante_usd']:
+                    dato['peor_flotante_usd'] = peor
+            for s, precio, motivo in cierres:
+                self._cerrar(s, precio, ts, motivo)
         self._decidir(maximo, cierre)
         # Una OE no puede quedar sobre el precio: si el cierre está bajo ella, el precio ya la cruzó al bajar. Sin esto
         # la vela siguiente la compraría como parte de un salto que no existió.
-        if self._operable:
+        if self._operable and self.oe and max(self.oe) >= cierre:
             for s in sorted((s for s in self.oe if s >= cierre), reverse=True):
                 self._abrir(s, s, ts, False)
         self.max_oa = max(self.max_oa, len(self.oa))
@@ -256,29 +308,44 @@ class Simulador:
     def necesita_minutos(self, maximo: float, minimo: float, cierre: float) -> bool:
         """True si el orden de los precios dentro de la vela (hora o minuto) puede cambiar el resultado."""
         # Sin posición: el soporte puede pasar a OE y a OA en la misma hora.
-        for s in self.soportes[bisect_left(self.soportes, minimo):]:
+        soportes, oa = self.soportes, self.oa
+        for i in range(bisect_left(soportes, minimo), len(soportes)):
+            s = soportes[i]
             if not self._distancia_ok(s, maximo):
                 break
-            if s not in self.oa:
+            if s not in oa:
                 return True
-        for s, pos in self.oa.items():
-            stop = self._nuevo_stop(maximo, pos)
-            if stop is not None and minimo <= stop:
+        k, L, a_m, tope_perdida = self._constantes()
+        candidato = maximo - k
+        redondeado = float(round(candidato, 2))
+        for s, pos in oa.items():
+            stop = pos.stop
+            # El stop que mandaría el trailing en esta vela (`reglas.nuevo_stop`), sin tocar el de la OA.
+            if stop == 0:
+                nuevo = redondeado if (maximo - pos.precio) * L >= a_m else None
+            else:
+                nuevo = redondeado if candidato > stop else None
+            if nuevo is not None and minimo <= nuevo:
                 return True
-            if not pos.stop:
-                if self._perdida_max(minimo, pos.precio):
+            if not stop:
+                if (pos.precio - minimo) * L > tope_perdida:
                     return True
             # Tras OA → OC el soporte puede volver a OE: importa si el precio además llega a él (nueva compra en la misma
             # hora) o si cierra a menos de A (no se sabe si el máximo fue antes o después del cierre).
-            elif (minimo <= pos.stop and self._distancia_ok(s, maximo)
+            elif (minimo <= stop and self._distancia_ok(s, maximo)
                   and (minimo <= s or not self._distancia_ok(s, cierre))):
                 return True
-        if any(minimo <= s and self._perdida_max(minimo, s) for s in self.oe):
-            return True
+        # Una OE ya puesta que la vela alcanza y que queda más allá de la pérdida máxima. La pérdida solo crece con el nivel:
+        # si alguna cumple, cumple la más alta.
+        if self.oe:
+            techo = max(self.oe)
+            if minimo <= techo and (techo - minimo) * L > tope_perdida:
+                return True
         return self.p.tope is not None and self._tope_puede_actuar(maximo, minimo)
 
     def _tope_puede_actuar(self, maximo: float, minimo: float) -> bool:
-        llenables = [s for s in self.oe if minimo <= s]
+        oe = self.oe
+        llenables = [s for s in oe if minimo <= s] if oe and max(oe) >= minimo else ()
         valor_bajo = self.valor_cuenta(minimo) + sum(minimo - s for s in llenables) * self.L
         if len(self.oa) + len(llenables) < self._cupo(valor_bajo):
             return False
@@ -310,13 +377,13 @@ class Simulador:
         if usar_minutos:
             if self.minutos is not None:
                 h1 = {'Open': apertura, 'High': maximo, 'Low': minimo, 'Close': cierre}
-                bloque = self.minutos.bloque(h1, ts)
+                bloque = self.minutos.filas(h1, ts)
             if bloque is None:
                 self.velas_sin_m1 += 1
 
         if bloque is not None:
             self.velas_con_minutos += 1
-            for o, h, l, c in bloque[['Open', 'High', 'Low', 'Close']].to_numpy().tolist():
+            for o, h, l, c in bloque.tolist():
                 self._paso(ts, o, h, l, c)
         else:
             self._paso(ts, apertura, maximo, minimo, cierre)

@@ -161,6 +161,8 @@ class Motor(r.Simulador):
         self._valor = params.capital
         self._valor_maximo = params.capital
         self._precio = self._minimo = self._maximo = None
+        self._pausa_de = None   # (params, B/2 en precio) de `_pausa`
+        self._niveles_crudos = self._niveles_normalizados = None   # la última lista que dio la política y cómo quedó normalizada
 
     # ─── Política ─────────────────────────────────────────────────────────────
 
@@ -183,7 +185,11 @@ class Motor(r.Simulador):
         p = self.p
         cambio = {}
         if ajuste.niveles is not None:
-            niveles = reglas.normalizar_soportes(ajuste.niveles)
+            # Con una grilla que no cambia la política devuelve la misma lista cada vez: no se normaliza de nuevo (`[X5V5-R6]`).
+            crudos = tuple(ajuste.niveles)
+            if crudos != self._niveles_crudos:
+                self._niveles_crudos, self._niveles_normalizados = crudos, reglas.normalizar_soportes(crudos)
+            niveles = list(self._niveles_normalizados)
             if niveles != self.soportes:
                 self.soportes = niveles
                 for s in niveles:
@@ -223,12 +229,22 @@ class Motor(r.Simulador):
     # ─── Pausa de X1 y rondas de decisión ─────────────────────────────────────
 
     def _pausa(self, precio: float) -> bool:
+        """`reglas.pausa_por_stop` para cada OA, con el umbral (B/2) calculado una vez por cada valor de `B`."""
         p = self.p
-        return any(reglas.pausa_por_stop(precio, pos.stop, p.b, p.min_lotaje, p.units) for pos in self.oa.values())
+        if self._pausa_de is None or self._pausa_de[0] is not p:
+            self._pausa_de = (p, reglas.umbral_pausa(p.b, p.min_lotaje, p.units))
+        umbral = self._pausa_de[1]
+        for pos in self.oa.values():
+            if pos.stop != 0 and (precio - pos.stop) > umbral:
+                return True
+        return False
 
     def _decidir(self, precio: float, precio_cuenta: float):
         """Un reemplazo de OE deja el resto de los niveles para la ronda siguiente (ver `decidir_ordenes`): X1 lo termina
         en ciclos de segundos, aquí se repite hasta que no quede ninguna OE fuera de la lista."""
+        if self._lista is not None and self.oe <= self._lista:   # ninguna OE fuera de la lista: una sola ronda
+            super()._decidir(precio, precio_cuenta)
+            return
         for _ in range(RONDAS):
             antes = set(self.oe)
             hay_reemplazo = bool(antes - set(self.soportes))

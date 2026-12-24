@@ -205,3 +205,146 @@ def test_las_corridas_miran_todas_las_velas_hasta_la_ultima(hipotesis, tmp_path)
     a, b = pd.read_parquet(uno / 'corridas.parquet'), pd.read_parquet(dos / 'corridas.parquet')
     assert not a['valor_final'].equals(b['valor_final'])
     assert not (uno / 'reservado').exists() and not (dos / 'reservado').exists()
+
+
+# ─── [X5V5-R5] Tope de tiempo: la tanda se corta y deja dicho lo que faltó ──────────────────────
+
+AZAR = POLITICA_P.replace('oa=e.niveles_oa', "modo='azar', semilla=p.semilla, oa=e.niveles_oa")
+
+
+class RelojFalso:
+    """Un segundo por cada corrida que termina: así el tope se prueba sin esperar."""
+
+    def __init__(self, monkeypatch):
+        self.t = 0.0
+        monkeypatch.setattr(c, '_reloj', lambda: self.t)
+        original = c._una
+
+        def con_tiempo(i):
+            original(i)
+            self.t += 1.0
+
+        monkeypatch.setattr(c, '_una', con_tiempo)
+
+
+def correr_con_tope(hipotesis, destino, tope_s, procesos=1):
+    datos = (velas(), None, None)
+    return c.correr('BTCUSD', 'H000', destino, hipotesis, datos=datos, huella=HUELLA, version='prueba', procesos=procesos,
+                    tiempo_max_s=tope_s)
+
+
+def test_el_orden_de_lanzamiento_baraja_las_combinaciones_y_deja_juntas_las_semillas_de_cada_una(hipotesis):
+    d = decl_con(a=(3.0, 4.0), perdida_max=(200.0, 250.0, 300.0))
+    d['reglas']['d'].update(azar=True, semilla=5, semillas=3)
+    plan = c.hip.plan_de(d)
+    orden = c._orden(plan, 'abcdef0123456789')
+    assert sorted(orden) == list(range(len(plan))) and orden == c._orden(plan, 'abcdef0123456789')
+    combinaciones = [plan[i].combinacion for i in orden]
+    assert combinaciones != sorted(combinaciones), 'en el orden natural un corte dejaría sin correr las últimas combinaciones'
+    for tramo in (combinaciones[i:i + 3] for i in range(0, len(combinaciones), 3)):
+        assert len(set(tramo)) == 1
+    assert orden != c._orden(plan, '0123456789abcdef'), 'cada hipótesis se baraja distinto'
+
+
+def test_con_el_tope_cortado_no_se_lanzan_corridas_nuevas_y_se_analiza_lo_que_corrio(hipotesis, tmp_path, monkeypatch):
+    RelojFalso(monkeypatch)
+    final = correr_con_tope(hipotesis, tmp_path / 'salida', tope_s=2.5)    # se lanzan en t = 0, 1 y 2: tres de las seis
+    filas = pd.read_parquet(final / 'corridas.parquet')
+    assert len(filas) == 3 and filas['combinacion'].is_unique
+    pend = json.loads((final / 'pendientes.json').read_text())
+    assert (pend['programadas'], pend['hechas'], pend['faltan']) == (6, 3, 3)
+    assert (pend['combinaciones'], pend['completas'], pend['a_medias'], pend['sin_correr']) == (6, 3, 0, 3)
+    assert sorted(f['combinacion'] for f in pend['combinaciones_faltantes']) == sorted(set(range(6)) - set(filas['combinacion']))
+    assert all(set(f['opciones']) == {'n', 'a', 'factor_b', 'perdida_max', 'delta_h', 'd'} and f['corridas_hechas'] == 0
+               for f in pend['combinaciones_faltantes'])
+    por_a = {o['opcion']: (o['programadas'], o['hechas']) for o in pend['por_decision']['a']}
+    assert sum(h for _, h in por_a.values()) == 3 and all(p == 3 for p, _ in por_a.values())
+    manifiesto = json.loads((final / 'corrida.json').read_text())
+    assert manifiesto['variantes']['pendientes']['faltan'] == 3 and manifiesto['variantes']['pendientes']['archivo'] == 'pendientes.json'
+    assert 'pendientes.json' in manifiesto['archivos']
+    analisis = json.loads((final / 'analisis.json').read_text())
+    assert analisis['corridas'] == 3 and met.de_corrida(final)['puntaje'] == pytest.approx(analisis['ganadora']['puntaje_guardada'])
+    assert {p.name for p in final.iterdir()}.isdisjoint({'runs', 'plan.json', 'tiempo.json'})
+    assert json.loads((final / 'ejecucion.json').read_text())['cortada_por_tiempo'] is True
+
+
+def test_una_corrida_que_cabe_en_el_tope_no_deja_pendientes(hipotesis, tmp_path):
+    final = correr_con_tope(hipotesis, tmp_path / 'salida', tope_s=3600.0)
+    assert not (final / 'pendientes.json').exists()
+    manifiesto = json.loads((final / 'corrida.json').read_text())
+    assert 'pendientes' not in manifiesto['variantes'] and 'cortada_por_tiempo' not in json.loads((final / 'ejecucion.json').read_text())
+
+
+def test_una_combinacion_con_semillas_a_medias_queda_fuera_del_analisis_y_en_los_pendientes(hipotesis, tmp_path, monkeypatch):
+    d = decl_con(a=(3.0, 4.0), perdida_max=(200.0, 250.0, 300.0))
+    d['reglas']['d'].update(azar=True, semilla=5, semillas=2)
+    escribir(hipotesis, declaracion=d, politica=AZAR)
+    RelojFalso(monkeypatch)
+    final = correr_con_tope(hipotesis, tmp_path / 'salida', tope_s=2.5)    # tres corridas: una combinación entera y una a medias
+    filas = pd.read_parquet(final / 'corridas.parquet')
+    assert len(filas) == 2 and filas['combinacion'].nunique() == 1 and set(filas['semilla']) == {5, 6}
+    pend = json.loads((final / 'pendientes.json').read_text())
+    assert (pend['hechas'], pend['faltan'], pend['completas'], pend['a_medias'], pend['sin_correr']) == (3, 9, 1, 1, 4)
+    a_medias = [f for f in pend['combinaciones_faltantes'] if f['corridas_hechas'] == 1]
+    assert len(a_medias) == 1 and len(a_medias[0]['semillas_faltantes']) == 1 and a_medias[0]['semillas_faltantes'][0] in (5, 6)
+    sin_correr = [f for f in pend['combinaciones_faltantes'] if f['corridas_hechas'] == 0]
+    assert all(f['semillas_faltantes'] == [5, 6] for f in sin_correr)
+    assert json.loads((final / 'analisis.json').read_text())['corridas'] == 2
+
+
+def test_si_ninguna_combinacion_alcanza_a_correr_es_un_error_tecnico_y_no_deja_corrida(hipotesis, tmp_path):
+    destino = tmp_path / 'salida'
+    with pytest.raises(RuntimeError, match='ninguna combinación'):
+        correr_con_tope(hipotesis, destino, tope_s=-1.0)
+    assert not (destino / 'BTCUSD' / 'H000').exists() and list((destino / 'BTCUSD' / 'errores').glob('H000_*.json'))
+
+
+def test_una_tanda_cortada_que_retoma_sigue_con_el_tiempo_que_ya_gasto(hipotesis, tmp_path, monkeypatch):
+    destino = tmp_path / 'salida'
+    reloj = RelojFalso(monkeypatch)
+    con_tiempo, llamadas = c._una, []
+
+    def corta(i):
+        if len(llamadas) == 2:
+            raise KeyboardInterrupt
+        llamadas.append(i)
+        con_tiempo(i)
+
+    monkeypatch.setattr(c, '_una', corta)
+    with pytest.raises(KeyboardInterrupt):
+        correr_con_tope(hipotesis, destino, tope_s=3.5)
+    assert json.loads((destino / 'BTCUSD' / '.H000.corriendo' / 'tiempo.json').read_text())['segundos'] <= 2.0
+    # Dos corridas hechas y dos segundos gastados: con el tope en 3,5 caben dos más y no cuatro.
+    reloj.t = 100.0
+    monkeypatch.setattr(c, '_una', con_tiempo)
+    final = correr_con_tope(hipotesis, destino, tope_s=3.5)
+    assert len(pd.read_parquet(final / 'corridas.parquet')) == 4
+    assert json.loads((final / 'pendientes.json').read_text())['faltan'] == 2
+
+
+@pytest.mark.skipif('fork' not in multiprocessing.get_all_start_methods(), reason='la pool usa fork')
+def test_en_paralelo_el_tope_tambien_corta_y_nunca_hay_mas_corridas_en_vuelo_que_procesos(hipotesis, tmp_path, monkeypatch):
+    llamadas = iter(range(1000))
+    monkeypatch.setattr(c, '_reloj', lambda: float(next(llamadas)) / 4)   # cada consulta del reloj adelanta un cuarto de segundo
+    final = correr_con_tope(hipotesis, tmp_path / 'salida', tope_s=1.0, procesos=2)
+    filas = pd.read_parquet(final / 'corridas.parquet')
+    pend = json.loads((final / 'pendientes.json').read_text())
+    assert 0 < len(filas) < 6 and pend['hechas'] == len(filas) and pend['faltan'] == 6 - len(filas)
+    assert not (tmp_path / 'salida' / 'BTCUSD' / '.H000.corriendo').exists()
+
+
+def test_el_analisis_automatico_y_la_memoria_dicen_que_la_hipotesis_se_corto(hipotesis, tmp_path, monkeypatch):
+    import X5V5_iteracion as it
+    import X5V5_memoria as mem
+    destino = tmp_path / 'salida'
+    RelojFalso(monkeypatch)
+    correr_con_tope(hipotesis, destino, tope_s=2.5)
+    m = mem.abrir('BTCUSD', destino)
+    mem._poner_corrida(m, 'H000', destino / 'BTCUSD' / 'H000')
+    que_paso, _ = it.analisis_automatico(m, 'H000', None, None)
+    assert 'Cortada por el tope de tiempo: corrieron 3 de 6 backtestings (3 de 6 combinaciones completas)' in que_paso
+    r = mem.Reanudacion('formular', 'H001', None, [])
+    texto = mem.texto_estado(m, r)
+    assert 'Cortadas por el tope de tiempo' in texto and 'H000: corrieron 3 de 6 backtestings' in texto and 'Faltaron 3' in texto
+    m['hipotesis']['H000']['descartada'] = {'puesto': 9}
+    assert 'Cortadas por el tope de tiempo' not in mem.texto_estado(m, r), 'una hipótesis fuera del mapa no se menciona'

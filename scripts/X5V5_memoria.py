@@ -41,6 +41,10 @@ Qué guarda:
     el resumen (salvo para contar iteraciones) y `reanudar` no la da por faltante. Se aplica al cerrar cada iteración, después
     de retirar las repetidas; `descartar --simular` lista lo que sacaría sin tocar nada.
 
+  - `variantes.pendientes` (dentro de la corrida, `[X5V5-R5]`): la corrida de una hipótesis cortada por el tope de 2 horas dice
+    cuántos backtestings corrieron de los programados. `texto_estado` lo muestra bajo "Cortadas por el tope de tiempo" para que quien
+    formula la siguiente lo vea sin pedirlo; el detalle (valores y semillas que faltaron) está en `pendientes.json` de su carpeta.
+
 Pasos de una iteración y punto de reanudación. Una hipótesis pasa por tres pasos, y cada uno queda confirmado cuando existe
 su resultado en disco:
 
@@ -631,6 +635,30 @@ def reanudar(activo: str, destino: Path = gc.CARPETA_X5_V5, carpeta_hipotesis: P
 
 # ─── Línea de comandos ────────────────────────────────────────────────────────────────────────────
 
+def pendientes_de(e: dict) -> dict | None:
+    """Lo que no alcanzó a correr una hipótesis cortada por el tope de tiempo (`[X5V5-R5]`), tal como lo dejó su corrida; None
+    si corrió todo."""
+    return ((e.get('corrida') or {}).get('variantes') or {}).get('pendientes')
+
+
+def _cortadas_por_tiempo(mem: dict) -> list:
+    """El mensaje para quien formula la hipótesis siguiente: qué hipótesis en juego no corrieron todo lo programado y cuánto
+    faltó. Sale solo, sin que nadie lo pida; el detalle (qué valores y qué semillas) está en `pendientes.json` de su corrida."""
+    cortadas = {h: pendientes_de(e) for h, e in sorted(_en_juego(mem).items()) if pendientes_de(e)}
+    if not cortadas:
+        return []
+    lineas = ['Cortadas por el tope de tiempo (no corrieron todo lo programado; el análisis solo usa las combinaciones que '
+              'terminaron todas sus semillas):']
+    for h, p in cortadas.items():
+        lineas.append(f'  {h}: corrieron {p["hechas"]:,} de {p["programadas"]:,} backtestings en {p["segundos"] / 3600:.1f} horas '
+                      f'({p["completas"]:,} de {p["combinaciones"]:,} combinaciones completas'
+                      + (f', {p["a_medias"]} a medias' if p['a_medias'] else '') + f'). Faltaron {p["faltan"]:,}; '
+                      f'el detalle está en {p["archivo"]}, en la carpeta de {h}.')
+    lineas.append('  La siguiente puede correr lo que faltó, achicar lo que tenía de más o sumar lo que salga de lo que sí corrió: '
+                  'lo decide quien la formula, mirando ese detalle.')
+    return lineas
+
+
 def texto_estado(mem: dict, r: Reanudacion) -> str:
     lineas = [f'{mem["activo"]}: memoria (criterio v{mem["criterio"]})']
     if mem['mejor']:
@@ -654,6 +682,7 @@ def texto_estado(mem: dict, r: Reanudacion) -> str:
             m = e['corrida']['metricas']
             lineas.append(f'{h:<10}{"puesto " + str(e["descartada"]["puesto"]):<11}{m["puntaje"]:>9.3f}{m["valor_final"]:>13,.2f}'
                           f'{m["peor_caida"]:>11.1%}  {e["cambio"]}')
+    lineas += _cortadas_por_tiempo(mem)
     retiradas = {h: e['retirada'] for h, e in sorted(mem['hipotesis'].items()) if e.get('retirada')}
     falsas = {h: r for h, r in retiradas.items() if not r.get('repetida_de')}
     if falsas:

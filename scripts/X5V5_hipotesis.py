@@ -201,6 +201,13 @@ def horas_estimadas(activo: str, corridas: int) -> float:
     return (math.ceil(corridas / PROCESOS) + 1) * activos.seg_backtesting(activo) / 3600
 
 
+def segundos_para_lanzar(activo: str) -> float:
+    """Hasta qué segundo de la tanda se puede lanzar un backtesting nuevo (`[X5V5-R5]`): `HORAS_MAX` menos dos rondas, una para
+    que terminen los que ya van y otra para rehacer la corrida final. Es lo mismo que supone `corridas_que_caben`: una
+    hipótesis que cabe en las 2 horas lanza todo antes de este plazo, y solo una más lenta de lo medido se corta."""
+    return max(HORAS_MAX * 3600 - 2 * activos.seg_backtesting(activo), 0.0)
+
+
 def n_combinaciones(declaracion: dict) -> int:
     return math.prod(len(o) for o in opciones_de(declaracion).values())
 
