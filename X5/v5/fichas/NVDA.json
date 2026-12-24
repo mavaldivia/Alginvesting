@@ -7,15 +7,14 @@
   "spread_compra_usd": 0.11,
   "umbral_aviso_usd": 300.0,
   "nivel_riesgo": 10,
-  "peso_valor": 0.6499922000935988,
-  "peso_caida": 1.4982283449820586,
-  "peso_error": 20.171253946001553,
+  "peso_valor": 0.6047700633980457,
+  "peso_caida": 2.720192807266179,
+  "peso_error": 1.0,
   "promedios_criterio": [
-    1.53848,
-    0.667455,
-    0.0495755
+    1.653521,
+    0.367621
   ],
-  "origen_pesos": "Provisorio: los pesos de BTCUSD. Promedio de cada F sobre las 105 candidatas de H000 a H019 (el de F3 sin H000 y H001, que tienen una sola corrida y no miden dispersión). Quedan fijos: recalcularlos movería el puntaje de todas.",
+  "origen_pesos": "`w1` y `w2`: promedio de F1 y F2 sobre las 15 combinaciones candidatas de sus 3 hipótesis, en el periodo completo (2026-12-23, `[X5V5-R1]`). Son pocas: se vuelven a fijar cuando el loop junte más (`[X5V5-R2]`). `w3` sin calcular: ninguna combinación tiene semillas, F3 vale 0 y `w3` no pesa (queda en 1).",
   "resumen_cada": 5,
   "tol_confiabilidad": 0.1,
   "rangos": {
@@ -36,8 +35,8 @@
     "a_minimo": "3 de BTCUSD (medido contra ticks) × 0.20, la escala de `A`. No se midió contra ticks: con ticks de este activo hay que repetir `X5V5_ticks.py medir`.",
     "spread_compra_usd": "0,11 USD: mediana de Ask − Bid de los ticks dentro de la sesión regular (9:30 a 16:00 de Nueva York), del 2026-06-01 al 2026-12-22. En TSLA la mediana medida así es 0,08 y la demo dio 0,07 (`mt5/deals.csv`), así que sirve de estimación. Escalar desde BTCUSD daba 0,90 USD. Solo cuenta en el costo de spread.",
     "nivel_riesgo": "El de este activo en la demo (`NIVEL_RIESGO_ACTIVO` de `config.py`).",
-    "pesos": "Provisorios: los de BTCUSD. Los de este activo se fijan con el promedio de sus propias hipótesis, como se hizo en BTCUSD (`[X5V5-D5]`), y eso es otra versión del criterio.",
-    "revision": "Revisada el 2026-12-22 con Mauricio (`docs/plans/x5v5_f4_fichas.md`). Siguen provisorios: los pesos del criterio (los de BTCUSD hasta que el activo junte cerca de 100 candidatas; ahí se fijan los propios como versión nueva del criterio) y `a_minimo` (sin medir contra ticks, `[X5V5-F6]`)."
+    "pesos": "`w1` y `w2` propios de este activo desde el 2026-12-23 (`w_i = 1 / promedio(F_i)` sobre sus propias combinaciones). `w3` sin calcular: sin semillas, F3 vale 0. Se calcula en `[X5V5-R2]`.",
+    "revision": "Revisada el 2026-12-22 con Mauricio (`docs/plans/x5v5_f4_fichas.md`). Siguen provisorios: `w1` y `w2` (pocas combinaciones, se refijan en `[X5V5-R2]`), `w3` (sin semillas) y `a_minimo` (sin medir contra ticks, `[X5V5-F6]`)."
   },
   "propuesta": false,
   "sesion": {

@@ -1865,3 +1865,14 @@ Regla de Mauricio (2026-12-22): si una hipótesis tuvo un supuesto falso en cóm
 - **Reformular.** Se sigue `compara_con` (la hipótesis base): una hipótesis formulada sobre una retirada hereda su supuesto falso. Si la mejor está en ese caso, el estado lo dice y el loop formula desde las vigentes. Con la memoria real de BTCUSD, retirar H055 marca a seis hipótesis, porque cada una se formuló sobre la anterior.
 - **Quién retira.** Solo Mauricio (o F12 para las repetidas). El loop no retira nada por su cuenta.
 - **Lo que no se hizo.** No se retiró ninguna hipótesis real. No hay tipo `repetida` todavía: lo suma F12.
+
+## 2026-12-23 — X5V5-R1: pesos del criterio propios de cada activo, sobre el periodo completo
+
+Mauricio aclaró que el promedio de cada `F` es de cada activo, independiente, y que si `w3` no aplica (sin semillas) simplemente no pesa: `w3 · F3 = w3 · 0 = 0`. Con eso se cierra el "opción B" del 2026-12-22 (las acciones con los pesos de BTCUSD hasta juntar unas 100 candidatas).
+
+- **Regla.** `w_i = 1 / promedio(F_i)` con las combinaciones candidatas de cada activo en el periodo completo; `F3` se promedia solo sobre las que tienen más de una semilla (una corrida sola da `F3` = 0, `scripts/X5V5_metricas.py:94`). Los `F3` usan `w1` y `w2` ya fijados.
+- **Valores.** BTCUSD (105 candidatas de H000 a H019): `F` 1,0544, 0,7210 y 0,0534, o sea `w` 0,948, 1,387 y 18,72 (con el 90 % eran 0,65, 1,50 y 20,2). ETHUSD (298 combinaciones de sus 39 hipótesis, `F3` sobre las 78 con semillas): 0,891, 4,333 y 30,47. Acciones, solo `w1` y `w2`: AMZN 0,494 y 2,296; ANT 0,835 y 5,511; GOOGL 0,639 y 1,901; MSFT 0,706 y 1,766; NVDA 0,605 y 2,720; TSLA 2,172 y 1,283.
+- **`w3` de las acciones.** Queda sin calcular y `peso_error` en 1,0 (su valor por defecto): ninguna combinación tiene semillas, así que no cambia ningún puntaje. Se calcula en `[X5V5-R2]` cuando el loop les corra hipótesis con semillas.
+- **Costo conocido.** Una hipótesis sin semillas no recibe castigo por ruido (`F3` = 0) y una con semillas sí; dentro de un activo eso favorece un poco a las primeras. Mauricio lo aceptó: es un método más determinístico. Ya pasaba con las primeras hipótesis de ETHUSD.
+- **Descartado.** Seguir con los pesos de BTCUSD en las acciones (otra escala de caída: el `w2` de ETHUSD es 4,3 contra 1,4 en BTCUSD, así que las caídas de ETHUSD pesarían unas tres veces menos de lo que corresponde). Las acciones se fijan con pocas combinaciones (12 a 23): `w1` y `w2` se vuelven a fijar en `[X5V5-R2]` cuando haya más.
+- **Efecto.** La corrida guardada cambia de combinación ganadora en 30 hipótesis con variantes (BTCUSD 21, ETHUSD 8, AMZN 1); la mejor de ETHUSD pasa de H037 a H035. No hay aviso falso: un cambio de pesos que mueve la mejor no avisa (`[X5V5-G2]`).

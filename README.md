@@ -330,6 +330,7 @@ python scripts/X2_fundamentals.py --forzar
 
 ## Changelog
 
+- **2026-12-24** — feat(x5-v5): pesos del criterio propios de cada activo sobre el periodo completo, 30 corridas realineadas y panel actualizado (R1)
 - **2026-12-23** — feat(x5-v5): sin tramo reservado, 118 hipótesis rehechas de principio a fin y R1 dividido en R2 y R3 (R1)
 - **2026-12-23** — feat(x5-v5): retirar hipótesis mal formulada, conflicto de versión del panel probado, R1 y F12 planificados (F10b, G3)
 - **2026-12-23** — docs(x5-v5): F10 cerrado, H002 de ANT mueve la pérdida máxima y 400 USD queda como mejor (F10)

@@ -237,7 +237,7 @@ def test_los_pesos_de_btcusd_son_uno_sobre_el_promedio_de_cada_objetivo():
     f = activos.ficha_de('BTCUSD')
     pesos = (f.peso_valor, f.peso_caida, f.peso_error)
     assert pesos == pytest.approx([1 / x for x in f.promedios_criterio])
-    assert [round(x, 2) for x in pesos[:2]] == [0.65, 1.5] and round(pesos[2], 1) == 20.2
+    assert [round(x, 2) for x in pesos[:2]] == [0.95, 1.39] and round(pesos[2], 1) == 18.7
 
 
 def test_calcular_trae_el_puntaje_con_el_capital_de_la_cuenta():

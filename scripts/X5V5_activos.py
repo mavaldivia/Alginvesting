@@ -65,8 +65,9 @@ class Ficha:
 
 
 # Criterio v3 de BTCUSD (`[X5V5-D5]`): promedio de cada componente sobre las 105 candidatas de H000 a H019 (F3 sin H000 y
-# H001, que tienen una sola corrida y no miden dispersión). Quedan fijos: recalcularlos movería el puntaje de todas.
-_PROMEDIOS_BTCUSD = (1.53848, 0.667455, 0.0495755)
+# H001, que tienen una sola corrida y no miden dispersión), en el periodo completo (`[X5V5-R1]`, 2026-12-23; con el 90 %
+# eran 1,53848, 0,667455 y 0,0495755). Quedan fijos: recalcularlos movería el puntaje de todas.
+_PROMEDIOS_BTCUSD = (1.054365, 0.720974, 0.053416)
 
 
 FICHAS = {
@@ -90,8 +91,8 @@ FICHAS = {
         peso_caida=1 / _PROMEDIOS_BTCUSD[1],
         peso_error=1 / _PROMEDIOS_BTCUSD[2],
         promedios_criterio=_PROMEDIOS_BTCUSD,
-        origen_pesos='Promedio de cada F sobre las 105 candidatas de H000 a H019 (el de F3 sin H000 y H001, que tienen una '
-                     'sola corrida y no miden dispersión). Quedan fijos: recalcularlos movería el puntaje de todas.',
+        origen_pesos='Promedio de cada F sobre las 105 candidatas de H000 a H019 en el periodo completo (el de F3 sin H000 y '
+                     'H001, que tienen una sola corrida y no miden dispersión). Quedan fijos: recalcularlos movería el puntaje de todas.',
         # Confirmado por Mauricio (2026-12-20): un resumen cada 5 iteraciones.
         resumen_cada=5,
         # Confirmado por Mauricio (2026-12-20): 0,10 de puntaje es más o menos un 10 % del valor final.
