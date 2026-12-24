@@ -577,13 +577,71 @@ def test_con_azar_y_una_sola_combinacion_tambien_son_muchas_corridas(carpeta):
     assert any('20 corridas' in p for p in problemas(carpeta))
 
 
-def test_501_combinaciones_se_rechazan_y_500_pasan(carpeta):
+def test_5000_combinaciones_pasan_y_5005_se_rechazan(carpeta):
     d = con_opciones(a=(3.0, 4.0, 5.0, 6.0, 7.0))      # 5
-    d['reglas']['d']['opciones'] = [f'f{i}' for i in range(101)]   # 5 x 101 = 505
+    d['reglas']['d']['opciones'] = [f'f{i}' for i in range(1001)]   # 5 x 1001 = 5005
     escribir(carpeta, declaracion=d, politica=POLITICA_P)
-    assert any('505 combinaciones' in p and 'máximo es 500' in p for p in problemas(carpeta))
-    d['reglas']['d']['opciones'] = [f'f{i}' for i in range(100)]   # 500
+    assert any('5005 combinaciones x 1 semillas = 5005 corridas' in p and 'máximo es 5000' in p for p in problemas(carpeta))
+    d['reglas']['d']['opciones'] = [f'f{i}' for i in range(1000)]   # 5000
     escribir(carpeta, declaracion=d, politica=POLITICA_P)
+    assert problemas(carpeta) == []
+
+
+# ─── Mínimo de 500 backtestings y tope de 2 horas (`[X5V5-R4]`) ──────────────────────────────────
+
+@pytest.fixture
+def con_rango(monkeypatch):
+    monkeypatch.setattr(h, 'EXIGIR_RANGO_CORRIDAS', True)
+
+
+def hipotesis_de(corridas: int) -> dict:
+    """Una hipótesis de BTCUSD con esa cantidad de combinaciones, sin azar."""
+    d = con_opciones(a=(3.0, 4.0))
+    d['reglas']['d']['opciones'] = [f'f{i}' for i in range(corridas // 2)]
+    return d
+
+
+def test_el_rango_de_corridas_sale_del_tiempo_de_cada_activo():
+    assert h.rango_corridas('BTCUSD') == (500, 632) and h.rango_corridas('ETHUSD') == (500, 632)
+    assert h.rango_corridas('NVDA') == (500, 2872)
+    assert h.rango_corridas('ANT') == (500, 5000)
+    assert h.rango_corridas('SIN_MEDIR') == (500, 632)   # un activo sin medir usa el más lento
+    assert round(h.horas_estimadas('ETHUSD', 500), 2) == 1.6
+
+
+def test_una_hipotesis_nueva_corre_al_menos_500_backtestings(carpeta, con_rango):
+    escribir(carpeta, declaracion=hipotesis_de(12), politica=POLITICA_P)
+    assert any('12 corridas; el mínimo es 500' in p and 'amplitud' in p and 'profundidad' in p for p in problemas(carpeta))
+    escribir(carpeta, declaracion=hipotesis_de(500), politica=POLITICA_P)
+    assert problemas(carpeta) == []
+
+
+def test_en_profundidad_tambien_cuentan_las_semillas(carpeta, con_rango):
+    d = variante(d__azar=True, d__semilla=1, d__semillas=500)    # 1 combinación x 500 semillas
+    escribir(carpeta, declaracion=d, politica=POLITICA_P)
+    assert problemas(carpeta) == []
+
+
+def test_pasar_de_lo_que_cabe_en_2_horas_se_rechaza(carpeta, con_rango):
+    escribir(carpeta, declaracion=hipotesis_de(634), politica=POLITICA_P)   # caben 632
+    assert any('634 corridas tardarían unas 2.0 horas' in p and 'máximo es 632' in p for p in problemas(carpeta))
+    escribir(carpeta, declaracion=hipotesis_de(632), politica=POLITICA_P)
+    assert problemas(carpeta) == []
+
+
+def test_si_500_no_caben_en_2_horas_el_minimo_baja_a_los_que_caben(carpeta, con_rango, monkeypatch):
+    monkeypatch.setitem(h.activos.SEG_BACKTESTING, 'BTCUSD', 1800.0)   # media hora cada una: caben (4 - 1) x 8 = 24
+    assert h.rango_corridas('BTCUSD') == (24, 24)
+    escribir(carpeta, declaracion=hipotesis_de(12), politica=POLITICA_P)
+    assert any('12 corridas; el mínimo es 24 (bajado de 500' in p for p in problemas(carpeta))
+    escribir(carpeta, declaracion=hipotesis_de(24), politica=POLITICA_P)
+    assert problemas(carpeta) == []
+
+
+def test_una_hipotesis_ya_sellada_no_tiene_que_cumplir_el_minimo(carpeta, monkeypatch):
+    escribir(carpeta, declaracion=hipotesis_de(12), politica=POLITICA_P)
+    h.sellar('BTCUSD', 'H000', carpeta)
+    monkeypatch.setattr(h, 'EXIGIR_RANGO_CORRIDAS', True)
     assert problemas(carpeta) == []
 
 

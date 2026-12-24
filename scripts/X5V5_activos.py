@@ -109,6 +109,17 @@ FICHAS = {
 }
 
 
+# Lo que demora un backtesting de cada activo (`[X5V5-R4]`, 2026-12-24): segundos por corrida con 8 procesos en paralelo, el
+# peor de los medidos (`ejecucion.json` de las hipótesis con variantes, descontada la corrida final que se rehace; MSFT sin
+# la tanda del Mac dormido). Lo que lo mueve es cuántas OA hay abiertas a la vez por las velas recorridas, y por eso ETHUSD y
+# BTCUSD son las lentas y NVDA, con 720 niveles, no (unos 19 s). Un activo sin medir usa el mayor.
+SEG_BACKTESTING = {'ANT': 1.0, 'MSFT': 10.0, 'GOOGL': 7.0, 'AMZN': 9.0, 'TSLA': 10.0, 'NVDA': 20.0, 'BTCUSD': 90.0, 'ETHUSD': 90.0}
+
+
+def seg_backtesting(activo: str) -> float:
+    return SEG_BACKTESTING.get(activo, max(SEG_BACKTESTING.values()))
+
+
 def _de_json(d: dict) -> Ficha:
     d = dict(d)
     d['promedios_criterio'] = tuple(d.get('promedios_criterio', ()))

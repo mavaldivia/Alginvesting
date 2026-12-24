@@ -91,8 +91,14 @@ CLAVES_D = ('regla', 'azar', 'semilla')
 DECISIONES = NUMERICAS + ('d',)
 ID = re.compile(r'^H(\d{3})$')
 MIN_TEXTO = 10    # caracteres: deja fuera un texto vacío o un "ok"
-MAX_COMBINACIONES = 500   # `[X5V5-B5]`: combinaciones entre decisiones por hipótesis
 MAX_CORRIDAS = 5000       # tope de corridas en total (combinaciones por semillas); no es una meta: cada hipótesis elige cuántas
+# `[X5V5-R4]` (Mauricio, 2026-12-24): una hipótesis nueva corre al menos 500 backtestings (10 % del tope), en amplitud (más
+# combinaciones entre las opciones) o en profundidad (más semillas con niveles al azar), y su tanda no pasa de 2 horas. Con
+# `X5V5_activos.seg_backtesting` se ve cuántos caben en el activo: si 500 no caben, el mínimo baja a los que caben.
+MIN_CORRIDAS = 500
+HORAS_MAX = 2.0
+PROCESOS = 8              # con los que se midió `seg_backtesting` (los núcleos de este Mac)
+EXIGIR_RANGO_CORRIDAS = True   # las pruebas lo apagan: sus hipótesis son de pocas corridas
 
 
 class HipotesisInvalida(ValueError):
@@ -175,6 +181,23 @@ def opciones_de(declaracion: dict) -> dict:
     opciones = {k: list(reglas[k].get('opciones', [reglas[k]['inicial']])) for k in NUMERICAS}
     opciones['d'] = list(reglas['d'].get('opciones', [None]))
     return opciones
+
+
+def corridas_que_caben(activo: str) -> int:
+    """Cuántos backtestings caben en `HORAS_MAX` horas con `PROCESOS` en paralelo. La corrida final, que se rehace sola
+    para guardarla completa, cuenta como una ronda más."""
+    rondas = HORAS_MAX * 3600 / activos.seg_backtesting(activo) - 1
+    return max(int(rondas * PROCESOS), 1)
+
+
+def rango_corridas(activo: str) -> tuple:
+    """(mínimo, máximo) de corridas de una hipótesis nueva del activo."""
+    caben = corridas_que_caben(activo)
+    return min(MIN_CORRIDAS, caben), min(MAX_CORRIDAS, caben)
+
+
+def horas_estimadas(activo: str, corridas: int) -> float:
+    return (math.ceil(corridas / PROCESOS) + 1) * activos.seg_backtesting(activo) / 3600
 
 
 def n_combinaciones(declaracion: dict) -> int:
@@ -370,7 +393,26 @@ def _revisar_d(r, problemas: list):
         problemas.append('reglas.d.semillas: sin `azar` la semilla no cambia nada y la corrida es una sola; quita `semillas`')
 
 
-def _revisar_declaracion(d, activo: str, id_: str, carpeta: Path) -> list:
+def _revisar_corridas(d: dict, activo: str, nueva: bool, problemas: list):
+    corridas = n_combinaciones(d) * semillas_por_combinacion(d)
+    if corridas > MAX_CORRIDAS:
+        problemas.append(f'reglas: {n_combinaciones(d)} combinaciones x {semillas_por_combinacion(d)} semillas = '
+                         f'{corridas} corridas; el máximo es {MAX_CORRIDAS}')
+    if not (nueva and EXIGIR_RANGO_CORRIDAS):
+        return
+    minimo, maximo = rango_corridas(activo)
+    seg = activos.seg_backtesting(activo)
+    if corridas < minimo:
+        bajado = (f' (bajado de {MIN_CORRIDAS}: en {activo} cada una toma unos {seg:.0f} s y {MIN_CORRIDAS} pasarían de '
+                  f'{HORAS_MAX:g} horas)' if minimo < MIN_CORRIDAS else '')
+        problemas.append(f'reglas: {corridas} corridas; el mínimo es {minimo}{bajado}. Más combinaciones entre las opciones '
+                         '(amplitud) o más semillas con niveles al azar (profundidad)')
+    elif corridas > maximo and corridas <= MAX_CORRIDAS:
+        problemas.append(f'reglas: {corridas} corridas tardarían unas {horas_estimadas(activo, corridas):.1f} horas en {activo} '
+                         f'(unos {seg:.0f} s cada una con {PROCESOS} procesos); el máximo es {maximo} ({HORAS_MAX:g} horas)')
+
+
+def _revisar_declaracion(d, activo: str, id_: str, carpeta: Path, nueva: bool = False) -> list:
     if not isinstance(d, dict):
         return ['HIPOTESIS: debe ser un diccionario']
     problemas = []
@@ -402,12 +444,7 @@ def _revisar_declaracion(d, activo: str, id_: str, carpeta: Path) -> list:
             if 'd' in reglas:
                 _revisar_d(reglas['d'], problemas)
             if not problemas:
-                total = n_combinaciones(d)
-                if total > MAX_COMBINACIONES:
-                    problemas.append(f'reglas: {total} combinaciones entre las opciones; el máximo es {MAX_COMBINACIONES}')
-                elif total * semillas_por_combinacion(d) > MAX_CORRIDAS:
-                    problemas.append(f'reglas: {total} combinaciones x {semillas_por_combinacion(d)} semillas = '
-                                     f'{total * semillas_por_combinacion(d)} corridas; el máximo es {MAX_CORRIDAS}')
+                _revisar_corridas(d, activo, nueva, problemas)
     return problemas
 
 
@@ -441,11 +478,12 @@ def _examinar(activo: str, id_: str, carpeta: Path):
     except Exception as e:
         return [f'no se pudo ejecutar el archivo: {type(e).__name__}: {e}'], None
 
+    sello = leer_sellos(activo, carpeta).get(id_)
     problemas = []
     if not hasattr(modulo, 'HIPOTESIS'):
         problemas.append('falta `HIPOTESIS`')
-    else:
-        problemas += _revisar_declaracion(modulo.HIPOTESIS, activo, id_, carpeta)
+    else:   # el rango de corridas rige solo para las nuevas: las que ya corrieron siguen siendo válidas
+        problemas += _revisar_declaracion(modulo.HIPOTESIS, activo, id_, carpeta, nueva=sello is None)
     politica = getattr(modulo, 'politica', None)
     recibe_combinacion = False
     if not callable(politica):
@@ -462,7 +500,6 @@ def _examinar(activo: str, id_: str, carpeta: Path):
                 problemas.append(f'la hipótesis tiene {corridas} corridas (variantes o azar): la política debe recibir '
                                  'también la combinación, `politica(e, p)`')
 
-    sello = leer_sellos(activo, carpeta).get(id_)
     if sello and sello['huella'] != huella:
         problemas.append(f'la hipótesis cambió después de sellarla (sellada {sello["sellada"]}, huella {sello["huella"]}, '
                          f'hoy {huella}); una idea nueva va en otra hipótesis')
@@ -554,6 +591,9 @@ def main(argv=None) -> int:
             corridas, combinaciones = len(plan_de(declaracion)), n_combinaciones(declaracion)
             if corridas > 1:
                 print(f'  {combinaciones} combinaciones x {semillas_por_combinacion(declaracion)} semillas = {corridas} corridas')
+            minimo, maximo = rango_corridas(args.activo)
+            print(f'  tomaría unas {horas_estimadas(args.activo, corridas):.1f} horas; una hipótesis nueva de {args.activo} '
+                  f'lleva entre {minimo} y {maximo} corridas')
         else:
             sello = sellar(args.activo, args.hipotesis)
             print(f'{args.activo} {args.hipotesis}: sellada {sello["sellada"]} (huella {sello["huella"]})')

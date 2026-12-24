@@ -451,8 +451,11 @@ def test_matar_el_proceso_a_la_mitad_no_deja_una_corrida_buena(hipotesis, tmp_pa
         sys.path.insert(0, {str(Path(__file__).parent.parent / 'scripts')!r})
         import pandas as pd
         import X5V5_correr as c
+        import X5V5_hipotesis as hip
         import X5V5_motor as m
         from test_x5v5_correr import velas, HUELLA
+
+        hip.EXIGIR_RANGO_CORRIDAS = False      # el subproceso no hereda el parche de `conftest.py`
 
         class Mata(c.Grabador):
             def _cerrar_hora(self, ts, *a):
