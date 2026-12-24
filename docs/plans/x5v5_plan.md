@@ -255,4 +255,4 @@ Anotado y planificado, sin código todavía. Van en el TO DO como `[X5V5-C8]` y 
   5. Va después de `[X5V5-F12]`. Si dos hipótesis casi idénticas ocupan dos de las 8, se pierde un puesto; retirando antes las repetidas, las 8 son distintas.
   6. Qué toca: `X5V5_memoria.py` (`reanudar` hoy trata una hipótesis sin carpeta como algo que falta, y tiene que distinguir "fuera de las 8"), `mt.corridas`, `X5V5_panel.py` (se saca el reparto de grises), `X5V5_resumen.py`, `X5V5_g1_evidencia.py` (compara las corridas anteriores: un borrado autorizado no puede verse como alteración) y la skill del loop.
 - El panel con solo las 8 no necesita el borrado: se puede armar ya, en el paso del panel de `[X5V5-R1]`, filtrando por puesto. El borrado va aparte.
-- Las carpetas `reservado/` viejas y `.previas/` que deja `[X5V5-R1]` son otra cosa: se borran al cerrar R1, con tu visto bueno.
+- Las carpetas `reservado/` viejas y `.previas/` que dejó `[X5V5-R1]` son otra cosa: las borró `[X5V5-R3]` el 2026-12-24, con tu visto bueno (255 MiB; ya no queda ninguna).

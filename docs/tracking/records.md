@@ -3596,3 +3596,10 @@ Mauricio: pidió `/todos main` y, al ver los próximos tres (R1, R3, C8), dijo q
 Claude: mostró 13 pendientes de X5_V5. Movió `[X5V5-R1]` de `todos.md` a `done.md` (Transversal) con lo hecho: sin tramo reservado, 118 hipótesis rehechas de principio a fin, pesos propios por activo, `--realinear` en 30 hipótesis, panel sin sombreado publicado. Quitó su encabezado PRIORITARIO y ajustó las líneas que lo daban por pendiente (lista de hechos, decisión del 10 % reservado, orden de ejecución). Quedan 12 pendientes; siguen R3, C8 y F13. Anotó como sin hacer el `draft`/`review` de egm (lo invoca solo Mauricio). Nada quedó pendiente de R1, así que no hubo ítems nuevos que separar.
 Mauricio: invocó `/guardar`.
 (Cierre: 2026-12-24 00:07)
+
+## SECCIÓN 449
+Mauricio: abrió con `/todos main` y eligió el primer ítem de X5_V5, `[X5V5-R3]` (borrar las carpetas `reservado/` viejas y `.previas/` que dejó R1). Preguntó si con eso quedaban las 8 mejores hipótesis por activo y qué era lo que se iba a borrar. Aprobó el borrado y dijo que lo único que tiene que quedar a futuro por activo son las 8 mejores hipótesis vigentes.
+Claude: midió lo que había (8 carpetas `.previas/` con 118 corridas del método con tramo reservado, 254,6 MiB, y dos restos `.corriendo` de corridas cortadas del 2026-12-23, 428 KiB) y aclaró que R3 no toca las hipótesis vivas: las 8 mejores son `[X5V5-F13]`. Borró lo aprobado (`resources/x5/v5` pasó de 536 a 281 MiB) y verificó: huellas de `memoria.json` y `panel/datos/` idénticas antes y después, cero carpetas `reservado/`, `.previas/` o `.corriendo`, y `--rehacer-todas` sin nada en formato anterior en los 8 activos. Movió R3 a `done.md` y anotó en F13 la decisión de Mauricio: H000 no es excepción, queda solo si está entre las 8 mejores.
+Mauricio: invocó `/cerrado`.
+Claude: R3 cerrado salvo una línea desactualizada de `docs/plans/x5v5_plan.md` (decía que las carpetas se borrarían al cerrar R1). Mauricio pidió corregirla y guardar; la línea quedó diciendo que R3 las borró el 2026-12-24.
+(Cierre: 2026-12-24 00:13)

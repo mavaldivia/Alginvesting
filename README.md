@@ -330,6 +330,7 @@ python scripts/X2_fundamentals.py --forzar
 
 ## Changelog
 
+- **2026-12-24** — chore(x5-v5): borradas las 118 corridas viejas de .previas y 2 restos .corriendo (255 MiB), R3 cerrado y F13 con las 8 mejores sin excepción (R3)
 - **2026-12-24** — feat(x5-v5): pesos del criterio propios de cada activo sobre el periodo completo, 30 corridas realineadas y panel actualizado (R1)
 - **2026-12-23** — feat(x5-v5): sin tramo reservado, 118 hipótesis rehechas de principio a fin y R1 dividido en R2 y R3 (R1)
 - **2026-12-23** — feat(x5-v5): retirar hipótesis mal formulada, conflicto de versión del panel probado, R1 y F12 planificados (F10b, G3)
