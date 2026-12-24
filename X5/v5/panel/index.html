@@ -23,10 +23,9 @@
       <label class="campo" for="activo">Activo
         <select id="activo"></select>
       </label>
-      <div class="acciones">
-        <button type="button" id="todas" class="boton">Mostrar todas</button>
-        <button type="button" id="solo8" class="boton">Solo las 8</button>
-      </div>
+      <label class="campo" for="top">Hipótesis
+        <select id="top"></select>
+      </label>
     </div>
     <div class="grupo-chips">
       <p class="etiqueta" id="et-chips">Hipótesis en los gráficos</p>
@@ -36,7 +35,7 @@
         <div id="chips-otros" class="chips" role="group" aria-label="Otras hipótesis, en gris"></div>
       </details>
     </div>
-    <p class="nota">El panel muestra solo las 8 mejores según el criterio vigente, de la mejor a la peor, cada una con su color. Cada una conserva su color mientras siga entre las 8. Toca una para ocultar o mostrar su línea.</p>
+    <p class="nota">El panel trae las 8 mejores según el criterio vigente, de la mejor a la peor, cada una con su color. «Top N» deja solo las N mejores en todo el panel, con la frontera recalculada entre ellas; cada una conserva su color. Toca una para ocultar o mostrar su línea.</p>
   </section>
 
   <main id="graficos" class="graficos"></main>

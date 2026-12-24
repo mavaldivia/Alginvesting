@@ -1921,3 +1921,17 @@ Con el orden ya fijado (primero se retiran las repetidas y después se eligen la
 - **Panel.** La tabla del criterio tiene una columna `α` (`α1 = 1`, `α2 = 0,5`, `α3 = 1`), la regla `w_i = α_i / el promedio de su F`, la regla de validez, la insignia "sin operar" y `sin_operar` en `meta.json`.
 - **Qué se actualizó.** Las ocho memorias pasaron a v4 con `recalcular`; `--realinear` revisó todas las hipótesis con variantes (rehizo la corrida guardada donde cambió la ganadora: AMZN H002, H003 y H005; ANT H003 a H005; MSFT H001 a H004; TSLA H007; ETHUSD H006, H022 y H032). Mejor de cada activo ahora: AMZN H002 (0,631), ANT H004 (0,806), BTCUSD H055 (3,164), ETHUSD H035 (1,509), GOOGL H005 (0,859), MSFT H002 (0,736), NVDA H006 (1,301), TSLA H006 (1,608). MSFT H006 queda "sin operar".
 - **Un cambio de criterio no avisa** (`[X5V5-G2]`): la mejor que cambió por este recalculo no mandó aviso.
+
+## 2026-12-24 — X5V5-C12: filtro «Top N» en el panel (Mauricio)
+
+- **Decisión (Mauricio).** El botón «Solo las 8» pasa a una lista «Top 1» a «Top 8», como filtro de todo el panel (gráficos, plano de cada par, tabla y chips), y la frontera de cada plano se recalcula entre las N visibles.
+- **Qué se hizo.** `panel.js`: `hipsDe`, `cursDe` y `parsDe` ya devuelven solo las N primeras por `puesto`; `fronteraDe` recalcula la frontera (misma regla que `frontera_n`: sin quemadas ni sin operar, y de dos iguales queda la primera). La elección queda en `pref.top`. «Mostrar todas» salió; `X5V5_panel.py` no cambió.
+- **Descartado.** Dejar el filtro como botones (con 8 opciones no caben bien en el celular) y usar `en_frontera` del script (con un top menor mostraría una frontera que ya no es la del plano).
+
+## 2026-12-24 — X5V5-R2: pesos propios de las acciones con las combinaciones de hoy (Mauricio)
+
+- **Decisión (Mauricio).** No se espera a que el loop corra semillas en las acciones: sin semillas `F3` = 0 (una sola corrida, 100 % confiable y 0 % de error) y `w3` no pesa. Se implementa ahora.
+- **Qué se hizo.** `w1` y `w2` de las seis acciones se recalcularon con la regla de `[X5V5-R1]` sobre las combinaciones de sus hipótesis vigentes (sin retiradas ni descartadas): AMZN 37, ANT 27, GOOGL 22, MSFT 27, NVDA 51 y TSLA 34. Con eso 5 hipótesis cambiaron de combinación ganadora (se realinearon) y la mejor de MSFT pasó de H007 a H004. BTCUSD y ETHUSD no se tocan.
+- **`w3` de ANT.** Solo ANT H005 tiene semillas (20, una combinación). Con una combinación `w3 = α3 / promedio(F3)` es el inverso de su propio error y esa hipótesis pierde justo 1,0 de puntaje sea cual sea su error (pasaba de 0,77 a −0,23 con un error de 0,004). `w3` queda en 1 hasta que haya al menos 5 combinaciones con semillas. Esto lo decidió Claude como detalle de implementación; cambiar el piso es una constante.
+- **Se mantuvo la regla de R1.** El promedio incluye todas las combinaciones, también las que no operan (AMZN 11 de 37, MSFT 9 de 27, TSLA 5 de 34). Sin ellas `w2` de MSFT sería 1,109 en vez de 1,434, y el `w1` de AMZN 0,615 en vez de 0,706. No se cambió para no sumar otra regla a la de BTCUSD y ETHUSD.
+- **Cómo repetirlo.** `python X5/verificaciones_v5/R2/R2_pesos.py [--aplicar]`, y después `X5V5_correr.py --realinear` y `X5V5_memoria.py recalcular`.

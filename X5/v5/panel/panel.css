@@ -88,9 +88,9 @@ p { margin: 0; }
 .graficos { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
 
 /* Filtros */
-.fila { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 12px; }
+.fila { display: flex; flex-wrap: wrap; align-items: end; gap: 12px 20px; }
 .campo { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: var(--fg2); }
-select, .boton {
+select {
   font: inherit;
   font-size: 14px;
   color: var(--fg);
@@ -101,9 +101,6 @@ select, .boton {
   min-height: 36px;
 }
 select { min-width: 140px; }
-.boton { cursor: pointer; }
-.boton:hover { background: var(--hover); }
-.acciones { display: flex; gap: 8px; flex-wrap: wrap; }
 .chips { display: flex; flex-wrap: wrap; gap: 8px; }
 .chip {
   display: inline-flex;
@@ -230,6 +227,6 @@ th[aria-sort="descending"] button::after { content: ' ▼'; font-size: 10px; }
   .tarjeta { padding: 20px; }
 }
 @media (prefers-reduced-motion: no-preference) {
-  .chip, .boton { transition: background-color 0.12s ease; }
+  .chip { transition: background-color 0.12s ease; }
 }
 

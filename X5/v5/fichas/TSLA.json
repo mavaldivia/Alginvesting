@@ -7,8 +7,8 @@
   "spread_compra_usd": 0.07,
   "umbral_aviso_usd": 300.0,
   "nivel_riesgo": 0,
-  "peso_valor": 2.1723970881189434,
-  "peso_caida": 0.6413109421755575,
+  "peso_valor": 1.6312660607739362,
+  "peso_caida": 0.7186762852450672,
   "peso_error": 1.0,
   "alphas": [
     1.0,
@@ -16,10 +16,10 @@
     1.0
   ],
   "promedios_criterio": [
-    0.460321,
-    0.779653
+    0.6130207843137256,
+    0.6957235270807648
   ],
-  "origen_pesos": "`w1` y `w2`: promedio de F1 y F2 sobre las 22 combinaciones candidatas de sus 3 hipótesis, en el periodo completo (2026-12-23, `[X5V5-R1]`). Son pocas: se vuelven a fijar cuando el loop junte más (`[X5V5-R2]`). `w3` sin calcular: ninguna combinación tiene semillas, F3 vale 0 y `w3` no pesa (queda en 1). Pesos `w_i = α_i / promedio(F_i)` con α = (1, ½, 1) desde el 2026-12-24 (`[X5V5-F17]`).",
+  "origen_pesos": "`w1` y `w2`: promedio de F1 y F2 sobre las 34 combinaciones candidatas de sus 5 hipótesis vigentes, en el periodo completo (2026-12-24, `[X5V5-R2]`). Sin semillas `F3` vale 0 (una sola corrida, sin error) y `w3` no pesa (queda en 1). Pesos `w_i = α_i / promedio(F_i)` con α = (1, ½, 1) (`[X5V5-F17]`). Se vuelven a fijar si el loop junta bastantes más.",
   "resumen_cada": 5,
   "tol_confiabilidad": 0.1,
   "rangos": {

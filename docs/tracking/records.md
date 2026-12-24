@@ -3651,3 +3651,10 @@ Claude: en `panel.js` la descripción de `OA_max` ahora dice que es el tope y qu
 Mauricio: confirmó la lectura ("si").
 Claude: cerró C11 pasándolo de `todos.md` a `done.md` y actualizó los contadores del encabezado. Un error propio: la primera edición de la línea de estado se comió el título de C12; restauró `todos.md` desde git y rehizo el cierre. Quedan 11 pendientes en X5_V5; los próximos son C12, F18 y F15.
 (Cierre: 2026-12-24 12:43)
+
+## SECCIÓN 456
+Mauricio: pidió /todos main, los 8 próximos y trabajar C12 y R2 en secuencia. Confirmó que el panel con el filtro se ve bien y, sobre R2, que sin semillas F3 = 0 (100 % confiable, 0 % error) y que lo implementáramos ahora, sin esperar semillas en las acciones.
+Claude: C12: cambié «Mostrar todas» y «Solo las 8» por una lista «Top 1» a «Top 8» que filtra todo el panel (gráficos, planos, tabla, chips), con la frontera recalculada en la página (`fronteraDe`, calza con `en_frontera` en los 8 activos); prueba nueva `tests/test_x5v5_panel_top.py`, revisión en navegador con datos reales y panel de claude.ai actualizado.
+Claude: R2: `X5/verificaciones_v5/R2/R2_pesos.py` recalcula `w1` y `w2` de las seis acciones con sus combinaciones de hoy (22 a 51, antes 12 a 23); 5 hipótesis cambiaron de ganadora y se realinearon, la mejor de MSFT pasó de H007 a H004. `w3` queda en 1 en las seis: ANT H005 es la única con semillas y con una sola combinación `w3` sería el inverso de su error (la dejaba en −0,23), así que se calcula desde 5 combinaciones con semillas. Panel actualizado, 679 pruebas en verde.
+Claude: C12 y R2 pasaron a `done.md` con su decisión en `decisiones.md`; `CLAUDE.md` y el plan al día. Pendiente para Mauricio: decidir si el promedio de los pesos debe excluir las combinaciones que no operan (se dejó como R1) y si F18 es lo siguiente.
+(Cierre: 2026-12-24 13:00)
