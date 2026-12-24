@@ -303,6 +303,18 @@ def test_una_corrida_anterior_tocada_falla(mundo):
     assert p.estado == g1.FALLA and 'BTCUSD H000' in p.detalle
 
 
+def test_una_corrida_anterior_borrada_por_quedar_fuera_de_las_8_no_es_una_alteracion(mundo):
+    import shutil
+    dia_completo(mundo)
+    shutil.rmtree(mundo.ctx.destino / 'BTCUSD' / 'H000')
+    p = unico(mundo.estados(g1._integridad), 'anterior')
+    assert p.estado == g1.FALLA and 'BTCUSD H000' in p.detalle                      # sin la marca, falta una corrida
+    mundo.mem['BTCUSD']['hipotesis']['H000']['descartada'] = {'fecha': hora(20), 'puesto': 9, 'razon': 'fuera de las 8 mejores'}
+    mundo._guardar_memoria('BTCUSD')
+    p = unico(mundo.estados(g1._integridad), 'anterior')
+    assert p.estado == g1.OK
+
+
 def test_las_actualizaciones_traen_su_hora_prevista_y_efectiva(mundo):
     mundo.corrida('BTCUSD', 'H001', 0.5, 1, 1.1, delta=24.0)
     mundo.corrida('ETHUSD', 'H001', 0.4, 2, 2.1, delta=168.0)

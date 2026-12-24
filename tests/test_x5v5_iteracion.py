@@ -234,3 +234,78 @@ def test_si_un_activo_muestra_lo_de_la_vuelta_anterior_el_cierre_no_dice_que_el_
     ciclo.entorno.iteracion_completa('H001', -2.0)
     inf = ciclo.cerrar()
     assert any('ETHUSD muestra lo de la vuelta anterior' in l for l in inf.lineas) and any('falta publicar' in l for l in inf.lineas)
+
+
+def test_al_cerrar_la_iteracion_se_retiran_las_repetidas_de_la_nueva_antes_de_elegir_nada_mas(ciclo):
+    ciclo.metricas['H000'] = {'puntaje': -1.0, 'valor_final': 2000.0, 'peor_caida': 0.5}
+    ciclo.metricas['H001'] = {'puntaje': -2.5, 'valor_final': 900.0, 'peor_caida': 0.9}
+    ciclo.metricas['H002'] = {'puntaje': -1.0, 'valor_final': 2000.0, 'peor_caida': 0.5}   # repite a H000
+    for h in ('H000', 'H001'):
+        ciclo.entorno.escribir_hipotesis(h)
+        ciclo.cerrar()
+    assert ciclo.entorno.memoria()['hipotesis']['H000'].get('retirada') is None
+    ciclo.entorno.escribir_hipotesis('H002')
+    inf = ciclo.cerrar()
+    assert 'Repetidas retiradas: H000 (queda H002).' in inf.lineas
+    m = ciclo.entorno.memoria()
+    assert m['hipotesis']['H000']['retirada']['repetida_de'] == 'H002' and m['hipotesis']['H002'].get('retirada') is None
+    assert m['mejor']['hipotesis'] == 'H002' and m['hipotesis']['H002']['paso'] == 'analizada'
+
+
+def test_al_cerrar_la_iteracion_no_se_tocan_los_grupos_viejos_que_nadie_ha_aprobado(ciclo):
+    # Dos repetidas que ya estaban (no pasaron por `cerrar`) y una hipótesis nueva que no repite a nadie.
+    ciclo.entorno.iteracion_completa('H000', -1.0, valor_final=2000.0, peor_caida=0.5)
+    ciclo.entorno.iteracion_completa('H001', -1.0, valor_final=2000.0, peor_caida=0.5)
+    ciclo.metricas['H002'] = {'puntaje': -2.5, 'valor_final': 900.0, 'peor_caida': 0.9}
+    ciclo.entorno.escribir_hipotesis('H002')
+    inf = ciclo.cerrar()
+    m = ciclo.entorno.memoria()
+    assert m['hipotesis']['H002']['paso'] == 'analizada'
+    assert not any(e.get('retirada') for e in m['hipotesis'].values())   # el grupo viejo espera el visto bueno de Mauricio
+    assert not any(l.startswith('Repetidas retiradas') for l in inf.lineas)
+
+
+def test_una_hipotesis_nueva_parecida_a_otra_mejor_es_la_que_se_retira(ciclo):
+    ciclo.metricas['H000'] = {'puntaje': -1.0, 'valor_final': 2000.0, 'peor_caida': 0.5}
+    ciclo.metricas['H001'] = {'puntaje': -1.01, 'valor_final': 2010.0, 'peor_caida': 0.5}   # parecida y peor
+    for h in ('H000', 'H001'):
+        ciclo.entorno.escribir_hipotesis(h)
+        inf = ciclo.cerrar()
+    assert 'Repetidas retiradas: H001 (queda H000).' in inf.lineas
+    m = ciclo.entorno.memoria()
+    assert m['hipotesis']['H001']['retirada']['repetida_de'] == 'H000' and m['hipotesis']['H001']['paso'] == 'analizada'
+    assert m['mejor']['hipotesis'] == 'H000' and 'Sigue: formular H002' in inf.lineas   # la retirada no bloquea formular
+
+
+def _ocho(ciclo):
+    for k in range(8):
+        ciclo.entorno.iteracion_completa(f'H{k:03d}', -2.0 + k * 0.3, valor_final=1000.0 + 500 * k, peor_caida=0.9 - 0.05 * k)
+
+
+def test_una_hipotesis_nueva_que_no_entra_a_las_8_se_analiza_y_despues_se_le_borra_la_corrida(ciclo):
+    _ocho(ciclo)
+    ciclo.metricas['H008'] = {'puntaje': -9.0, 'valor_final': 500.0, 'peor_caida': 0.95}
+    ciclo.entorno.escribir_hipotesis('H008')
+    inf = ciclo.cerrar()
+    assert any(l.startswith('Fuera de las 8 mejores') and 'H008 (puesto 9)' in l for l in inf.lineas)
+    m = ciclo.entorno.memoria()
+    assert m['hipotesis']['H008']['paso'] == 'analizada' and m['hipotesis']['H008']['analisis']   # quedó registrada antes de borrarse
+    assert m['hipotesis']['H008']['descartada']['puesto'] == 9
+    assert not (ciclo.entorno.destino / 'BTCUSD' / 'H008').exists()
+    assert 'Sigue: formular H009' in inf.lineas
+    assert '| H008' not in (ciclo.entorno.destino / 'BTCUSD' / 'resumen.md').read_text(encoding='utf-8')
+    assert 'Estado: 9 iteraciones cerradas' in (ciclo.entorno.destino / 'BTCUSD' / 'resumen.md').read_text(encoding='utf-8')
+
+
+def test_una_que_entra_a_las_8_saca_a_la_octava_y_las_repetidas_se_retiran_antes(ciclo):
+    _ocho(ciclo)
+    ciclo.metricas['H008'] = {'puntaje': -2.0, 'valor_final': 1000.0, 'peor_caida': 0.9}   # idéntica a H000 (la peor)
+    ciclo.entorno.escribir_hipotesis('H008')
+    inf = ciclo.cerrar()
+    assert 'Repetidas retiradas: H000 (queda H008).' in inf.lineas
+    assert not any(l.startswith('Fuera de las 8 mejores') for l in inf.lineas)   # sin la repetida, las 8 caben
+    assert (ciclo.entorno.destino / 'BTCUSD' / 'H008' / 'corrida.json').exists()
+    ciclo.metricas['H009'] = {'puntaje': 5.0, 'valor_final': 9000.0, 'peor_caida': 0.1}   # mejor que todas
+    ciclo.entorno.escribir_hipotesis('H009')
+    inf = ciclo.cerrar()
+    assert any(l.startswith('Fuera de las 8 mejores') and 'H008 (puesto 9)' in l for l in inf.lineas)

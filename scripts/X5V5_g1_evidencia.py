@@ -98,6 +98,8 @@ def _foto_activo(a: str, ctx: Ctx) -> dict:
         'hipotesis': {h: {'paso': e['paso'], 'puntaje': _puntaje(e), 'formulada': e.get('formulada'),
                           'analizada': (e.get('analisis') or {}).get('fecha'), 'fallas': e.get('fallas', 0)}
                       for h, e in mem.get('hipotesis', {}).items()},
+        'descartadas': sorted(h for h, e in mem.get('hipotesis', {}).items()   # su carpeta se borró a propósito (`[X5V5-F13]`)
+                              if e.get('descartada') or (e.get('retirada') or {}).get('carpeta_borrada')),
         'mejor': (mem.get('mejor') or {}).get('hipotesis'),
         'mejor_puntaje': (mem.get('mejor') or {}).get('puntaje'),
         'mejores': mem.get('mejores', []),
@@ -278,7 +280,7 @@ def _integridad(ini: dict, ahora: dict, args, ctx: Ctx) -> list:
     pruebas = [Prueba('PA2', 'Lo guardado de cada corrida es lo que ella anotó', FALLA if alteradas else OK,
                       f'distintos: {", ".join(alteradas)}' if alteradas else f'{vistas} archivos con la misma huella que anotó su corrida')]
     movidas = [f'{a} {h}' for a in args.activos for h, s in ini['activos'][a]['corridas'].items()
-               if ahora['activos'][a]['corridas'].get(h) != s]
+               if ahora['activos'][a]['corridas'].get(h) != s and h not in ahora['activos'][a].get('descartadas', ())]
     previas = sum(len(ini['activos'][a]['corridas']) for a in args.activos)
     pruebas.append(Prueba('G1', 'Lo anterior no cambió', FALLA if movidas else OK,
                           f'corridas anteriores cambiadas: {", ".join(movidas)}' if movidas else f'{previas} corridas anteriores iguales'))

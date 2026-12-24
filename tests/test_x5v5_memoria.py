@@ -537,6 +537,239 @@ def test_las_corridas_en_disco_dejan_fuera_a_las_retiradas_salvo_que_se_pidan(en
     assert set(mt.retiradas('BTCUSD', entorno.destino)) == {'H002'}
 
 
+# ─── Retirar las repetidas (`[X5V5-F12]`) ────────────────────────────────────────────────────────
+
+def con_repetidas(entorno):
+    """H000 y H001 idénticas, H002 distinta y H003 parecida a ellas (con peor puntaje)."""
+    entorno.iteracion_completa('H000', -1.00, valor_final=2000.0, peor_caida=0.5)
+    entorno.iteracion_completa('H001', -1.00, valor_final=2000.0, peor_caida=0.5)
+    entorno.iteracion_completa('H002', -2.50, valor_final=900.0, peor_caida=0.9)
+    entorno.iteracion_completa('H003', -1.01, valor_final=2010.0, peor_caida=0.503)
+
+
+def test_entre_idénticas_queda_la_de_id_mas_reciente_y_entre_parecidas_la_de_mejor_puntaje(entorno):
+    con_repetidas(entorno)
+    # H000 y H001 son idénticas: queda H001, la última. H003 es parecida y peor: se va aunque sea la más nueva.
+    assert mem.repetidas(entorno.memoria()) == {'H000': 'H001', 'H003': 'H001'}
+    assert mem.repetidas(entorno.memoria(), solo='H002') == {}
+
+
+def test_entre_parecidas_queda_la_de_mejor_puntaje_sea_la_vieja_o_la_nueva(entorno):
+    entorno.iteracion_completa('H000', -1.00, valor_final=2000.0, peor_caida=0.5)
+    entorno.iteracion_completa('H001', -0.99, valor_final=2005.0, peor_caida=0.5)   # parecida y un poco mejor
+    entorno.iteracion_completa('H002', -1.00, valor_final=2000.0, peor_caida=0.5)   # idéntica a H000
+    assert mem.repetidas(entorno.memoria()) == {'H000': 'H001', 'H002': 'H001'}
+    m = mem.abrir('BTCUSD', entorno.destino)
+    m['hipotesis']['H001']['corrida']['metricas']['puntaje'] = -1.01   # ahora la peor del grupo
+    assert mem.repetidas(m) == {'H000': 'H002', 'H001': 'H002'}   # H000 y H002 siguen idénticas: queda la última
+
+
+def test_una_cadena_de_parecidos_no_arrastra_a_la_que_ya_se_ve_distinta_de_la_que_queda(entorno):
+    entorno.iteracion_completa('H000', -1.00, valor_final=2000.0, peor_caida=0.5)
+    entorno.iteracion_completa('H001', -1.00, valor_final=2015.0, peor_caida=0.5)   # a menos de 1 % de H000 y de H002
+    entorno.iteracion_completa('H002', -1.00, valor_final=2030.0, peor_caida=0.5)   # a 1,5 % de H000
+    assert mem.repetidas(entorno.memoria()) == {'H001': 'H002'}   # H000 se ve distinta de la que queda y se queda
+
+
+def test_dos_puntos_juntos_en_el_plano_pero_con_otro_puntaje_no_se_repiten(entorno):
+    entorno.iteracion_completa('H000', -1.00, valor_final=2000.0, peor_caida=0.5)
+    entorno.iteracion_completa('H001', -1.40, valor_final=2000.0, peor_caida=0.5)   # igual en el plano, otro error estándar
+    assert mem.repetidas(entorno.memoria()) == {}
+
+
+def test_una_quemada_no_repite_a_una_que_no_se_quemo(entorno):
+    entorno.iteracion_completa('H000', -1.00, valor_final=2000.0, peor_caida=0.5)
+    entorno.iteracion_completa('H001', -1.00, valor_final=2000.0, peor_caida=0.5, quemada=True)
+    assert mem.repetidas(entorno.memoria()) == {}
+
+
+def test_retirar_las_repetidas_deja_la_razon_y_la_que_queda_sin_borrar_carpetas_ni_marcar_lecciones(entorno):
+    con_repetidas(entorno)
+    leccion = mem.agregar_leccion('BTCUSD', 'El tope de OA protege más de lo que cuesta.', 'BTCUSD H000', entorno.destino)
+    assert mem.retirar_repetidas('BTCUSD', entorno.destino) == {'H000': 'H001', 'H003': 'H001'}
+    m = entorno.memoria()
+    r = m['hipotesis']['H000']['retirada']
+    assert r['repetida_de'] == 'H001' and r['razon'].startswith('repetida de H001') and 'idénticas' in r['razon']
+    assert r['lecciones'] == [] and 'parecidas' in m['hipotesis']['H003']['retirada']['razon']
+    assert not any('retirada' in x for x in m['lecciones'])   # lo que enseñaba H000 sigue valiendo
+    assert (entorno.destino / 'BTCUSD' / 'H000' / 'corrida.json').exists()
+    assert m['mejor']['hipotesis'] == 'H001'   # la mejor era H000 o H001, idénticas: queda la última
+    assert mem.repetidas(m) == {}   # una segunda pasada no encuentra nada
+    texto = mem.texto_estado(m, entorno.reanudar())
+    assert 'Repetidas (' in texto and 'H000 (de H001)' in texto and 'H003 (de H001)' in texto
+    assert 'Retiradas (supuesto falso' not in texto and leccion in texto
+    assert [l.split()[0] for l in texto.splitlines() if l.startswith('H00')] == ['H001', 'H002']
+
+
+def test_simular_las_repetidas_no_escribe_nada(entorno):
+    con_repetidas(entorno)
+    antes = mem.ruta_de('BTCUSD', entorno.destino).read_bytes()
+    assert mem.retirar_repetidas('BTCUSD', entorno.destino, simular=True) == {'H000': 'H001', 'H003': 'H001'}
+    assert mem.ruta_de('BTCUSD', entorno.destino).read_bytes() == antes
+
+
+def test_con_solo_se_retira_dentro_del_grupo_de_esa_hipotesis(entorno):
+    entorno.iteracion_completa('H000', -1.00, valor_final=2000.0, peor_caida=0.5)
+    entorno.iteracion_completa('H001', -1.00, valor_final=2000.0, peor_caida=0.5)
+    entorno.iteracion_completa('H002', -2.50, valor_final=900.0, peor_caida=0.9)
+    entorno.iteracion_completa('H003', -2.50, valor_final=900.0, peor_caida=0.9)
+    assert mem.retirar_repetidas('BTCUSD', entorno.destino, solo='H003') == {'H002': 'H003'}
+    assert set(mt.retiradas('BTCUSD', entorno.destino)) == {'H002'}   # el grupo de H000 y H001 espera el visto bueno
+    assert mem.repetidas(entorno.memoria(), solo='H099') == {}
+
+
+def test_con_solo_una_nueva_peor_que_una_parecida_se_retira_ella_y_no_las_viejas(entorno):
+    entorno.iteracion_completa('H000', -1.00, valor_final=2000.0, peor_caida=0.5)
+    entorno.iteracion_completa('H001', -1.00, valor_final=2000.0, peor_caida=0.5)   # grupo viejo, idéntico a H000
+    entorno.iteracion_completa('H002', -1.01, valor_final=2010.0, peor_caida=0.5)   # la nueva: parecida y peor
+    assert mem.repetidas(entorno.memoria(), solo='H002') == {'H002': 'H001'}   # H000 espera el visto bueno
+
+
+def test_h000_no_esta_exenta_y_reponer_la_devuelve(entorno):
+    entorno.iteracion_completa('H000', -1.00, valor_final=2000.0, peor_caida=0.5)
+    entorno.iteracion_completa('H001', -1.00, valor_final=2000.0, peor_caida=0.5)
+    mem.retirar_repetidas('BTCUSD', entorno.destino)
+    assert set(mt.retiradas('BTCUSD', entorno.destino)) == {'H000'}
+    assert mem.reponer('BTCUSD', 'H000', entorno.destino) in ('H000', 'H001')
+    assert 'retirada' not in entorno.memoria()['hipotesis']['H000']
+
+
+def test_lo_formulado_sobre_una_repetida_no_se_marca_para_reformular(entorno):
+    entorno.iteracion_completa('H000', -1.00, valor_final=2000.0, peor_caida=0.5)
+    entorno.iteracion_completa('H001', -1.00, valor_final=2000.0, peor_caida=0.5)
+    entorno.iteracion_completa('H002', -2.50, valor_final=900.0, peor_caida=0.9)
+    m = mem.abrir('BTCUSD', entorno.destino)
+    m['hipotesis']['H002']['compara_con'] = 'H000'
+    mem._escribir(m, entorno.destino)
+    mem.retirar_repetidas('BTCUSD', entorno.destino)   # H000 queda como repetida de H001
+    m = entorno.memoria()
+    assert mem.sobre_retirada(m) == {}
+    assert 'Reformular' not in mem.texto_estado(m, entorno.reanudar())
+
+
+def test_no_se_repite_a_una_hipotesis_que_no_esta_vigente_ni_a_si_misma(entorno):
+    con_repetidas(entorno)
+    m = mem.abrir('BTCUSD', entorno.destino)
+    with pytest.raises(ValueError, match='no puede repetir'):
+        mem._retirar(m, 'H000', 'repetida de H000 que no existe.', repetida_de='H000')
+    with pytest.raises(ValueError, match='no puede repetir'):
+        mem._retirar(m, 'H000', 'repetida de H099 que no existe.', repetida_de='H099')
+
+
+def test_la_linea_de_comandos_simula_y_retira_las_repetidas(entorno, capsys):
+    con_repetidas(entorno)
+    assert mem.main(comando(entorno, 'repetidas', '--simular')) == 0
+    salida = capsys.readouterr().out
+    assert '2 repetidas (simulación, no se retiró nada) de 4 vigentes' in salida and 'H000 -> H001' in salida
+    assert mt.retiradas('BTCUSD', entorno.destino) == {}
+    assert mem.main(comando(entorno, 'repetidas')) == 0
+    assert '2 repetidas retiradas de 4 vigentes' in capsys.readouterr().out
+    assert set(mt.retiradas('BTCUSD', entorno.destino)) == {'H000', 'H003'}
+
+
+# ─── Solo las 8 mejores (`[X5V5-F13]`) ───────────────────────────────────────────────────────────
+
+def con_diez(entorno):
+    """H000 a H009 con puntajes y valores finales distintos (H009 la mejor, H000 la peor): ninguna se repite."""
+    for k in range(10):
+        entorno.iteracion_completa(f'H{k:03d}', -2.0 + k * 0.3, valor_final=1000.0 + 500 * k, peor_caida=0.9 - 0.05 * k)
+
+
+def test_las_que_quedan_fuera_de_las_8_pierden_la_carpeta_pero_no_su_archivo_ni_su_linea(entorno):
+    con_diez(entorno)
+    assert mem.fuera_de_las_8(entorno.memoria()) == {'H001': 9, 'H000': 10}
+    assert mem.descartar_fuera_de_las_8('BTCUSD', entorno.destino) == {'H001': 9, 'H000': 10}
+    m = entorno.memoria()
+    for h in ('H000', 'H001'):
+        assert not (entorno.destino / 'BTCUSD' / h).exists()                        # la corrida se borró
+        assert (entorno.hipotesis / 'BTCUSD' / f'{h}.py').exists()                 # su archivo queda
+        e = m['hipotesis'][h]
+        assert e['descartada']['puesto'] in (9, 10) and e['corrida']['metricas']['valor_final'] and e['analisis']   # y su línea
+    assert (entorno.destino / 'BTCUSD' / 'H002' / 'corrida.json').exists()
+    assert m['mejor']['hipotesis'] == 'H009' and 'H000' not in m['frontera']
+    assert [c.name for c in mt.corridas('BTCUSD', entorno.destino)] == [f'H{k:03d}' for k in range(2, 10)]
+    assert set(mt.descartadas('BTCUSD', entorno.destino)) == {'H000', 'H001'}
+
+
+def test_reanudar_no_da_por_faltantes_ni_revive_a_las_descartadas_ni_repite_su_id(entorno):
+    con_diez(entorno)
+    mem.descartar_fuera_de_las_8('BTCUSD', entorno.destino)
+    for _ in range(2):
+        r = entorno.reanudar()
+    assert (r.siguiente, r.hipotesis, r.avisos) == ('formular', 'H010', [])
+    assert entorno.memoria()['hipotesis']['H000'].get('descartada')
+    mem.recalcular('BTCUSD', destino=entorno.destino)
+    assert entorno.memoria()['mejor']['hipotesis'] == 'H009'
+
+
+def test_el_estado_lista_las_8_en_la_tabla_y_las_demas_aparte_con_su_idea(entorno):
+    con_diez(entorno)
+    mem.descartar_fuera_de_las_8('BTCUSD', entorno.destino)
+    texto = mem.texto_estado(entorno.memoria(), entorno.reanudar())
+    tabla = [l.split()[0] for l in texto.splitlines() if l.startswith('H0') and 'puesto' not in l]
+    assert tabla == [f'H{k:03d}' for k in range(2, 10)]
+    assert 'Fuera de las 8 mejores' in texto and f'{"H000":<10}puesto 10' in texto and 'Cambio de prueba de H000.' in texto
+
+
+def test_simular_el_descarte_no_borra_ni_escribe_nada(entorno):
+    con_diez(entorno)
+    antes = mem.ruta_de('BTCUSD', entorno.destino).read_bytes()
+    assert mem.descartar_fuera_de_las_8('BTCUSD', entorno.destino, simular=True) == {'H001': 9, 'H000': 10}
+    assert mem.ruta_de('BTCUSD', entorno.destino).read_bytes() == antes
+    assert (entorno.destino / 'BTCUSD' / 'H000' / 'corrida.json').exists()
+
+
+def test_con_8_o_menos_no_se_descarta_nada(entorno):
+    for k in range(8):
+        entorno.iteracion_completa(f'H{k:03d}', -2.0 + k * 0.3, valor_final=1000.0 + 500 * k, peor_caida=0.9 - 0.05 * k)
+    assert mem.descartar_fuera_de_las_8('BTCUSD', entorno.destino) == {}
+    assert len(mt.corridas('BTCUSD', entorno.destino)) == 8
+
+
+def test_un_corte_entre_la_marca_y_el_borrado_deja_la_carpeta_fuera_de_todo_y_se_borra_la_proxima_vez(entorno, monkeypatch):
+    con_diez(entorno)
+
+    def cortar(*a, **k):
+        raise Muerto()
+
+    monkeypatch.setattr(mem, '_borrar_carpeta', cortar)
+    with pytest.raises(Muerto):
+        mem.descartar_fuera_de_las_8('BTCUSD', entorno.destino)
+    assert (entorno.destino / 'BTCUSD' / 'H000' / 'corrida.json').exists()          # la carpeta sigue...
+    assert [c.name for c in mt.corridas('BTCUSD', entorno.destino)] == [f'H{k:03d}' for k in range(2, 10)]   # ...pero no cuenta
+    monkeypatch.undo()
+    assert mem.descartar_fuera_de_las_8('BTCUSD', entorno.destino) == {}             # ya no hay nada nuevo que marcar
+    assert not (entorno.destino / 'BTCUSD' / 'H000').exists() and not (entorno.destino / 'BTCUSD' / 'H001').exists()
+
+
+def test_primero_se_retiran_las_repetidas_y_despues_se_eligen_las_8(entorno):
+    for k in range(8):
+        entorno.iteracion_completa(f'H{k:03d}', -2.0 + k * 0.3, valor_final=1000.0 + 500 * k, peor_caida=0.9 - 0.05 * k)
+    entorno.iteracion_completa('H008', -2.0, valor_final=1000.0, peor_caida=0.9)   # idéntica a H000
+    assert mem.fuera_de_las_8(entorno.memoria()) != {}                              # contada como 9.ª, H000 saldría
+    mem.retirar_repetidas('BTCUSD', entorno.destino)
+    assert set(mt.retiradas('BTCUSD', entorno.destino)) == {'H000'}
+    assert mem.fuera_de_las_8(entorno.memoria()) == {}                              # sin la repetida, las 8 son las que quedan
+
+
+def test_una_descartada_no_bloquea_formular_ni_cuenta_para_repetidas(entorno):
+    con_diez(entorno)
+    mem.descartar_fuera_de_las_8('BTCUSD', entorno.destino)
+    entorno.iteracion_completa('H010', -2.0, valor_final=1000.0, peor_caida=0.9)    # igual que la descartada H000
+    assert mem.repetidas(entorno.memoria()) == {}                                   # una descartada ya no está en el mapa
+
+
+def test_la_linea_de_comandos_simula_y_descarta(entorno, capsys):
+    con_diez(entorno)
+    assert mem.main(comando(entorno, 'descartar', '--simular')) == 0
+    salida = capsys.readouterr().out
+    assert '2 saldrían de las 8 mejores (simulación, no se borró nada' in salida and 'H000: puesto 10' in salida
+    assert (entorno.destino / 'BTCUSD' / 'H000').exists()
+    assert mem.main(comando(entorno, 'descartar')) == 0
+    assert '2 descartadas (carpeta borrada)' in capsys.readouterr().out
+    assert not (entorno.destino / 'BTCUSD' / 'H000').exists()
+
+
 def test_la_linea_de_comandos_retira_y_repone(entorno, capsys):
     con_tres(entorno)
     assert mem.main(comando(entorno, 'retirar', 'H001', '--razon', RAZON)) == 0

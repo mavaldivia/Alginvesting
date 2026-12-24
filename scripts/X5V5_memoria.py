@@ -10,6 +10,8 @@ corte. Un archivo por activo, `resources/x5/v5/{ACTIVO}/memoria.json` (fuera de 
     python scripts/X5V5_memoria.py --activo BTCUSD recalcular [--criterio 3]
     python scripts/X5V5_memoria.py --activo BTCUSD retirar H004 --razon "..." [--lecciones L005 L006]
     python scripts/X5V5_memoria.py --activo BTCUSD reponer H004
+    python scripts/X5V5_memoria.py --activo BTCUSD repetidas [--simular]
+    python scripts/X5V5_memoria.py --activo BTCUSD descartar [--simular]
 
 Qué guarda:
   - `hipotesis`: todas las que se formularon, también las malas y las quemadas. Cada una con qué cambió, su paso, las
@@ -28,6 +30,16 @@ Qué guarda:
     ni el resumen, no bloquea formular otra y no se le muestra al loop. Su carpeta y su archivo `H*.py` quedan en disco, y
     `reanudar` no la revive: la memoria manda sobre el disco en esto. Las lecciones que nacieron solo de ella quedan
     marcadas y dejan de verse. `reponer` deshace el retiro.
+  - `retirada` con `repetida_de` (`[X5V5-F12]`): la hipótesis quedó en el mismo punto (valor final, peor caída y puntaje) que
+    otra y se retira sola al cerrar la iteración (`retirar_repetidas`). Si son parecidas queda la de mejor puntaje; si son
+    idénticas, la de ID más reciente. No tiene supuesto falso: sus lecciones valen y lo formulado sobre ella no se reformula.
+    Se le borra la carpeta de corrida (`carpeta_borrada`; queda su `H###.py` y su línea aquí) y por eso `reponer` no la repone.
+    Va siempre antes de elegir las mejores (`[X5V5-F13]`): las 8 mejores se eligen entre las que quedan.
+  - `descartada` (`[X5V5-F13]`): una hipótesis vigente que quedó fuera de las 8 mejores. Se le borra la carpeta de corrida y
+    queda su `H###.py` (en git) y su línea aquí, con la idea, el mecanismo, los números finales y el análisis, para que el loop
+    no repita lo ya probado; se puede rehacer con `X5V5_correr.py --rehacer`. No cuenta para `mejor`, `frontera`, el panel ni
+    el resumen (salvo para contar iteraciones) y `reanudar` no la da por faltante. Se aplica al cerrar cada iteración, después
+    de retirar las repetidas; `descartar --simular` lista lo que sacaría sin tocar nada.
 
 Pasos de una iteración y punto de reanudación. Una hipótesis pasa por tres pasos, y cada uno queda confirmado cuando existe
 su resultado en disco:
@@ -51,6 +63,7 @@ import argparse
 import json
 import os
 import re
+import shutil
 import sys
 from datetime import datetime, timezone
 from pathlib import Path
@@ -177,6 +190,11 @@ def _vigentes(mem: dict) -> dict:
     return {h: e for h, e in mem['hipotesis'].items() if not e.get('retirada')}
 
 
+def _en_juego(mem: dict) -> dict:
+    """Las vigentes que siguen en el mapa: sin las retiradas ni las que quedaron fuera de las 8 mejores (`[X5V5-F13]`)."""
+    return {h: e for h, e in _vigentes(mem).items() if not e.get('descartada')}
+
+
 def _abiertas(mem: dict) -> list:
     return sorted(h for h, e in _vigentes(mem).items() if e['paso'] != 'analizada')
 
@@ -226,8 +244,8 @@ def _poner_corrida(mem: dict, id_: str, carpeta: Path) -> None:
 
 def _decidir_mejor(mem: dict) -> tuple:
     """Vuelve a evaluar todo el historial. Devuelve (nueva mejor o None, entraron a la frontera)."""
-    metricas = {h: e['corrida']['metricas'] for h, e in _vigentes(mem).items() if e['corrida']}
-    if not metricas:   # sin hipótesis vigentes con corrida (p. ej. se retiró la única): no queda mejor
+    metricas = {h: e['corrida']['metricas'] for h, e in _en_juego(mem).items() if e['corrida']}
+    if not metricas:   # sin hipótesis en juego con corrida (p. ej. se retiró la única): no queda mejor
         mem['mejor'], mem['frontera'], mem['quemadas'] = None, [], []
         return None, set()
     ev = mt.evaluar(metricas, mem['criterio'])
@@ -354,25 +372,25 @@ def _ids_de(texto: str) -> set:
     return {m.group(0) for m in ID_EN_TEXTO.finditer(texto or '')}
 
 
-def retirar(activo: str, id_: str, razon: str, lecciones: tuple = (), destino: Path = gc.CARPETA_X5_V5) -> dict:
-    """Saca `id_` del mapa (`[X5V5-F10b]`): una hipótesis con un supuesto falso en cómo se formuló o se midió no es
-    concluyente. No borra su carpeta. Marca como retiradas las lecciones cuyo origen nombra solo a `id_` y las de `lecciones`;
-    las que nombran a `id_` y a otra hipótesis no se tocan y se devuelven en `revisar`, para que Mauricio decida.
-    Devuelve `{'mejor': la mejor tras el retiro, 'era_la_mejor': bool, 'lecciones': [...], 'revisar': [...]}`."""
+def _retirar(mem: dict, id_: str, razon: str, lecciones: tuple = (), repetida_de: str | None = None) -> tuple:
+    """Marca `id_` como retirada en el diccionario (sin tocar el disco ni decidir la mejor). Con `repetida_de` (`[X5V5-F12]`)
+    no marca lecciones: lo que se aprendió de ella vale, es lo mismo que enseña la que queda. Devuelve
+    `(era_la_mejor, lecciones marcadas, lecciones por revisar)`."""
     if len((razon or '').strip()) < hip.MIN_TEXTO:
         raise ValueError(f'la razón es muy corta: dila en al menos {hip.MIN_TEXTO} caracteres.')
-    mem = abrir(activo, destino)
     e = mem['hipotesis'].get(id_)
     if e is None:
-        raise ValueError(f'{activo} {id_}: no está en la memoria.')
+        raise ValueError(f'{mem["activo"]} {id_}: no está en la memoria.')
     if e.get('retirada'):
-        raise ValueError(f'{activo} {id_}: ya está retirada ({e["retirada"]["razon"]}).')
+        raise ValueError(f'{mem["activo"]} {id_}: ya está retirada ({e["retirada"]["razon"]}).')
+    if repetida_de is not None and (repetida_de == id_ or repetida_de not in _en_juego(mem)):
+        raise ValueError(f'{mem["activo"]} {id_}: no puede repetir a {repetida_de}, que no es una hipótesis vigente distinta.')
     por_id = {x['id']: x for x in mem['lecciones']}
     desconocidas = [x for x in lecciones if x not in por_id]
     if desconocidas:
         raise ValueError(f'no existen las lecciones {", ".join(desconocidas)}.')
     marcadas, revisar = set(lecciones), []
-    for x in mem['lecciones']:
+    for x in mem['lecciones'] if repetida_de is None else []:
         nombradas = _ids_de(x['origen'])
         if id_ in nombradas and not x.get('retirada'):
             (marcadas.add(x['id']) if nombradas == {id_} else revisar.append(x['id']))
@@ -381,10 +399,109 @@ def retirar(activo: str, id_: str, razon: str, lecciones: tuple = (), destino: P
         por_id[x_id]['retirada'] = {'por': id_, 'fecha': ahora}
     era_la_mejor = bool(mem['mejor'] and mem['mejor']['hipotesis'] == id_)
     e['retirada'] = {'razon': razon.strip(), 'fecha': ahora, 'era_la_mejor': era_la_mejor, 'lecciones': sorted(marcadas)}
+    if repetida_de is not None:
+        e['retirada']['repetida_de'] = repetida_de
+    return era_la_mejor, sorted(marcadas), [x for x in revisar if x not in marcadas]
+
+
+def retirar(activo: str, id_: str, razon: str, lecciones: tuple = (), destino: Path = gc.CARPETA_X5_V5) -> dict:
+    """Saca `id_` del mapa (`[X5V5-F10b]`): una hipótesis con un supuesto falso en cómo se formuló o se midió no es
+    concluyente. No borra su carpeta. Marca como retiradas las lecciones cuyo origen nombra solo a `id_` y las de `lecciones`;
+    las que nombran a `id_` y a otra hipótesis no se tocan y se devuelven en `revisar`, para que Mauricio decida.
+    Devuelve `{'mejor': la mejor tras el retiro, 'era_la_mejor': bool, 'lecciones': [...], 'revisar': [...]}`."""
+    mem = abrir(activo, destino)
+    era_la_mejor, marcadas, revisar = _retirar(mem, id_, razon, lecciones)
     _decidir_mejor(mem)
     _escribir(mem, destino)
     return {'mejor': mem['mejor']['hipotesis'] if mem['mejor'] else None, 'era_la_mejor': era_la_mejor,
-            'lecciones': sorted(marcadas), 'revisar': [x for x in revisar if x not in marcadas]}
+            'lecciones': marcadas, 'revisar': revisar}
+
+
+# ─── Repetidas (`[X5V5-F12]`) ─────────────────────────────────────────────────────────────────────
+
+# Dos hipótesis del mismo activo se repiten si en valor final, peor caída y puntaje quedan en el mismo punto: en el panel se
+# ven una encima de la otra. Entre parecidas queda la de mejor puntaje; entre idénticas, la última (Mauricio, 2026-12-24). El puntaje se mira porque con los dos primeros iguales lo único que lo mueve es el error estándar
+# entre semillas (`F3`): dos puntos juntos pueden diferir en puntaje hasta en 0,4, y retirar la de mayor puntaje cambiaría la
+# mejor sin que nada lo justifique. Los umbrales se afinan mirando el panel.
+TOL_VALOR = 0.01      # valor final: diferencia relativa
+TOL_CAIDA = 0.005     # peor caída: 0,5 puntos
+TOL_PUNTAJE = 0.02    # puntaje: en unidades de puntaje (cada término pesa 1 en promedio, por los pesos de la ficha)
+
+
+def _numero(id_: str) -> int:
+    return int(id_[1:])
+
+
+def _se_repiten(a: dict, b: dict) -> bool:
+    return (a['quemada'] == b['quemada']
+            and abs(a['valor_final'] - b['valor_final']) <= TOL_VALOR * max(abs(a['valor_final']), abs(b['valor_final']))
+            and abs(a['peor_caida'] - b['peor_caida']) <= TOL_CAIDA
+            and abs(a['puntaje'] - b['puntaje']) <= TOL_PUNTAJE)
+
+
+def _orden(m: dict, h: str) -> tuple:
+    """Quién va primero al elegir la que queda: el mayor puntaje y, si empatan (idénticas: mismo valor final, peor caída y
+    puntaje), el ID más reciente. El puntaje se redondea a 6 decimales para que el ruido de los números no rompa el empate."""
+    return round(m['puntaje'], 6), _numero(h)
+
+
+def repetidas(mem: dict, solo: str | None = None) -> dict:
+    """`{retirada: la que queda}` entre las hipótesis vigentes con iteración cerrada. Si son parecidas (dentro de los umbrales)
+    queda la de mejor puntaje; si son idénticas, la de ID más reciente. Nadie está exento: ni H000 ni la mejor. Se recorre de la
+    de mejor puntaje a la peor y cada una se compara solo con las que quedan, así una cadena de parecidos no arrastra a las que
+    ya se ven distintas de la que queda. Con `solo` (el chequeo de cada iteración), únicamente los retiros que involucran a esa
+    hipótesis: o ella se retira, o es la que queda. Las repetidas que ya existían entre otras no se tocan solas."""
+    cerradas = {h: e['corrida']['metricas'] for h, e in _en_juego(mem).items() if e['paso'] == 'analizada' and e['corrida']}
+    if solo is not None:
+        if solo not in cerradas:
+            return {}
+        cerradas = {h: m for h, m in cerradas.items() if h == solo or _se_repiten(m, cerradas[solo])}
+    quedan, retiradas = [], {}
+    for h in sorted(cerradas, key=lambda h: _orden(cerradas[h], h), reverse=True):
+        q = next((q for q in quedan if _se_repiten(cerradas[h], cerradas[q])), None)
+        if q is None:
+            quedan.append(h)
+        else:
+            retiradas[h] = q
+    return {h: q for h, q in retiradas.items() if solo is None or solo in (h, q)}
+
+
+def _razon_repetida(mem: dict, h: str, q: str) -> str:
+    a, b = (mem['hipotesis'][x]['corrida']['metricas'] for x in (h, q))
+    queda = ('son idénticas: queda la de ID más reciente' if round(a['puntaje'], 6) == round(b['puntaje'], 6)
+             else 'son parecidas: queda la de mejor puntaje')
+    return (f'repetida de {q}: valor final {a["valor_final"]:,.2f} contra {b["valor_final"]:,.2f}, peor caída {a["peor_caida"]:.1%} '
+            f'contra {b["peor_caida"]:.1%}, puntaje {a["puntaje"]:.3f} contra {b["puntaje"]:.3f}; {queda}.')
+
+
+def carpetas_de_repetidas(mem: dict, activo: str, destino: Path = gc.CARPETA_X5_V5) -> list:
+    """Hipótesis ya retiradas por repetidas cuya carpeta de corrida sigue en disco (`[X5V5-F13]`: de lo retirado por repetido
+    no se guarda la corrida)."""
+    return sorted(h for h, e in mem['hipotesis'].items()
+                  if (e.get('retirada') or {}).get('repetida_de') and (Path(destino) / activo / h).exists())
+
+
+def retirar_repetidas(activo: str, destino: Path = gc.CARPETA_X5_V5, solo: str | None = None, simular: bool = False) -> dict:
+    """Retira las repetidas (`repetidas`) con su razón y su `repetida_de` y les borra la carpeta de corrida: queda su `H###.py`
+    y su línea en la memoria, y el sistema guarda solo las 8 mejores (`[X5V5-F13]`). También borra las carpetas de repetidas
+    ya retiradas que hayan quedado en disco. Primero se escribe la marca (`carpeta_borrada`) y después se borra: un corte
+    entre las dos cosas se arregla en la próxima pasada. `simular` solo calcula la lista. Devuelve `{retirada: la que queda}`."""
+    mem = abrir(activo, destino)
+    grupos = repetidas(mem, solo)
+    if simular:
+        return grupos
+    sobras = carpetas_de_repetidas(mem, activo, destino)
+    if not grupos and not sobras:
+        return grupos
+    for h, q in grupos.items():
+        _retirar(mem, h, _razon_repetida(mem, h, q), repetida_de=q)
+    for h in [*grupos, *sobras]:
+        mem['hipotesis'][h]['retirada']['carpeta_borrada'] = True
+    _decidir_mejor(mem)
+    _escribir(mem, destino)
+    for h in [*grupos, *sobras]:
+        _borrar_carpeta(destino, activo, h)
+    return grupos
 
 
 def reponer(activo: str, id_: str, destino: Path = gc.CARPETA_X5_V5) -> str | None:
@@ -393,6 +510,9 @@ def reponer(activo: str, id_: str, destino: Path = gc.CARPETA_X5_V5) -> str | No
     e = mem['hipotesis'].get(id_)
     if e is None or not e.get('retirada'):
         raise ValueError(f'{activo} {id_}: no está retirada.')
+    if e['retirada'].get('carpeta_borrada'):
+        raise ValueError(f'{activo} {id_}: su carpeta de corrida se borró al retirarla por repetida de '
+                         f'{e["retirada"].get("repetida_de")}; reponerla la dejaría sin corrida. Se rehace desde su .py.')
     del e['retirada']
     for x in mem['lecciones']:
         if (x.get('retirada') or {}).get('por') == id_:
@@ -402,15 +522,60 @@ def reponer(activo: str, id_: str, destino: Path = gc.CARPETA_X5_V5) -> str | No
     return mem['mejor']['hipotesis'] if mem['mejor'] else None
 
 
+# ─── Solo las 8 mejores (`[X5V5-F13]`) ────────────────────────────────────────────────────────────
+
+MEJORES_EN_DISCO = 8   # por activo; igual a `X5V5_panel.PUESTOS_COLOR`
+
+
+def fuera_de_las_8(mem: dict) -> dict:
+    """`{hipótesis: puesto}` de las que están en juego, con iteración cerrada y corrida, y no quedan entre las
+    `MEJORES_EN_DISCO` mejores según el criterio de la memoria (puesto 9 en adelante; las quemadas van al final del orden).
+    Se llama después de retirar las repetidas: las 8 se eligen entre las que quedan."""
+    cerradas = {h: e['corrida']['metricas'] for h, e in _en_juego(mem).items() if e['paso'] == 'analizada' and e['corrida']}
+    orden = mt.ordenar(cerradas, mem['criterio'])
+    return {h: i for i, h in enumerate(orden, 1) if i > MEJORES_EN_DISCO}
+
+
+def _borrar_carpeta(destino: Path, activo: str, id_: str) -> None:
+    carpeta = Path(destino) / activo / id_
+    if not hip.ID.match(id_) or carpeta.parent != Path(destino) / activo:
+        raise ValueError(f'{carpeta}: no es la carpeta de una hipótesis.')
+    shutil.rmtree(carpeta, ignore_errors=True)
+
+
+def descartar_fuera_de_las_8(activo: str, destino: Path = gc.CARPETA_X5_V5, simular: bool = False) -> dict:
+    """Marca como `descartada` a las que quedan fuera de las 8 mejores y les borra la carpeta de corrida; queda su
+    `H###.py` y su línea en la memoria (idea, números finales, análisis). Primero se escribe la marca y después se borra: un
+    corte entre los dos deja la carpeta fuera de todo (`mt.corridas`) y la próxima vez se borra. `simular` solo lista.
+    Devuelve `{descartada: puesto}`."""
+    mem = abrir(activo, destino)
+    fuera = fuera_de_las_8(mem)
+    if simular:
+        return fuera
+    sobras = [h for h, e in mem['hipotesis'].items() if e.get('descartada') and (Path(destino) / activo / h).exists()]
+    if fuera:
+        ahora = _ahora()
+        for h, puesto in fuera.items():
+            mem['hipotesis'][h]['descartada'] = {'fecha': ahora, 'puesto': puesto,
+                                                 'razon': f'quedó en el puesto {puesto}, fuera de las {MEJORES_EN_DISCO} mejores'}
+        _decidir_mejor(mem)
+        _escribir(mem, destino)
+    for h in [*fuera, *sobras]:
+        _borrar_carpeta(destino, activo, h)
+    return fuera
+
+
 def sobre_retirada(mem: dict) -> dict:
     """{hipótesis vigente: la retirada de la que viene}: sigue `compara_con` (la hipótesis base) hasta dar con una retirada.
-    Una hipótesis formulada sobre una retirada hereda su supuesto falso: hay que reformularla desde las vigentes."""
+    Una hipótesis formulada sobre una retirada hereda su supuesto falso: hay que reformularla desde las vigentes. Una retirada
+    por repetida (`[X5V5-F12]`) no tiene supuesto falso: se sigue de largo por su `compara_con`."""
     salida = {}
-    for h, e in _vigentes(mem).items():
+    for h, e in _en_juego(mem).items():
         visto, base = set(), e.get('compara_con')
         while base and base not in visto:
             visto.add(base)
-            if (mem['hipotesis'].get(base) or {}).get('retirada'):
+            retirada = (mem['hipotesis'].get(base) or {}).get('retirada')
+            if retirada and not retirada.get('repetida_de'):
                 salida[h] = base
                 break
             base = (mem['hipotesis'].get(base) or {}).get('compara_con')
@@ -441,7 +606,8 @@ def _sincronizar(mem: dict, activo: str, destino: Path, carpeta_hipotesis: Path)
             avisos.append(f'{ruta.name} no se anotó: {ex}')
     _errores_nuevos(mem, Path(destino) / activo, avisos)
     for h, e in mem['hipotesis'].items():
-        if e['corrida'] is not None and not (Path(destino) / activo / h / 'corrida.json').exists():
+        if e['corrida'] is not None and not e.get('descartada') and not (e.get('retirada') or {}).get('carpeta_borrada') \
+                and not (Path(destino) / activo / h / 'corrida.json').exists():
             avisos.append(f'{h} tiene corrida anotada pero su carpeta ya no está en {Path(destino) / activo}')
     _decidir_mejor(mem)
     return avisos
@@ -477,14 +643,25 @@ def texto_estado(mem: dict, r: Reanudacion) -> str:
     if mem['quemadas']:
         lineas.append(f'Quemadas: {", ".join(mem["quemadas"])}.')
     lineas.append(f'{"hipótesis":<10}{"paso":<11}{"puntaje":>9}{"valor final":>13}{"peor caída":>12}  qué cambió')
-    for h, e in sorted(_vigentes(mem).items()):
+    for h, e in sorted(_en_juego(mem).items()):
         m = (e['corrida'] or {}).get('metricas')
         cifras = f'{m["puntaje"]:>9.3f}{m["valor_final"]:>13,.2f}{m["peor_caida"]:>11.1%}' if m else f'{"-":>9}{"-":>13}{"-":>12}'
         lineas.append(f'{h:<10}{e["paso"]:<11}{cifras}  {e["cambio"]}')
+    fuera = {h: e for h, e in sorted(_vigentes(mem).items()) if e.get('descartada')}
+    if fuera:
+        lineas.append('Fuera de las 8 mejores (su corrida se borró; su idea y sus números siguen aquí, no se repite lo ya probado):')
+        for h, e in fuera.items():
+            m = e['corrida']['metricas']
+            lineas.append(f'{h:<10}{"puesto " + str(e["descartada"]["puesto"]):<11}{m["puntaje"]:>9.3f}{m["valor_final"]:>13,.2f}'
+                          f'{m["peor_caida"]:>11.1%}  {e["cambio"]}')
     retiradas = {h: e['retirada'] for h, e in sorted(mem['hipotesis'].items()) if e.get('retirada')}
-    if retiradas:
+    falsas = {h: r for h, r in retiradas.items() if not r.get('repetida_de')}
+    if falsas:
         lineas.append('Retiradas (supuesto falso: no son concluyentes y no cuentan; no se parte de ellas):')
-        lineas += [f'  {h}: {r["razon"]}' for h, r in retiradas.items()]
+        lineas += [f'  {h}: {r["razon"]}' for h, r in falsas.items()]
+    if len(falsas) < len(retiradas):
+        lineas.append('Repetidas (quedaron en el mismo punto que otra, que es la que cuenta; lo que enseñan sigue valiendo): '
+                      + ', '.join(f'{h} (de {r["repetida_de"]})' for h, r in retiradas.items() if r.get('repetida_de')) + '.')
     heredan = sobre_retirada(mem)
     mejor = mem['mejor']['hipotesis'] if mem['mejor'] else None
     if mejor in heredan:
@@ -527,6 +704,10 @@ def main(argv=None) -> int:
     rt.add_argument('--lecciones', nargs='*', default=[], help='lecciones que nacieron de ella y no se deducen del origen')
     rp = sub.add_parser('reponer', help='deshace un retiro')
     rp.add_argument('id')
+    rr = sub.add_parser('repetidas', help='retira las hipótesis repetidas: entre parecidas queda la de mejor puntaje, entre idénticas la de ID más reciente')
+    rr.add_argument('--simular', action='store_true', help='solo lista lo que retiraría, sin tocar nada')
+    ds = sub.add_parser('descartar', help='borra la corrida de las que quedan fuera de las 8 mejores (queda su .py y su línea aquí)')
+    ds.add_argument('--simular', action='store_true', help='solo lista lo que sacaría, sin tocar nada')
     a = ap.parse_args(argv)
 
     try:
@@ -548,6 +729,35 @@ def main(argv=None) -> int:
         elif a.orden == 'reponer':
             reanudar(a.activo, a.destino, a.hipotesis)
             print(f'{a.id} repuesta. Mejor ahora: {reponer(a.activo, a.id, a.destino)}')
+        elif a.orden == 'descartar':
+            if not a.simular:
+                reanudar(a.activo, a.destino, a.hipotesis)
+            m = abrir(a.activo, a.destino)
+            peso = lambda h: sum(f.stat().st_size for f in (Path(a.destino) / a.activo / h).rglob('*') if f.is_file())   # noqa: E731
+            fuera = descartar_fuera_de_las_8(a.activo, a.destino, simular=a.simular)
+            mib = sum(peso(h) for h in fuera) / 2 ** 20 if a.simular else None
+            print(f'{a.activo}: {len(fuera)} ' + ('saldrían de las 8 mejores (simulación, no se borró nada' + f', {mib:,.1f} MiB)'
+                                                  if a.simular else 'descartadas (carpeta borrada)') + f' de {len(_en_juego(m))} en juego.')
+            for h, puesto in sorted(fuera.items()):
+                x = m['hipotesis'][h]['corrida']['metricas']
+                print(f'  {h}: puesto {puesto}, puntaje {x["puntaje"]:.3f}, valor final {x["valor_final"]:,.2f}, peor caída {x["peor_caida"]:.1%}')
+            if a.simular:
+                return 0
+        elif a.orden == 'repetidas':
+            if not a.simular:
+                reanudar(a.activo, a.destino, a.hipotesis)
+            m = abrir(a.activo, a.destino)
+            sobras = carpetas_de_repetidas(m, a.activo, a.destino)   # antes de aplicar: después ya no están
+            grupos = retirar_repetidas(a.activo, a.destino, simular=a.simular)
+            print(f'{a.activo}: {len(grupos)} repetidas ' + ('(simulación, no se retiró nada)' if a.simular else 'retiradas')
+                  + f' de {len(_en_juego(m))} vigentes. Entre parecidas queda la de mejor puntaje; entre idénticas, la de ID más reciente.')
+            for h, q in grupos.items():
+                print(f'  {h} -> {q}: {_razon_repetida(m, h, q)}')
+            if sobras:
+                print(f'  Carpetas de repetidas ya retiradas que siguen en disco: {", ".join(sobras)}'
+                      + (' (se borrarían).' if a.simular else ' (borradas).'))
+            if a.simular:
+                return 0
         elif a.orden == 'recalcular':
             reanudar(a.activo, a.destino, a.hipotesis)
             print(f'Mejor: {recalcular(a.activo, a.criterio, a.destino)}')

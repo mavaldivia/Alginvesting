@@ -195,15 +195,16 @@ def test_sin_corridas_no_escribe_nada(tmp_path):
     assert not (tmp_path / 'panel' / 'datos').exists()   # el candado (`.panel.lock`) no es un dato
 
 
-def test_con_la_corrida_real_de_h000_calza_con_las_metricas():
-    carpeta = pn.gc.CARPETA_X5_V5 / 'BTCUSD' / 'H000'
-    if not (carpeta / 'corrida.json').exists():
-        pytest.skip('H000 de BTCUSD no está corrida en este equipo')
-    p = pn.armar_activo('BTCUSD')
-    fila = next(h for h in p['hipotesis'] if h['hipotesis'] == 'H000')
+def test_con_la_corrida_real_de_la_mejor_calza_con_las_metricas():
+    if not (pn.gc.CARPETA_X5_V5 / 'BTCUSD').exists():
+        pytest.skip('BTCUSD no está corrido en este equipo')
+    p = pn.armar_activo('BTCUSD')   # H000 ya no sale si no está entre las 8 mejores (`[X5V5-F13]`): se usa la mejor
+    mejor = p['meta']['mejor']
+    carpeta = pn.gc.CARPETA_X5_V5 / 'BTCUSD' / mejor
+    fila = next(h for h in p['hipotesis'] if h['hipotesis'] == mejor)
     m = mt.de_corrida(carpeta)
     assert fila['valor_final'] == pytest.approx(m['valor_final']) and fila['peor_caida'] == pytest.approx(m['peor_caida'])
-    curva = next(c for c in p['curvas'] if c['hipotesis'] == 'H000')
+    curva = next(c for c in p['curvas'] if c['hipotesis'] == mejor)
     assert curva['valor_final'][-1] == pytest.approx(m['valor_final'], abs=0.01)
     assert p['meta']['hasta'] == m['hasta'].strftime('%Y-%m-%d')
 
@@ -434,19 +435,23 @@ def test_el_puesto_sigue_al_criterio_y_la_mejor_es_la_primera(tmp_path):
     pn.armar(tmp_path, salida=tmp_path / 'panel')
     filas = filas_por_hipotesis(tmp_path / 'panel')
     meta = leer(tmp_path / 'panel', 'meta.json')['activos'][0]
-    assert sorted(f['puesto'] for f in filas.values()) == list(range(1, 13))
+    assert sorted(f['puesto'] for f in filas.values()) == list(range(1, 9))   # solo las 8 mejores (`[X5V5-F13]`)
     assert filas[meta['mejor']]['puesto'] == 1
     por_puesto = sorted(filas.values(), key=lambda f: f['puesto'])
-    assert [f['hipotesis'] for f in por_puesto] == mt.ordenar(mt.historial('BTCUSD', tmp_path))
+    assert [f['hipotesis'] for f in por_puesto] == mt.ordenar(mt.historial('BTCUSD', tmp_path))[:8]
     assert [f['puntaje'] for f in por_puesto] == sorted((f['puntaje'] for f in por_puesto), reverse=True)
 
 
-def test_las_8_primeras_llevan_un_color_distinto_y_el_resto_ninguno(tmp_path):
+def test_el_panel_muestra_solo_las_8_mejores_cada_una_con_un_color_distinto(tmp_path):
     muchas(tmp_path, 20)
     pn.armar(tmp_path, salida=tmp_path / 'panel')
     filas = sorted(filas_por_hipotesis(tmp_path / 'panel').values(), key=lambda f: f['puesto'])
-    assert sorted(f['color'] for f in filas[:8]) == list(range(1, 9))
-    assert [f['color'] for f in filas[8:]] == [None] * 12
+    assert [f['hipotesis'] for f in filas] == mt.ordenar(mt.historial('BTCUSD', tmp_path))[:8]
+    assert sorted(f['color'] for f in filas) == list(range(1, 9))   # sin grises ni "Otros"
+    salida = tmp_path / 'panel'
+    assert {c['hipotesis'] for c in leer(salida, 'curvas.json')} == {f['hipotesis'] for f in filas}
+    meta = leer(salida, 'meta.json')['activos'][0]
+    assert set(meta['frontera']) <= {f['hipotesis'] for f in filas}   # la frontera es entre las que se ven
 
 
 def test_con_menos_de_8_todas_llevan_color(tmp_path):
@@ -455,7 +460,7 @@ def test_con_menos_de_8_todas_llevan_color(tmp_path):
     assert sorted(f['color'] for f in filas_por_hipotesis(tmp_path / 'panel').values()) == [1, 2, 3]
 
 
-def test_si_entra_una_mejor_que_la_8a_la_8a_pasa_a_gris_y_la_nueva_toma_su_color(tmp_path):
+def test_si_entra_una_mejor_que_la_8a_la_8a_sale_del_panel_y_la_nueva_toma_su_color(tmp_path):
     muchas(tmp_path, 10)
     salida = tmp_path / 'panel'
     pn.armar(tmp_path, salida=salida)
@@ -465,11 +470,11 @@ def test_si_entra_una_mejor_que_la_8a_la_8a_pasa_a_gris_y_la_nueva_toma_su_color
     pn.armar(tmp_path, salida=salida)
     despues = filas_por_hipotesis(salida)
     assert despues['H010']['puesto'] < antes[octava]['puesto'] and despues['H010']['puesto'] <= 8
-    assert despues[octava]['color'] is None and despues['H010']['color'] == antes[octava]['color']
+    assert octava not in despues and despues['H010']['color'] == antes[octava]['color']
     for h, f in antes.items():
         if h != octava and f['color']:
             assert despues[h]['color'] == f['color'], f'{h} conserva su color aunque cambie su puesto'
-    assert sorted(f['color'] for f in despues.values() if f['color']) == list(range(1, 9))
+    assert sorted(f['color'] for f in despues.values()) == list(range(1, 9)) and len(despues) == 8
 
 
 def test_los_colores_no_saltan_cuando_cambia_el_orden_entre_las_8(tmp_path):
@@ -480,11 +485,11 @@ def test_los_colores_no_saltan_cuando_cambia_el_orden_entre_las_8(tmp_path):
     guardar(tmp_path, 'H008', 3000 + 100 * np.arange(HORAS))   # la mejor de todas: la 8.ª de antes sale
     pn.armar(tmp_path, salida=salida)
     despues = filas_por_hipotesis(salida)
-    assert despues['H008']['puesto'] == 1
-    assert all(despues[h]['color'] == c for h, c in antes.items() if despues[h]['color'])
+    assert despues['H008']['puesto'] == 1 and len(despues) == 8
+    assert all(despues[h]['color'] == c for h, c in antes.items() if h in despues)
 
 
-def test_una_cuenta_quemada_va_al_final_y_sin_color_si_hay_8_mejores(tmp_path):
+def test_una_cuenta_quemada_va_al_final_y_no_sale_si_hay_8_mejores(tmp_path):
     muchas(tmp_path, 9)
     guardar(tmp_path, 'H009', np.maximum(3000 - 40 * np.arange(HORAS), 0)[:300])
     corrida = tmp_path / 'BTCUSD' / 'H009' / 'corrida.json'
@@ -493,7 +498,7 @@ def test_una_cuenta_quemada_va_al_final_y_sin_color_si_hay_8_mejores(tmp_path):
     corrida.write_text(json.dumps(datos), encoding='utf-8')
     pn.armar(tmp_path, salida=tmp_path / 'panel')
     filas = filas_por_hipotesis(tmp_path / 'panel')
-    assert filas['H009']['quemada'] and filas['H009']['puesto'] == 10 and filas['H009']['color'] is None
+    assert 'H009' not in filas and len(filas) == 8   # la quemada queda detrás de las 8 mejores
 
 
 def test_los_colores_se_guardan_por_activo_y_no_se_pisan(tmp_path, monkeypatch):

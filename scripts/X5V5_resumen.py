@@ -137,12 +137,24 @@ def _resumen_md(m: dict, siguiente: str, n: int) -> str:
             l += ['', f'Qué sigue: {u["analisis"]["sigue"]}']
     l += ['', '## Historial', '', '| Hipótesis | Puntaje | Valor final | Peor caída | Qué cambió |', '|---|---|---|---|---|']
     for h, e in sorted(m['hipotesis'].items()):
-        if e.get('retirada'):
+        if e.get('retirada') or e.get('descartada'):   # el historial son las que siguen en el mapa (las 8 mejores, `[X5V5-F13]`)
             continue
         x = _metricas(m, h)
         cifras = (f'{_num(x["puntaje"], 2)} | {_usd(x["valor_final"])} | {_pct(x["peor_caida"])}' if x else '- | - | -')
         l.append(f'| {h}{" (mejor)" if h == mejor else ""} | {cifras} | {_recortar(e["cambio"], 120)} |')
     return '\n'.join(l) + '\n'
+
+
+def _sigue_en(m: dict, h: str | None) -> str | None:
+    """La hipótesis en que sigue `h` si se retiró por repetida (la que queda, tras seguir la cadena), o `h` si no."""
+    visto = set()
+    while h is not None and h not in visto:
+        visto.add(h)
+        q = ((m['hipotesis'].get(h) or {}).get('retirada') or {}).get('repetida_de')
+        if not q:
+            break
+        h = q
+    return h
 
 
 def _aviso_mejor(m: dict, estado: dict, ficha: activos.Ficha) -> Aviso | None:
@@ -151,6 +163,8 @@ def _aviso_mejor(m: dict, estado: dict, ficha: activos.Ficha) -> Aviso | None:
         return None
     # Un estado de antes de `vistas` no sabe qué se vio: ahí vale la regla de antes (avisa si cambió la mejor), una sola vez.
     if mejor in estado.get('vistas', ()):
+        return None
+    if _sigue_en(m, estado['mejor']) == mejor:   # la anterior se retiró por repetida de esta (`[X5V5-F12]`): es el mismo punto
         return None
     x = _metricas(m, mejor)
     antes = _metricas(m, estado['mejor']) if estado['mejor'] else None

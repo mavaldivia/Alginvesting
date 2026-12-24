@@ -3624,3 +3624,8 @@ Mauricio: siguió con `[X5V5-C10]` (descripción de cada parámetro C1 en la fic
 Claude: `X5V5_panel.py` suma `parametros_c1` a `hipotesis.json` (seis filas: A, factor_B, PERDIDA_MAX, tope, N y OA_max, con su valor y cómo se decide; A, factor_B, PERDIDA_MAX y N toman la `regla` declarada, el tope se arma con el nivel de riesgo y OA_max con la fórmula del motor) y `panel.js` lo muestra al final de la ficha. Las 118 hipótesis traen las seis filas; lo revisó en local con el navegador (BTCUSD H055 y ETHUSD H022, sin errores de consola) y actualizó el panel (versión `1798083774-6c38`). Mauricio dijo que era lo que esperaba; C10 pasó a `done.md`.
 Claude: F13 es el siguiente de la sección pero espera a F12 (retirar las repetidas), que no tiene dependencias abiertas; se lo propuso a Mauricio. Mauricio cerró con `/guardar`.
 (Cierre: 2026-12-24 00:44)
+
+## SECCIÓN 452
+Mauricio: pidió crear la skill `/ejecutar_loops`: en ciclo, elegir un activo (el de menos hipótesis o más potencial), definir una hipótesis, correr el backtesting, cargarlo al panel y repetir; con un activo como argumento, solo ese.
+Claude: la creó en `.claude/skills/ejecutar_loops/SKILL.md`, reusando el procedimiento de `x5v5-loop`, con un número de ciclos opcional; no la ejecutó. Elige el activo con menos hipótesis y el potencial solo desempata, así que ETHUSD (40) y BTCUSD (62) no saldrían hasta que los otros seis (3 cada uno) los alcancen; ofreció elegir uno de cada tres ciclos por potencial, sin respuesta aún. Mauricio cerró con `/guardar`.
+(Cierre: 2026-12-24 01:34)

@@ -308,9 +308,14 @@ def armar_activo(activo: str, origen: Path = gc.CARPETA_X5_V5, colores_previos: 
     memoria = _memoria(activo, origen)
     metricas = {c.name: m for c, m, _, _ in legibles}
     version = memoria.get('criterio', mt.VERSION_CRITERIO)
-    ev = mt.evaluar(metricas, version if version in mt.CRITERIOS else mt.VERSION_CRITERIO)
+    version = version if version in mt.CRITERIOS else mt.VERSION_CRITERIO
     ficha = activos.ficha_de(activo)
-    orden = mt.ordenar(metricas, ev.version)
+    orden = mt.ordenar(metricas, version)
+    # Solo las 8 mejores (`[X5V5-F13]`): lo demás no se dibuja ni entra a la tabla, la frontera ni la meta. Las anteriores
+    # siguen contando como `previas` de la confiabilidad (más abajo).
+    visibles = set(orden[:PUESTOS_COLOR])
+    metricas = {h: m for h, m in metricas.items() if h in visibles}
+    ev = mt.evaluar(metricas, version)
     colores = asignar_colores(orden[:PUESTOS_COLOR], colores_previos or {})
     hipotesis, curvas, parametros, previas = [], [], [], []
     capital = None
@@ -319,26 +324,27 @@ def armar_activo(activo: str, origen: Path = gc.CARPETA_X5_V5, colores_previos: 
         capital = corrida['partida']['capital']
         mem = memoria.get('hipotesis', {}).get(h, {})
         analisis = mem.get('analisis') or {}
-        declarado = corrida.get('declaracion', {})
         analisis_corrida, combinacion = _analisis(c), _combinacion(corrida)
-        fila_parametros = _parametros(activo, h, corrida, curva, _leer_actualizaciones(c))
-        hipotesis.append({
-            'activo': activo, 'hipotesis': h, **m, 'aportes': _aportes(m, ficha),
-            'mejor': h == ev.mejor, 'en_frontera': h in ev.frontera, 'puesto': orden.index(h) + 1, 'color': colores.get(h),
-            'cambio': mem.get('cambio') or declarado.get('cambio'),
-            'mecanismo': mem.get('mecanismo') or declarado.get('mecanismo'),
-            'comprobacion': mem.get('comprobacion') or declarado.get('comprobacion'),
-            'compara_con': mem.get('compara_con'), 'paso': mem.get('paso'),
-            'que_paso': analisis.get('que_paso'), 'aprendizaje': analisis.get('aprendizaje'), 'sigue': analisis.get('sigue'),
-            'confiabilidad': _confiabilidad(analisis_corrida, previas, combinacion),
-            'parametros_c1': _parametros_c1(corrida, fila_parametros),
-        })
+        if h in visibles:
+            declarado = corrida.get('declaracion', {})
+            fila_parametros = _parametros(activo, h, corrida, curva, _leer_actualizaciones(c))
+            hipotesis.append({
+                'activo': activo, 'hipotesis': h, **m, 'aportes': _aportes(m, ficha),
+                'mejor': h == ev.mejor, 'en_frontera': h in ev.frontera, 'puesto': orden.index(h) + 1, 'color': colores.get(h),
+                'cambio': mem.get('cambio') or declarado.get('cambio'),
+                'mecanismo': mem.get('mecanismo') or declarado.get('mecanismo'),
+                'comprobacion': mem.get('comprobacion') or declarado.get('comprobacion'),
+                'compara_con': mem.get('compara_con'), 'paso': mem.get('paso'),
+                'que_paso': analisis.get('que_paso'), 'aprendizaje': analisis.get('aprendizaje'), 'sigue': analisis.get('sigue'),
+                'confiabilidad': _confiabilidad(analisis_corrida, previas, combinacion),
+                'parametros_c1': _parametros_c1(corrida, fila_parametros),
+            })
+            series = {clave: _serie_diaria(k, curva, capital) for clave, k in mt.COMPONENTES.items() if k.serie is not None}
+            inicio = min(s.index[0] for s in series.values())
+            curvas.append({'activo': activo, 'hipotesis': h, 'desde': _fecha(inicio),
+                           **{clave: _lista(clave, s, inicio) for clave, s in series.items()}})
+            parametros.append(fila_parametros)
         previas.append((h, combinacion, _resumen_previo(analisis_corrida, m['puntaje'])))
-        series = {clave: _serie_diaria(k, curva, capital) for clave, k in mt.COMPONENTES.items() if k.serie is not None}
-        inicio = min(s.index[0] for s in series.values())
-        curvas.append({'activo': activo, 'hipotesis': h, 'desde': _fecha(inicio),
-                       **{clave: _lista(clave, s, inicio) for clave, s in series.items()}})
-        parametros.append(fila_parametros)
     meta = {
         'activo': activo, 'capital': capital,
         'desde': min(c['desde'] for c in curvas), 'hasta': _fecha(max(m['hasta'] for m in metricas.values())),

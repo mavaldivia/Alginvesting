@@ -215,3 +215,15 @@ def test_la_ultima_iteracion_del_resumen_es_la_ultima_vigente(entorno):
     mem.retirar('BTCUSD', 'H001', 'Creí que el tope actuaba y no actuaba.', destino=entorno.destino)
     assert '## Última iteración: H000' in armar(entorno).texto
 
+
+# ─── Hipótesis repetidas (`[X5V5-F12]`) ───────────────────────────────────────────────────────────
+
+def test_si_la_mejor_se_retira_por_idéntica_a_la_nueva_no_avisa_una_mejor_nueva(entorno):
+    con_referencia(entorno)
+    entorno.iteracion_completa('H001', -1.0, valor_final=1100.0, peor_caida=0.8)
+    assert tipos(armar(entorno)) == ['mejor']
+    entorno.iteracion_completa('H002', -1.0, valor_final=1100.0, peor_caida=0.8)   # idéntica: queda la última
+    assert armar(entorno).avisos == []   # con la memoria como estaba, la mejor sigue siendo H001
+    mem.retirar_repetidas('BTCUSD', entorno.destino, solo='H002')
+    assert entorno.memoria()['mejor']['hipotesis'] == 'H002'
+    assert armar(entorno).avisos == []   # H001 y H002 son el mismo punto: no es una mejor nueva

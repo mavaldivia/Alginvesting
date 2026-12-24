@@ -12,7 +12,9 @@ Cierra lo que haya abierto, según lo que diga la memoria (`X5V5_memoria.reanuda
   2. `analizar`: anota el análisis con los números de lo guardado (`analisis_automatico`): contra H000, contra la hipótesis
      con la que se compara, contra la mejor de antes, por año y, si había variantes, qué decisión mueve el puntaje y cuánta
      confianza tiene el promedio. La lectura de por qué pasó va en el `mecanismo` de la hipótesis siguiente y, si sirve
-     fuera de ella, como lección (`X5V5_memoria.py leccion`), no aquí.
+     fuera de ella, como lección (`X5V5_memoria.py leccion`), no aquí. Justo después, en este orden: retira las repetidas de la
+     hipótesis nueva (`[X5V5-F12]`) y deja fuera las que no quedan entre las 8 mejores, borrándoles la carpeta de corrida
+     (`[X5V5-F13]`; queda su `H###.py` y su línea en la memoria).
   3. Arma los datos del panel (`X5V5_panel`) y dice qué falta publicar.
   4. Reescribe `resumen.md` y dice qué avisar (`X5V5_resumen`).
 Si no hay nada abierto, salta a 3 y 4 y dice que toca formular. Un error técnico o una hipótesis que no pasa la revisión
@@ -178,6 +180,14 @@ def cerrar(activo: str, destino: Path = gc.CARPETA_X5_V5, carpeta_hipotesis: Pat
         que_paso, aprendizaje = analisis_automatico(m, id_, mejor_antes, _leer_analisis(destino, activo, id_))
         mem.registrar_analisis(activo, id_, que_paso, aprendizaje, None, destino)
         lineas += [f'{activo} {id_}: corrida y análisis listos ({time.time() - t0:,.0f} s).', que_paso, aprendizaje]
+        # Siempre antes de elegir las mejores (`[X5V5-F13]`): primero se retiran las repetidas de la nueva, después se elige.
+        repetidas = mem.retirar_repetidas(activo, destino, solo=id_)
+        if repetidas:
+            lineas.append('Repetidas retiradas: ' + ', '.join(f'{h} (queda {q})' for h, q in sorted(repetidas.items(), key=lambda x: int(x[0][1:]))) + '.')
+        fuera = mem.descartar_fuera_de_las_8(activo, destino)   # y recién después, las 8 mejores de las que quedan
+        if fuera:
+            lineas.append(f'Fuera de las {mem.MEJORES_EN_DISCO} mejores, con la corrida borrada (queda su .py y su línea en la memoria): '
+                          + ', '.join(f'{h} (puesto {p})' for h, p in sorted(fuera.items(), key=lambda x: int(x[0][1:]))) + '.')
         r = mem.reanudar(activo, destino, carpeta_hipotesis)
     elif r.siguiente == 'formular':
         lineas.append(f'{activo}: nada abierto.')

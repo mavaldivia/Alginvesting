@@ -256,13 +256,24 @@ def retiradas(activo: str, destino: Path = gc.CARPETA_X5_V5) -> dict:
     return {h: e['retirada'] for h, e in hipotesis.items() if e.get('retirada')}
 
 
+def descartadas(activo: str, destino: Path = gc.CARPETA_X5_V5) -> dict:
+    """{hipótesis: descartada} según `memoria.json` (`[X5V5-F13]`): hipótesis que quedaron fuera de las 8 mejores. Su carpeta
+    de corrida se borra (queda su `H###.py` y su línea en la memoria); si un corte dejó la carpeta, igual no cuenta."""
+    ruta = Path(destino) / activo / 'memoria.json'
+    if not ruta.exists():
+        return {}
+    hipotesis = json.loads(ruta.read_text(encoding='utf-8')).get('hipotesis', {})
+    return {h: e['descartada'] for h, e in hipotesis.items() if e.get('descartada')}
+
+
 def corridas(activo: str, destino: Path = gc.CARPETA_X5_V5, con_retiradas: bool = False) -> list:
-    """Carpetas de las corridas completas del activo (las que se están armando no cuentan). Sin las retiradas, salvo que
-    `con_retiradas` pida lo que hay en disco (para numerar hipótesis nuevas y revisar integridad)."""
+    """Carpetas de las corridas completas del activo (las que se están armando no cuentan). Sin las retiradas ni las
+    descartadas (fuera de las 8 mejores, `[X5V5-F13]`), salvo que `con_retiradas` pida lo que hay en disco (para numerar
+    hipótesis nuevas y revisar integridad)."""
     raiz = Path(destino) / activo
     if not raiz.exists():
         return []
-    fuera = set() if con_retiradas else set(retiradas(activo, destino))
+    fuera = set() if con_retiradas else set(retiradas(activo, destino)) | set(descartadas(activo, destino))
     return sorted(p for p in raiz.iterdir()
                   if p.is_dir() and not p.name.startswith('.') and p.name not in fuera and (p / 'corrida.json').exists())
 
