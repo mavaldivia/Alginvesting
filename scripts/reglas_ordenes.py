@@ -64,6 +64,19 @@ def decidir_ordenes(soportes, oe, oa, precio: float, a: float, min_lotaje: float
     return Decision(tuple(poner), tuple(cancelar))
 
 
+def limitar_oe(d: Decision, oe, limite: int) -> Decision:
+    """Límite de OE de un activo (el simulador de X5 v5, `[X5V5-F20]`): tras la decisión no quedan más de `limite` OE, y las
+    que sobran son las más lejanas del precio (las de soporte más bajo). Una OE puesta que sobra se cancela; una que iba a
+    ponerse no se pone y el soporte sigue en O0. Es la misma regla de X1 ante el límite de órdenes de la cuenta
+    (`oe_a_liberar`: sale la más lejana y, si la nueva es la más lejana, la nueva se queda en O0), vista de una vez."""
+    quedan = (set(oe) - set(d.cancelar)) | set(d.poner)
+    exceso = len(quedan) - limite
+    if exceso <= 0:
+        return d
+    sobran = set(sorted(quedan)[:exceso])
+    return Decision(tuple(s for s in d.poner if s not in sobran), tuple(sorted(set(d.cancelar) | (sobran & set(oe)))))
+
+
 def nuevo_stop(precio: float, precio_apertura: float, stop: float, volumen: float, a: float, b: float,
                min_lotaje: float, units: float) -> float | None:
     """Trailing stop de una OA (`stop` = 0 es sin stop). Retorna el stop a enviar, o None si no cambia."""

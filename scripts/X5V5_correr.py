@@ -184,7 +184,8 @@ def _armar(cargada: hip.Cargada, valores: hip.Combinacion, datos: tuple) -> tupl
     decl = hip.fijar(cargada.declaracion, valores)
     reglas = decl['reglas']
     params = r.construir_params(cargada.activo, reglas['a']['inicial'], reglas['factor_b']['inicial'],
-                                reglas['perdida_max']['inicial'], tope_de(decl['nivel_riesgo']))
+                                reglas['perdida_max']['inicial'], tope_de(decl['nivel_riesgo']),
+                                limite_oe=gc.LIMITE_OE_ACTIVO)
     aperturas, fuera = sesion_de(cargada.activo, velas)
     sim = Grabador([], params, minutos, hip.vigilar(hip.politica_de(cargada, valores), decl), mercado,
                    motor.Reloj(reglas['delta_h']['inicial'], aperturas), fuera_de_sesion=fuera)

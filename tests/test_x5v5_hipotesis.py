@@ -160,10 +160,10 @@ def test_el_texto_de_una_regla_tampoco_puede_ir_vacio(carpeta):
 
 # ─── Límites del activo ──────────────────────────────────────────────────────────────────────────
 
-def test_los_limites_son_pisos_de_validez_y_el_unico_tope_es_factor_b():
+def test_los_limites_son_pisos_de_validez_y_los_unicos_topes_son_factor_b_y_n():
     lim = h.limites_de('BTCUSD')
     assert lim.a == (3.0, math.inf)               # piso de la ficha (`a_minimo`): hasta dónde se le cree al motor
-    assert lim.n == (2, math.inf) and lim.factor_b == (0.01, 1.0) and lim.perdida_max == (1.0, math.inf)   # único tope: factor_B
+    assert lim.n == (2, 250) and lim.factor_b == (0.01, 1.0) and lim.perdida_max == (1.0, math.inf)   # topes: N y factor_B
     assert lim.delta_h == (1.0, math.inf) and lim.nivel_riesgo == 10
 
 
@@ -198,6 +198,23 @@ def test_una_opcion_de_factor_b_sobre_1_se_rechaza_aunque_el_rango_diga_otra_cos
     assert any('factor_b.opciones' in p and 'fuera de su rango' in p for p in problemas(carpeta))
 
 
+@pytest.mark.parametrize('rango, inicial', [((180, 251), 180), ((180, 300), 180), ((2, 720), 720), ((720, 720), 720)])
+def test_n_no_pasa_de_250(carpeta, rango, inicial):
+    """La cantidad de OE no pasa de 250 por activo (Mauricio, 2026-12-24: "máximo máximo N = 250")."""
+    escribir(carpeta, declaracion=variante(n__rango=rango, n__inicial=inicial))
+    assert any(p.startswith('reglas.n.rango') and 'tope de validez (250)' in p for p in problemas(carpeta))
+
+
+def test_una_opcion_de_n_sobre_250_se_rechaza_aunque_el_rango_diga_otra_cosa(carpeta):
+    escribir(carpeta, declaracion=variante(n__rango=(100, 250), n__inicial=180, n__opciones=[180, 300]))
+    assert any('n.opciones' in p and 'fuera de su rango' in p for p in problemas(carpeta))
+
+
+def test_n_igual_a_250_si_se_acepta(carpeta):
+    escribir(carpeta, declaracion=variante(n__rango=(100, 250), n__inicial=250))
+    assert problemas(carpeta) == []
+
+
 def test_factor_b_igual_a_1_si_se_acepta(carpeta):
     """Con 1, `B` = `A`: el primer stop queda justo en el precio de compra."""
     escribir(carpeta, declaracion=variante(factor_b__rango=(0.5, 1.0), factor_b__inicial=1.0))
@@ -208,7 +225,7 @@ def test_factor_b_igual_a_1_si_se_acepta(carpeta):
     ('a', (3.0, 25.0), 3.0),                # sobre el viejo máximo del sampleo (20)
     ('factor_b', (0.1, 0.9), 0.5),          # bajo 0,2 y sobre 0,7, los viejos bordes
     ('perdida_max', (100.0, 500.0), 250.0),
-    ('n', (30, 250), 180),
+    ('n', (30, 250), 180),                  # hasta el tope de N
 ])
 def test_no_hay_maximos_ni_los_viejos_minimos_del_sampleo(carpeta, regla, rango, inicial):
     """Si la mejor cae en el borde de lo probado, la siguiente hipótesis tiene que poder pasarlo (2026-12-22, Mauricio)."""

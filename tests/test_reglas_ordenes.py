@@ -97,6 +97,22 @@ def test_limite_de_ordenes_deja_las_mas_cercanas():
     assert sorted(oe, reverse=True) == [59000, 58000, 57000, 56000, 55000]
 
 
+def test_limitar_oe_saca_las_mas_lejanas_y_cancela_las_que_ya_estaban_puestas():
+    d = reglas.limitar_oe(reglas.Decision(poner=(105.0, 104.0)), {100.0, 101.0, 102.0}, 4)
+    assert d.poner == (105.0, 104.0) and d.cancelar == (100.0,)
+
+
+def test_limitar_oe_no_pone_la_nueva_si_es_la_mas_lejana():
+    """Como `oe_a_liberar` en X1: si la nueva es la más lejana, no se toca nada y se queda en O0."""
+    d = reglas.limitar_oe(reglas.Decision(poner=(90.0,)), {100.0, 101.0, 102.0}, 3)
+    assert d.poner == () and d.cancelar == ()
+
+
+def test_limitar_oe_cuenta_lo_que_ya_se_cancela_y_no_toca_lo_que_cabe():
+    d = reglas.Decision(poner=(104.0, 103.0), cancelar=(90.0,))
+    assert reglas.limitar_oe(d, {90.0, 100.0, 101.0}, 4) == d      # quedan 4: 100, 101, 103 y 104
+
+
 # ─── Receta contra el loop real de X1 ────────────────────────────────────────────────────────────
 
 def crear_escenario(semilla: int) -> dict:

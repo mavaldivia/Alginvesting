@@ -223,3 +223,27 @@ def test_sin_velas_fuera_de_la_sesion_el_simulador_es_el_de_siempre():
     ra, rb = a.correr(velas), b.correr(velas)
     pd.testing.assert_frame_equal(ra['operaciones'], rb['operaciones'])
     assert ra['resultado_usd'] == rb['resultado_usd']
+
+
+def test_el_limite_de_oe_nunca_se_pasa_y_quedan_las_mas_cercanas():
+    """`[X5V5-F20]`: con 300 niveles y límite 250, solo se ponen las 250 más cercanas al precio (las de soporte más alto)."""
+    soportes = [float(s) for s in range(50000, 50300)]
+    con = r.Simulador(soportes, r.Params('BTCUSD', 3.0, 1.5, 200.0, None, 0.01, 0.01, 1, 400, 3000.0, limite_oe=250), None)
+    sin = simulador(soportes)
+    for sim in (con, sin):
+        hora(sim, 0, 60000, 60000, 60000, 60000)
+    assert len(sin.oe) == 300                                   # sin límite se ponen todas, como en X5 v4
+    assert len(con.oe) == 250 and con.oe == set(soportes[50:])
+    hora(con, 1, 60000, 60000, 60000, 60000)
+    assert con.oe == set(soportes[50:])                         # y no cambia al repetirse la decisión
+
+
+def test_con_el_limite_una_oe_nueva_mas_cercana_saca_a_la_mas_lejana():
+    soportes = [50000.0 + k for k in range(250)]
+    sim = r.Simulador(soportes, r.Params('BTCUSD', 3.0, 1.5, 200.0, None, 0.01, 0.01, 1, 400, 3000.0, limite_oe=250), None)
+    hora(sim, 0, 60000, 60000, 60000, 60000)
+    assert sim.oe == set(soportes)
+    sim.soportes = sorted(set(soportes[1:]) | {50500.0})        # se regenera: sale 50000 y entra 50500 (más cercano)
+    for _ in range(3):
+        sim._decidir(60000.0, 60000.0)
+    assert len(sim.oe) == 250 and 50500.0 in sim.oe and 50000.0 not in sim.oe

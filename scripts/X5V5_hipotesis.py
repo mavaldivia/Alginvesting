@@ -112,6 +112,7 @@ class FueraDeLimites(ValueError):
 
 
 PISO_N = 2             # una grilla de niveles necesita al menos las dos puntas
+TOPE_N = gc.LIMITE_OE_ACTIVO   # niveles por activo (Mauricio, 2026-12-24: "máximo máximo N = 250"): la cantidad de OE no pasa de aquí
 PISO_A = 0.5           # USD: con menos, MT5 se satura de solicitudes (Mauricio, 2026-12-22); rige aunque `a_minimo` de la ficha sea menor
 PISO_FACTOR_B = 0.01   # solo para que no sea cero
 TOPE_FACTOR_B = 1.0    # proporción de `A`: con más de 1, `B` > `A` y el primer stop queda bajo el precio de compra (Mauricio, 2026-12-24)
@@ -121,8 +122,8 @@ NIVEL_RIESGO_RANGO = (0, 100)   # el de `config.py`
 
 @dataclass(frozen=True)
 class Limites:
-    """Pisos de validez del activo (mínimo, `inf`): no hay máximos, salvo `factor_b`, que va entre 0,01 y 1. `nivel_riesgo` es el
-    de la ficha, el punto de partida."""
+    """Pisos de validez del activo (mínimo, `inf`): no hay máximos, salvo `factor_b`, que va entre 0,01 y 1, y `n`, que va de 2
+    a 250. `nivel_riesgo` es el de la ficha, el punto de partida."""
     n: tuple
     a: tuple
     factor_b: tuple
@@ -164,7 +165,7 @@ class Corrida(NamedTuple):
 
 def limites_de(activo: str) -> Limites:
     ficha = activos.ficha_de(activo)
-    return Limites(n=(PISO_N, math.inf), a=(max(ficha.a_minimo, PISO_A), math.inf), factor_b=(PISO_FACTOR_B, TOPE_FACTOR_B),
+    return Limites(n=(PISO_N, TOPE_N), a=(max(ficha.a_minimo, PISO_A), math.inf), factor_b=(PISO_FACTOR_B, TOPE_FACTOR_B),
                    perdida_max=(PISO_PERDIDA_MAX, math.inf), delta_h=(DELTA_MINIMO_H, math.inf),
                    nivel_riesgo=ficha.nivel_riesgo)
 
@@ -339,8 +340,9 @@ def _revisar_numerica(nombre: str, r, limite: tuple, problemas: list):
         if rango[0] < limite[0]:
             problemas.append(f'{donde}.rango: {tuple(rango)} baja del piso de validez del activo ({limite[0]}); no hay máximos')
         if rango[1] > limite[1]:
-            problemas.append(f'{donde}.rango: {tuple(rango)} pasa el tope de validez ({limite[1]}): `factor_B` es una proporción '
-                             f'de `A` y va entre {limite[0]} y {limite[1]}')
+            razon = (f'`factor_B` es una proporción de `A` y va entre {limite[0]} y {limite[1]}' if nombre == 'factor_b'
+                     else f'N va de {limite[0]} a {limite[1]} niveles (la cantidad de OE no pasa de {limite[1]})')
+            problemas.append(f'{donde}.rango: {tuple(rango)} pasa el tope de validez ({limite[1]}): {razon}')
     if 'opciones' in r:
         _revisar_opciones_numericas(nombre, r['opciones'], inicial, rango, problemas)
 

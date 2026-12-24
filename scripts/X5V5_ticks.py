@@ -265,7 +265,8 @@ def periodos(ficha: activos.Ficha, desde: str | None = None, hasta: str | None =
 
 def construir(motor_cls, datos: Datos, h: Hipotesis, ini: pd.Timestamp, politica=None):
     """Motor listo para correr desde `ini`, con la historia anterior sembrada (cierre, mínimo y máximo vistos)."""
-    params = r.construir_params(datos.activo, h.a, h.factor_b, h.perdida_max, gc.tope_oa_fraccion(datos.activo))
+    params = r.construir_params(datos.activo, h.a, h.factor_b, h.perdida_max, gc.tope_oa_fraccion(datos.activo),
+                                limite_oe=gc.LIMITE_OE_ACTIVO)
     motor = motor_cls([], params, datos.minutos, politica or h.politica())
     previo = datos.h1[(datos.h1.index >= pd.Timestamp(datos.ficha.inicio)) & (datos.h1.index < ini)]
     motor.sembrar(float(previo['Close'].iloc[-1]), float(previo['Low'].min()), float(previo['High'].max()))

@@ -293,6 +293,10 @@ PERDIDA_MAX = {
 #
 # Las quemas salen solo de los futuros de 2022 y 2025 (dos mercados malos): el 0 % del verde no es prueba de seguridad.
 # Con N de 40 a 180 (`[X5V4-P3]`) la amarilla llegaba al nivel 28; con 160 a 180 el nivel 26 ya es roja.
+# Máximo de OE (órdenes en espera) a la vez por activo en las simulaciones de X5 v5, y por lo mismo máximo de `N` de una hipótesis
+# (`TOPE_N` en X5V5_hipotesis.py). Mauricio, 2026-12-24: "máximo máximo N = 250 en cada activo". X1 no lo usa: el límite del
+# bróker (1.024 entre OA y OE de toda la cuenta en la demo, `[X5V4-F5]`) lo maneja `liberar_orden_lejana`.
+LIMITE_OE_ACTIVO = 250
 NIVEL_RIESGO = 10  # tope 0,85 (verde)
 assert 0 <= NIVEL_RIESGO <= 100, 'NIVEL_RIESGO va de 0 a 100'
 TOPE_OA_FRACCION = 0.5 + 3.5 * NIVEL_RIESGO / 100

@@ -40,12 +40,13 @@ class Params(NamedTuple):
     apalancamiento: float
     capital: float = 3000.0
     stop_out_level: float = 50.0
+    limite_oe: int | None = None   # máximo de OE a la vez (X5 v5, `[X5V5-F20]`); None = sin límite, como X5 v4
 
 
 def construir_params(activo: str, a: float, factor_b: float, perdida_max: float, tope: float | None,
-                     capital: float = 3000.0) -> Params:
+                     capital: float = 3000.0, limite_oe: int | None = None) -> Params:
     return Params(activo, a, factor_b * a, perdida_max, tope, gc.LOTAJES[activo], gc.MIN_LOTAJES[activo],
-                  gc.UNITS[activo], gc.APALANCAMIENTO[activo], capital)
+                  gc.UNITS[activo], gc.APALANCAMIENTO[activo], capital, limite_oe=limite_oe)
 
 
 class Minutos:
@@ -153,6 +154,8 @@ class Simulador:
                 self.tope_activado = True
         d = reglas.decidir_ordenes(self.soportes, self.oe, self.oa, precio, p.a, p.min_lotaje, p.units,
                                    max_oe=len(self.soportes), pausa=self._pausa(precio), cupo=cupo)
+        if p.limite_oe is not None:
+            d = reglas.limitar_oe(d, self.oe, p.limite_oe)
         self.oe.difference_update(d.cancelar)
         self.oe.update(d.poner)
 
