@@ -19,6 +19,12 @@ Arma los archivos que lee la página `X5/v5/panel/` y los deja en `resources/x5/
     mismo modo de niveles y misma regla de `d`), lleva en `antes` lo que esa combinación tenía en la otra.
   - `curvas.json`: una fila por hipótesis y activo, con cada componente por día (el valor de la cuenta y la caída desde
     el máximo; un componente nuevo en `COMPONENTES` se suma solo). Los días parten en `desde` y no tienen huecos.
+  - `parametros.json` (`[X5V5-C8]`): una fila por hipótesis y activo con la evolución de cada parámetro C1 como lista de
+    cambios `[hora, valor]` (la primera hora y cada hora en que el valor cambia; el valor rige hasta el cambio siguiente):
+    `a`, `factor_b`, `perdida_max`, `tope`, `cupo_oa` (OA_max, por día) y `n` (niveles). `hasta` es la última hora de la
+    corrida. `declarado` y `calculado` dicen qué no se guardó hora a hora: las corridas hechas antes de `[X5V5-C8]` no
+    traen `tope` ni `cupo_oa` en su curva; su tope es el que declara la corrida (constante) y su `cupo_oa` sale de la fórmula
+    con el valor de la cuenta al cierre de cada hora (puede diferir en una OA del que usó el motor).
 
 Todo va de principio a fin: no hay tramo apartado (`[X5V5-R1]`).
 
@@ -44,6 +50,7 @@ import tempfile
 from contextlib import contextmanager
 from pathlib import Path
 
+import numpy as np
 import pandas as pd
 
 import config as gc
@@ -65,6 +72,7 @@ OBJETIVOS_V3 = (
 )
 FORMULA_V3 = 'puntaje = w1 · F1 − w2 · F2 − w3 · F3'
 REGLA_PESOS_V3 = 'Cada peso es 1 / el promedio de su F, para que los tres términos queden al mismo nivel.'
+PARAMETROS = ('a', 'factor_b', 'perdida_max', 'tope', 'cupo_oa', 'n')   # `[X5V5-C8]`; la página pone sus etiquetas
 PUESTOS_COLOR = 8   # las mejores que van en color; el resto, gris (`[X5V5-C5]`)
 ARCHIVO_COLORES = 'colores.json'   # {activo: {hipótesis: color}} de la última vez; solo lo lee este script
 
@@ -167,6 +175,51 @@ def _lista(clave: str, s: pd.Series, inicio: pd.Timestamp) -> list:
     return [None if pd.isna(v) else round(float(v), dec) for v in s]
 
 
+def _hora(t: pd.Timestamp) -> str:
+    return t.strftime('%Y-%m-%dT%H')
+
+
+def _cambios(ts: pd.Series, valores: pd.Series) -> list:
+    """[hora, valor] de la primera fila y de cada fila cuyo valor es distinto del anterior."""
+    v = valores.reset_index(drop=True).astype(float)
+    t = pd.to_datetime(ts).reset_index(drop=True)
+    cambia = v.ne(v.shift())
+    return [[_hora(t[i]), round(float(v[i]), 6)] for i in v.index[cambia & v.notna()]]
+
+
+def _parametros(activo: str, hipotesis: str, corrida: dict, curva: pd.DataFrame, actualizaciones: pd.DataFrame | None) -> dict:
+    """La evolución de cada parámetro C1 de una corrida, como lista de cambios (`[X5V5-C8]`). Lo que la curva no guarda
+    queda en `declarado` (el tope de la corrida, constante) o `calculado` (`cupo_oa` desde la fórmula del motor); un
+    parámetro sin ningún dato no aparece."""
+    ts, series, declarado, calculado = curva['ts'], {}, [], []
+    for k in ('a', 'factor_b', 'perdida_max'):
+        if k in curva:
+            series[k] = _cambios(ts, curva[k])
+    tope = curva['tope'] if 'tope' in curva else None
+    if tope is None and corrida['partida'].get('tope') is not None:
+        tope = pd.Series(float(corrida['partida']['tope']), index=curva.index)
+        declarado.append('tope')
+    if tope is not None and tope.notna().any():
+        series['tope'] = _cambios(ts, tope)
+        cupo = curva['cupo_oa'] if 'cupo_oa' in curva else None
+        if cupo is None and 'perdida_max' in curva:
+            ratio = gc.LOTAJES[activo] / gc.MIN_LOTAJES[activo]
+            cupo = np.floor((tope * curva['valor'] / (curva['perdida_max'] * ratio)).clip(lower=0))
+            calculado.append('cupo_oa')
+        if cupo is not None:
+            por_dia = pd.Series(cupo.astype('float64').to_numpy(), index=pd.to_datetime(ts)).resample('D').last().dropna()
+            series['cupo_oa'] = _cambios(por_dia.index.to_series(), por_dia)
+    if actualizaciones is not None and len(actualizaciones):
+        series['n'] = _cambios(actualizaciones['ts_efectiva'], actualizaciones['n_niveles'].astype(float))
+    return {'activo': activo, 'hipotesis': hipotesis, 'hasta': _hora(pd.to_datetime(ts).iloc[-1]), 'series': series,
+            'declarado': declarado, 'calculado': calculado}
+
+
+def _leer_actualizaciones(carpeta: Path) -> pd.DataFrame | None:
+    ruta = carpeta / 'actualizaciones.parquet'
+    return pd.read_parquet(ruta, columns=['ts_efectiva', 'n_niveles']) if ruta.exists() else None
+
+
 def _leer_curva(ruta: Path) -> pd.DataFrame:
     curva = pd.read_parquet(ruta)
     ts = pd.to_datetime(curva['ts'])
@@ -239,7 +292,7 @@ def armar_activo(activo: str, origen: Path = gc.CARPETA_X5_V5, colores_previos: 
     ficha = activos.ficha_de(activo)
     orden = mt.ordenar(metricas, ev.version)
     colores = asignar_colores(orden[:PUESTOS_COLOR], colores_previos or {})
-    hipotesis, curvas, previas = [], [], []
+    hipotesis, curvas, parametros, previas = [], [], [], []
     capital = None
     for c, m, corrida, curva in legibles:
         h = c.name
@@ -263,6 +316,7 @@ def armar_activo(activo: str, origen: Path = gc.CARPETA_X5_V5, colores_previos: 
         inicio = min(s.index[0] for s in series.values())
         curvas.append({'activo': activo, 'hipotesis': h, 'desde': _fecha(inicio),
                        **{clave: _lista(clave, s, inicio) for clave, s in series.items()}})
+        parametros.append(_parametros(activo, h, corrida, curva, _leer_actualizaciones(c)))
     meta = {
         'activo': activo, 'capital': capital,
         'desde': min(c['desde'] for c in curvas), 'hasta': _fecha(max(m['hasta'] for m in metricas.values())),
@@ -270,21 +324,21 @@ def armar_activo(activo: str, origen: Path = gc.CARPETA_X5_V5, colores_previos: 
         'mejor': ev.mejor, 'frontera': ev.frontera, 'quemadas': ev.quemadas, 'avisos': avisos,
         'referencias': {c: k.referencia(capital) for c, k in mt.COMPONENTES.items() if k.referencia is not None},
     }
-    return {'meta': meta, 'hipotesis': hipotesis, 'curvas': curvas, 'colores': colores}
+    return {'meta': meta, 'hipotesis': hipotesis, 'curvas': curvas, 'parametros': parametros, 'colores': colores}
 
 
 def _previo(carpeta: Path) -> dict:
-    """Lo último que se escribió, por activo: {meta: {activo: meta}, hipotesis: {activo: [...]}, curvas: {activo: [...]}}."""
+    """Lo último que se escribió, por activo: {meta: {activo: meta}, hipotesis, curvas y parametros: {activo: [...]}}."""
     def leer(nombre):
         ruta = carpeta / nombre
         try:
             return json.loads(ruta.read_text(encoding='utf-8')) if ruta.exists() else None
         except (OSError, ValueError):
             return None
-    meta, hipotesis, curvas = leer('meta.json'), leer('hipotesis.json'), leer('curvas.json')
+    meta, hipotesis, curvas, parametros = leer('meta.json'), leer('hipotesis.json'), leer('curvas.json'), leer('parametros.json')
     por_activo = lambda filas: {a: [f for f in filas if f.get('activo') == a] for a in {f.get('activo') for f in filas or []}}   # noqa: E731
     return {'meta': {a['activo']: a for a in (meta or {}).get('activos', [])},
-            'hipotesis': por_activo(hipotesis or []), 'curvas': por_activo(curvas or [])}
+            'hipotesis': por_activo(hipotesis or []), 'curvas': por_activo(curvas or []), 'parametros': por_activo(parametros or [])}
 
 
 # Entrada de `avisos` que lleva el activo cuyo panel es el de la vuelta anterior. La página ya muestra los `avisos` del
@@ -305,7 +359,8 @@ def _conservar(activo: str, previo: dict, colores: dict, motivo: str) -> dict | 
     if not any(a.get('hipotesis') == MARCA_CONSERVADO for a in avisos):
         avisos.append({'hipotesis': MARCA_CONSERVADO, 'error': motivo})
     meta['avisos'] = avisos
-    return {'meta': meta, 'colores': colores.get(activo, {}), 'hipotesis': hipotesis, 'curvas': curvas}
+    return {'meta': meta, 'colores': colores.get(activo, {}), 'hipotesis': hipotesis, 'curvas': curvas,
+            'parametros': previo['parametros'].get(activo, [])}
 
 
 def activos_conservados(salida: Path = SALIDA) -> list:
@@ -349,7 +404,8 @@ def _armar(origen: Path, lista: list | None, salida: Path) -> list:
     # Los que `lista` no nombra siguen en el panel tal como estaban: rearmar un activo no borra a los otros.
     resto = [a for a in con_corridas if a not in nombres and a in previo['meta']]
     partes += [{'meta': previo['meta'][a], 'colores': colores.get(a, {}),
-                'hipotesis': previo['hipotesis'].get(a, []), 'curvas': previo['curvas'].get(a, [])} for a in resto]
+                'hipotesis': previo['hipotesis'].get(a, []), 'curvas': previo['curvas'].get(a, []),
+                'parametros': previo['parametros'].get(a, [])} for a in resto]
     partes.sort(key=lambda p: p['meta']['activo'])
     _escribir_si_cambia(ruta_colores, _json({**colores, **{p['meta']['activo']: p['colores'] for p in partes}}))
     meta = {
@@ -358,13 +414,14 @@ def _armar(origen: Path, lista: list | None, salida: Path) -> list:
         'componentes': [{'clave': c, 'etiqueta': k.etiqueta, 'unidad': k.unidad, 'sentido': k.sentido}
                         for c, k in mt.COMPONENTES.items()],
     }
-    rutas = [carpeta / 'meta.json', carpeta / 'hipotesis.json', carpeta / 'curvas.json']
+    rutas = [carpeta / 'meta.json', carpeta / 'hipotesis.json', carpeta / 'curvas.json', carpeta / 'parametros.json']
     anterior = json.loads(rutas[0].read_text(encoding='utf-8')) if rutas[0].exists() else {}
     if {k: v for k, v in anterior.items() if k != 'generado'} == {k: v for k, v in _limpiar(meta).items() if k != 'generado'}:
         meta['generado'] = anterior['generado']
     _escribir_si_cambia(rutas[0], _json(meta))
     _escribir_si_cambia(rutas[1], _json_lineas([h for p in partes for h in p['hipotesis']]))
     _escribir_si_cambia(rutas[2], _json_lineas([c for p in partes for c in p['curvas']]))
+    _escribir_si_cambia(rutas[3], _json_lineas([x for p in partes for x in p['parametros']]))
     return rutas
 
 
@@ -373,7 +430,7 @@ def _armar(origen: Path, lista: list | None, salida: Path) -> list:
 def archivos_panel(salida: Path = SALIDA, pagina: Path = PAGINA) -> dict:
     """{ruta en el artefacto: archivo en disco} de lo que publica la sesión del loop: la página y sus datos."""
     d = Path(salida) / 'datos'
-    return {**{n: Path(pagina) / n for n in ARCHIVOS_PAGINA}, **{f'datos/{n}.json': d / f'{n}.json' for n in ('meta', 'hipotesis', 'curvas')}}
+    return {**{n: Path(pagina) / n for n in ARCHIVOS_PAGINA}, **{f'datos/{n}.json': d / f'{n}.json' for n in ('meta', 'hipotesis', 'curvas', 'parametros')}}
 
 
 def _huella(ruta: Path) -> str:

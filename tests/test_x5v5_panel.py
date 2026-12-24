@@ -20,6 +20,7 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).parent.parent / 'scripts'))
 
+import config as gc  # noqa: E402
 import X5V5_activos as activos  # noqa: E402
 import X5V5_metricas as mt  # noqa: E402
 import X5V5_panel as pn  # noqa: E402
@@ -32,16 +33,20 @@ def reglas(a=3.0, azar=False) -> dict:
             'delta_h': {'inicial': 168.0}, 'd': {'azar': azar, 'regla': 'Uniforme al azar' if azar else 'Grilla pareja'}}
 
 
-def guardar(raiz: Path, hipotesis: str, valores, activo='BTCUSD', a=3.0, azar=False, variantes=None, analisis=None) -> None:
+def guardar(raiz: Path, hipotesis: str, valores, activo='BTCUSD', a=3.0, azar=False, variantes=None, analisis=None,
+            columnas=None, partida=None, niveles=None) -> None:
     """Una corrida con la forma de lo que deja `X5V5_correr`, solo lo que leen las métricas y el panel."""
     carpeta = raiz / activo / hipotesis
     carpeta.mkdir(parents=True)
     valores = np.asarray(valores, float)
     ts = pd.date_range('2022-01-01', periods=len(valores), freq='h')
-    pd.DataFrame({'ts': ts, 'valor': valores, 'n_oa': 1, 'perdida_max': 250.0}).to_parquet(carpeta / 'curva.parquet')
+    pd.DataFrame({'ts': ts, 'valor': valores, 'n_oa': 1, 'perdida_max': 250.0, **(columnas or {})}).to_parquet(carpeta / 'curva.parquet')
+    if niveles is not None:   # [(índice de hora, n_niveles)]
+        pd.DataFrame({'ts_efectiva': [ts[i] for i, _ in niveles], 'n_niveles': [n for _, n in niveles]}).to_parquet(
+            carpeta / 'actualizaciones.parquet')
     pd.DataFrame({'ts': ts[:1], 'evento': ['compra']}).to_parquet(carpeta / 'eventos.parquet')
     (carpeta / 'corrida.json').write_text(json.dumps({
-        'activo': activo, 'partida': {'capital': 3000.0, 'nivel_riesgo': 10}, 'ts_quemado': None,
+        'activo': activo, 'partida': {'capital': 3000.0, 'nivel_riesgo': 10, **(partida or {})}, 'ts_quemado': None,
         'datos': {'corte': '2022-03-01 00:00:00'},
         'declaracion': {'cambio': f'cambio de {hipotesis}', 'mecanismo': 'm', 'comprobacion': 'c', 'reglas': reglas(a, azar)},
         **({'variantes': variantes} if variantes else {})}), encoding='utf-8')
@@ -67,12 +72,12 @@ def leer(salida: Path, nombre: str):
     return json.loads((salida / 'datos' / nombre).read_text(encoding='utf-8'))
 
 
-def test_salen_los_tres_archivos_y_son_json_valido(origen, tmp_path):
+def test_salen_los_cuatro_archivos_y_son_json_valido(origen, tmp_path):
     salida = tmp_path / 'panel'
     rutas = pn.armar(origen, salida=salida)
-    assert sorted(p.name for p in rutas) == ['curvas.json', 'hipotesis.json', 'meta.json']
+    assert sorted(p.name for p in rutas) == ['curvas.json', 'hipotesis.json', 'meta.json', 'parametros.json']
     assert not list((salida / 'datos').glob('.*.tmp'))
-    for nombre in ('meta.json', 'hipotesis.json', 'curvas.json'):
+    for nombre in ('meta.json', 'hipotesis.json', 'curvas.json', 'parametros.json'):
         leer(salida, nombre)
 
 
@@ -698,7 +703,7 @@ def test_el_activo_conservado_no_pierde_sus_colores(dos_activos):
 # ─── [X5V5-G1] Dos cierres de iteración a la vez y rearmar un solo activo ──────────────
 
 def _hash_datos(salida: Path) -> dict:
-    return {n: (salida / 'datos' / n).read_bytes() for n in ('meta.json', 'hipotesis.json', 'curvas.json')}
+    return {n: (salida / 'datos' / n).read_bytes() for n in ('meta.json', 'hipotesis.json', 'curvas.json', 'parametros.json')}
 
 
 def test_rearmar_un_activo_deja_a_los_otros_como_estaban(dos_activos):
@@ -804,3 +809,65 @@ def test_dos_cierres_a_la_vez_no_se_pierden_ni_dejan_basura(dos_activos):
     assert _filas(salida, 'BTCUSD') == ['H000', 'H001'] and _filas(salida, 'ETHUSD') == ['H000', 'H001']
     assert [a['activo'] for a in leer(salida, 'meta.json')['activos']] == ['BTCUSD', 'ETHUSD']
     assert not list((salida / 'datos').glob('.*.tmp'))
+
+
+# ─── [X5V5-C8] Evolución de los parámetros C1 ──────────────────────────────────────────
+
+def _fila_parametros(salida: Path, hipotesis: str, activo='BTCUSD') -> dict:
+    return next(p for p in leer(salida, 'parametros.json') if p['activo'] == activo and p['hipotesis'] == hipotesis)
+
+
+def test_los_parametros_son_listas_de_cambios_con_su_hora(tmp_path):
+    t = np.arange(HORAS)
+    a = np.where(t < 100, 3.0, 4.0)                     # A cambia en la hora 100
+    cupo = np.where(t < 30, 10, 11)                     # el cupo cambia en la hora 30 (día 2) y se queda
+    guardar(tmp_path, 'H000', 3000 + t, columnas={'a': a, 'factor_b': 0.5, 'tope': 0.85, 'cupo_oa': pd.array(cupo, dtype='Int64')},
+            niveles=[(0, 180), (24, 180), (48, 120)])
+    pn.armar(tmp_path, salida=tmp_path / 'panel')
+    fila = _fila_parametros(tmp_path / 'panel', 'H000')
+    s = fila['series']
+    assert s['a'] == [['2022-01-01T00', 3.0], ['2022-01-05T04', 4.0]]
+    assert s['factor_b'] == [['2022-01-01T00', 0.5]] and s['perdida_max'] == [['2022-01-01T00', 250.0]]
+    assert s['tope'] == [['2022-01-01T00', 0.85]]
+    assert s['cupo_oa'] == [['2022-01-01T00', 10.0], ['2022-01-02T00', 11.0]]
+    assert s['n'] == [['2022-01-01T00', 180.0], ['2022-01-03T00', 120.0]]
+    assert fila['hasta'] == '2022-02-09T23' and fila['declarado'] == [] and fila['calculado'] == []
+
+
+def test_una_corrida_anterior_declara_su_tope_y_calcula_el_cupo(tmp_path):
+    t = np.arange(HORAS)
+    guardar(tmp_path, 'H000', 3000 + 2 * t, partida={'tope': 0.85})           # sin `tope` ni `cupo_oa` en la curva
+    pn.armar(tmp_path, salida=tmp_path / 'panel')
+    fila = _fila_parametros(tmp_path / 'panel', 'H000')
+    assert fila['declarado'] == ['tope'] and fila['calculado'] == ['cupo_oa']
+    assert fila['series']['tope'] == [['2022-01-01T00', 0.85]]
+    ratio = gc.LOTAJES['BTCUSD'] / gc.MIN_LOTAJES['BTCUSD']
+    dias = pd.Series(3000 + 2.0 * t, index=pd.date_range('2022-01-01', periods=HORAS, freq='h')).resample('D').last()
+    esperado = np.floor(0.85 * dias / (250.0 * ratio))
+    cambios = fila['series']['cupo_oa']
+    por_dia = pd.Series({pd.Timestamp(c[0] + ':00'): c[1] for c in cambios}).reindex(dias.index).ffill()
+    np.testing.assert_array_equal(por_dia.to_numpy(), esperado.to_numpy())
+    assert len(cambios) < len(dias), 'solo van los días en que cambia'
+
+
+def test_sin_tope_conocido_no_hay_cupo_ni_tope(origen, tmp_path):
+    pn.armar(origen, salida=tmp_path / 'panel')
+    s = _fila_parametros(tmp_path / 'panel', 'H000')['series']
+    assert 'tope' not in s and 'cupo_oa' not in s and 'n' not in s and 'a' not in s
+    assert s['perdida_max'] == [['2022-01-01T00', 250.0]]
+
+
+def test_rearmar_un_activo_deja_los_parametros_del_otro(dos_activos):
+    origen, salida = dos_activos
+    pn.armar(origen, salida=salida)
+    antes = [p for p in leer(salida, 'parametros.json') if p['activo'] == 'BTCUSD']
+    assert antes
+    guardar(origen, 'H001', 3000 + 3 * np.arange(HORAS), activo='ETHUSD')
+    pn.armar(origen, lista=['ETHUSD'], salida=salida)
+    assert [p for p in leer(salida, 'parametros.json') if p['activo'] == 'BTCUSD'] == antes
+    assert {p['hipotesis'] for p in leer(salida, 'parametros.json') if p['activo'] == 'ETHUSD'} == {'H000', 'H001'}
+
+
+def test_los_parametros_entran_a_lo_que_se_publica(origen, tmp_path):
+    salida, pagina = tmp_path / 'panel', pagina_de_prueba(tmp_path)
+    assert 'datos/parametros.json' in pn.archivos_panel(salida, pagina)

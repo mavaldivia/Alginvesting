@@ -25,6 +25,7 @@ sys.path.insert(0, str(Path(__file__).parent.parent / 'scripts'))
 import X4_v4_recolector as r  # noqa: E402
 import X5V5_correr as c  # noqa: E402
 import X5V5_hipotesis as h  # noqa: E402
+import config as gc  # noqa: E402
 import X5V5_activos as a  # noqa: E402
 import X5V5_metricas as mt  # noqa: E402
 import X5V5_motor as m  # noqa: E402
@@ -125,6 +126,19 @@ def test_la_curva_calza_con_el_motor_y_con_la_cuenta_hecha_a_mano(hipotesis, tmp
     np.testing.assert_allclose(curva['exposicion_usd'], curva['n_oa'] * curva['precio'] * 0.01)
     assert (curva['a'] == 3.0).all() and (curva['factor_b'] == 0.5).all() and (curva['perdida_max'] == 250.0).all()
     assert curva['n_oa'].max() > 0, 'la prueba no abrió ninguna OA'
+
+
+def test_la_curva_guarda_el_tope_y_el_cupo_de_oa_de_cada_hora(hipotesis, tmp_path):
+    """`[X5V5-C8]`: `tope` es el de la corrida y `cupo_oa` el último que usó el motor esa hora; con él nunca hay más OA
+    que cupo en las horas en que el motor decidió con la cuenta de esa hora."""
+    final = correr(hipotesis, tmp_path / 'salida')
+    curva = leer(final, 'curva')
+    partida = json.loads((final / 'corrida.json').read_text(encoding='utf-8'))['partida']
+    assert (curva['tope'] == partida['tope']).all()
+    assert curva['cupo_oa'].notna().all() and (curva['cupo_oa'] >= 0).all()
+    ratio = gc.LOTAJES['BTCUSD'] / gc.MIN_LOTAJES['BTCUSD']
+    recalculado = np.floor(curva['tope'] * curva['valor'] / (curva['perdida_max'] * ratio))
+    assert (curva['cupo_oa'].astype(float) - recalculado).abs().max() <= 2, 'el cupo guardado se aleja de la fórmula'
 
 
 def test_los_eventos_son_las_compras_y_los_cierres_del_simulador(hipotesis, tmp_path):

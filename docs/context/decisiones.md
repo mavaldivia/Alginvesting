@@ -1876,3 +1876,11 @@ Mauricio aclaró que el promedio de cada `F` es de cada activo, independiente, y
 - **Costo conocido.** Una hipótesis sin semillas no recibe castigo por ruido (`F3` = 0) y una con semillas sí; dentro de un activo eso favorece un poco a las primeras. Mauricio lo aceptó: es un método más determinístico. Ya pasaba con las primeras hipótesis de ETHUSD.
 - **Descartado.** Seguir con los pesos de BTCUSD en las acciones (otra escala de caída: el `w2` de ETHUSD es 4,3 contra 1,4 en BTCUSD, así que las caídas de ETHUSD pesarían unas tres veces menos de lo que corresponde). Las acciones se fijan con pocas combinaciones (12 a 23): `w1` y `w2` se vuelven a fijar en `[X5V5-R2]` cuando haya más.
 - **Efecto.** La corrida guardada cambia de combinación ganadora en 30 hipótesis con variantes (BTCUSD 21, ETHUSD 8, AMZN 1); la mejor de ETHUSD pasa de H037 a H035. No hay aviso falso: un cambio de pesos que mueve la mejor no avisa (`[X5V5-G2]`).
+
+## 2026-12-24 — X5V5-F12 y F13: de las repetidas queda la de ID más reciente, y las 8 mejores se eligen después
+
+Mauricio fijó el orden y el desempate: si dos o más hipótesis de un activo son iguales o extremadamente parecidas, se deja una sola, y recién después se eligen las 8 mejores entre las que quedan. Vale para las que existen y para las futuras.
+
+- **Cuál queda.** La de ID más reciente (número más alto), "para así saber que se ejecutó". Sin mirar el puntaje.
+- **Descartado.** La propuesta anterior de F12: quedaba la de mayor puntaje y, si empataban, la primera, con H000 y la mejor exentas. Con la regla nueva nadie está exento: si una hipótesis más nueva repite a H000 o a la mejor, se retira la vieja.
+- **Por qué no rompe nada.** Retirar (`X5V5_memoria.py retirar`) no borra la carpeta, así que `--rehacer` y `tests/test_x5v5_h000.py` siguen funcionando; el borrado de tablas pesadas es de F13 y espera a que esto esté aplicado.

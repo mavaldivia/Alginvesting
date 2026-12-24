@@ -17,7 +17,8 @@ Qué se guarda, en `resources/x5/v5/{ACTIVO}/{H}/` (fuera de git):
     versión del código, huella de los datos, y la huella de cada archivo de la carpeta.
   - `curva.parquet`: una fila por vela H1: valor de la cuenta, saldo, resultado flotante, caída desde el máximo (con los
     3.000 iniciales dentro), OA y OE, precio de cierre, exposición (OA × precio de cierre × unidades) y los `a`,
-    `factor_b` y `perdida_max` vigentes.
+    `factor_b`, `perdida_max` y `tope` vigentes, más `cupo_oa`: el último tope de OA que usó el motor esa hora (`[X5V5-C8]`;
+    las corridas hechas antes no traen `tope` ni `cupo_oa`).
   - `actualizaciones.parquet`: una fila por actualización de niveles: hora prevista y efectiva, `delta_h`, si cambió algo,
     los niveles puestos y cuántos quedaron en O0, OE y OA, y por qué cada O0 no es OE.
   - `eventos.parquet`: las compras (OE → OA) y los cierres (OA → OC, con su motivo y ganancia); `operacion` une la compra
@@ -75,7 +76,7 @@ import X5V5_motor as motor
 import X5V5_sesion as sesion
 
 CURVA = ['ts', 'saldo', 'valor', 'flotante', 'caida', 'n_oa', 'n_oe', 'precio', 'exposicion_usd', 'a', 'factor_b',
-         'perdida_max']
+         'perdida_max', 'tope', 'cupo_oa']
 MOTIVOS_O0 = ('tope_oa', 'pausa_x1', 'sobre_el_precio', 'distancia_menor_a_A', 'otro')
 TABLAS = ('curva', 'actualizaciones', 'eventos')
 PREVIAS = '.previas'   # corridas anteriores a `--rehacer`, junto a las de cada activo (el punto las deja fuera de `corridas`)
@@ -94,6 +95,7 @@ class Grabador(motor.Motor):
         super().__init__(*args, **kw)
         self.horas: list = []
         self.niveles_puestos: dict = {}
+        self._cupo_usado = None
 
     def _aplicar(self, ajuste, ts, apertura: float):
         antes = self.soportes
@@ -101,11 +103,16 @@ class Grabador(motor.Motor):
         if self.soportes != antes:
             self.niveles_puestos[ts] = tuple(self.soportes)
 
+    def _cupo(self, valor: float) -> int:
+        # El último cupo de OA que el motor usó para decidir; `cupo_oa` de la curva guarda el de cada hora (`[X5V5-C8]`).
+        self._cupo_usado = super()._cupo(valor)
+        return self._cupo_usado
+
     def _cerrar_hora(self, ts, maximo: float, minimo: float, cierre: float):
         super()._cerrar_hora(ts, maximo, minimo, cierre)  # si la cuenta se quemó, ya cerró las OA y reescribió la curva
         _, saldo, valor, n_oa, n_oe = self.curva[-1]
         self.horas.append((ts, saldo, valor, valor - saldo, 1 - valor / self._valor_maximo, n_oa, n_oe, cierre,
-                           n_oa * cierre * self.L, self.p.a, self.factor_b, self.p.perdida_max))
+                           n_oa * cierre * self.L, self.p.a, self.factor_b, self.p.perdida_max, self.p.tope, self._cupo_usado))
 
 
 # ─── Tablas ──────────────────────────────────────────────────────────────────────────────────────
@@ -113,7 +120,7 @@ class Grabador(motor.Motor):
 def tabla_curva(horas: list) -> pd.DataFrame:
     df = pd.DataFrame(horas, columns=CURVA)
     df['ts'] = pd.to_datetime(df['ts'])
-    return df.astype({'n_oa': 'int64', 'n_oe': 'int64'})
+    return df.astype({'n_oa': 'int64', 'n_oe': 'int64', 'tope': 'float64', 'cupo_oa': 'Int64'})
 
 
 def tabla_actualizaciones(sim: Grabador) -> pd.DataFrame:

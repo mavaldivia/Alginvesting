@@ -3603,3 +3603,14 @@ Claude: midió lo que había (8 carpetas `.previas/` con 118 corridas del métod
 Mauricio: invocó `/cerrado`.
 Claude: R3 cerrado salvo una línea desactualizada de `docs/plans/x5v5_plan.md` (decía que las carpetas se borrarían al cerrar R1). Mauricio pidió corregirla y guardar; la línea quedó diciendo que R3 las borró el 2026-12-24.
 (Cierre: 2026-12-24 00:13)
+
+## SECCIÓN 450
+Mauricio: `/todos main` y eligió el ítem 1, `[X5V5-C8]` (evolución de un parámetro C1 en el panel). Pidió que el gráfico vaya arriba de "Valor de la cuenta contra caída desde el máximo", que activo e hipótesis se sigan filtrando arriba como hasta ahora y que el parámetro se elija en la misma tarjeta, sobre el gráfico.
+Claude: sumó `tope` y `cupo_oa` a la curva de cada corrida (`X5V5_correr.py`), armó `datos/parametros.json` en `X5V5_panel.py` (lista de cambios por hipótesis; `declarado` y `calculado` marcan lo que las corridas viejas no guardaron) y el gráfico escalonado en `panel.js`, con pruebas nuevas. Verificó 40 series contra los parquet reales y lo probó en el navegador con cuatro activos.
+Mauricio: dijo que el gráfico cargó pero debía seguir exactamente la estructura y el tamaño de los de arriba.
+Claude: encontró que dibujaba antes de agregar la tarjeta a la página (medía ancho 0 y salía de 862 px de alto), lo corrigió y dejó título, nota y gráfico como los otros, con el selector justo sobre el gráfico. Panel actualizado dos veces (últimas versiones `1798082797-78db` y `1798082924-bf64`).
+Mauricio: pidió anotar en los to dos el cambio del título a "DrawDown (Caída desde el máximo) (%)", y fijó una regla: si hay hipótesis iguales o extremadamente parecidas se deja una sola, siempre la de ID más reciente, y después se eligen las 8 mejores de las que quedan; vale para lo que hay y para lo que venga.
+Claude: creó `[X5V5-C9]` para el título, sin mezclarlo con C8. Reescribió F12 y F13 con la regla nueva (nadie queda exento, ni H000 ni la mejor; retirar no borra la carpeta) y la dejó en el plan y en `decisiones.md`.
+Mauricio: preguntó si los C1 no varían porque las primeras hipótesis son estables y luego viene el dinamismo, y pidió que el loop explore C1 dinámicos con el estado (precios, drawdown, X2, X3), "inteligencia ahí siempre". Pidió además una descripción de cada parámetro C1 por hipótesis, visible en la ficha del panel, anotada en los to dos.
+Claude: respondió con los datos (ninguna hipótesis mueve A, factor_B ni el tope; PERDIDA_MAX se movió en 24 de 118: 23 en ETHUSD y H031 en BTCUSD) y que no había un orden escrito "primero estático". Dejó la instrucción en la skill `x5v5-loop`, en el plan y en memoria, y creó `[X5V5-C10]` (descripción de cada C1 en la ficha; las `regla` de cinco parámetros ya existen). C8 queda abierto solo por el visto bueno de Mauricio y la confirmación de que OA_max es el cupo del motor.
+(Cierre: 2026-12-24 00:34)

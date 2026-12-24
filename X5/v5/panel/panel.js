@@ -1,5 +1,5 @@
-/* Panel de hipótesis de X5 v5 ([X5V5-C1]). Lee datos/meta.json, datos/hipotesis.json y datos/curvas.json
-   (los arma scripts/X5V5_panel.py). Todo va de principio a fin: no hay tramo apartado ([X5V5-R1]). */
+/* Panel de hipótesis de X5 v5 ([X5V5-C1]). Lee datos/meta.json, datos/hipotesis.json, datos/curvas.json y
+   datos/parametros.json ([X5V5-C8]) (los arma scripts/X5V5_panel.py). Todo va de principio a fin: no hay tramo apartado ([X5V5-R1]). */
 (function () {
   'use strict';
 
@@ -13,7 +13,7 @@
     peor_caida: 'Cuánto está la cuenta por debajo de su máximo anterior. Los 3.000 del inicio cuentan como primer máximo.',
   };
 
-  const S = { meta: null, hip: [], cur: [], activo: null, ver: new Set(), colores: new Map(), otrosAbierto: false, ficha: null, orden: { col: 'puntaje', dir: -1 }, ancho: 0 };
+  const S = { meta: null, hip: [], cur: [], par: [], param: null, activo: null, ver: new Set(), colores: new Map(), otrosAbierto: false, ficha: null, orden: { col: 'puntaje', dir: -1 }, ancho: 0 };
   let pref = leerPref();
 
   // ─── Formato ──────────────────────────────────────────────────────────────────────────────────
@@ -64,12 +64,14 @@
       if (!r.ok) throw new Error(n + ' ' + r.status);
       return r.json();
     });
-    const [meta, hip, cur] = await Promise.all([leer('meta'), leer('hipotesis'), leer('curvas')]);
-    S.meta = meta; S.hip = hip; S.cur = cur;
+    // parametros.json es del gráfico de evolución: si falta, el resto del panel igual se ve.
+    const [meta, hip, cur, par] = await Promise.all([leer('meta'), leer('hipotesis'), leer('curvas'), leer('parametros').catch(() => [])]);
+    S.meta = meta; S.hip = hip; S.cur = cur; S.par = par;
   }
   const info = () => S.meta.activos.find(a => a.activo === S.activo);
   const hipsDe = () => S.hip.filter(h => h.activo === S.activo).sort((a, b) => a.hipotesis.localeCompare(b.hipotesis));
   const cursDe = () => S.cur.filter(c => c.activo === S.activo);
+  const parsDe = () => S.par.filter(r => r.activo === S.activo);
   const componentes = () => S.meta.componentes;
 
   const porPuesto = () => hipsDe().sort((a, b) => a.puesto - b.puesto);
@@ -372,6 +374,134 @@
       });
   }
 
+  // ─── Evolución de un parámetro C1 ([X5V5-C8]) ─────────────────────────────────────────────────
+  // El activo y las hipótesis son los de arriba; el parámetro se elige en la misma tarjeta. Cada serie es una lista de
+  // cambios [hora, valor]: el valor rige hasta el cambio siguiente, por eso la línea es escalonada.
+  const parseHora = d3.utcParse('%Y-%m-%dT%H');
+  const PARAMETROS = [
+    { clave: 'a', nombre: 'A', unidad: 'USD', que: 'A: distancia mínima entre el precio y un nivel para dejarlo como OE, y ganancia con que parte el trailing stop (USD, a lote mínimo).' },
+    { clave: 'factor_b', nombre: 'factor_B', unidad: '', que: 'factor_B: B = factor_B × A es cuánto por debajo del precio va el trailing stop.' },
+    { clave: 'perdida_max', nombre: 'PERDIDA_MAX', unidad: 'USD', que: 'PERDIDA_MAX: pérdida a la que se cierra una OA (USD, a lote mínimo).' },
+    { clave: 'tope', nombre: 'Tope', unidad: 'de la cuenta', que: 'Tope: fracción de la cuenta que perderían las OA abiertas si todas llegaran a su PERDIDA_MAX.' },
+    { clave: 'n', nombre: 'N', unidad: 'niveles', que: 'N: cantidad de niveles que reparte la hipótesis.' },
+    { clave: 'cupo_oa', nombre: 'OA_max', unidad: 'OA', que: 'OA_max: cuántas OA deja abrir el motor a la vez, piso(tope × valor de la cuenta / PERDIDA_MAX); cambia con la cuenta.' },
+  ];
+
+  function parametro(lienzo, p) {
+    const a = info(), W = Math.max(280, lienzo.clientWidth), chico = W < 520, H = chico ? 250 : 300;
+    const m = { t: 14, r: chico ? 46 : 58, b: 28, l: chico ? 46 : 56 };
+    const marcadas = parsDe().filter(r => S.ver.has(r.hipotesis));
+    if (!marcadas.length) { mensaje(lienzo, 'Marca al menos una hipótesis para ver su línea.'); return; }
+    const filas = marcadas.filter(r => (r.series[p.clave] || []).length);
+    if (!filas.length) { mensaje(lienzo, 'Las hipótesis marcadas no tienen guardado ' + p.nombre + '.'); return; }
+    const d0 = parseDia(a.desde), d1 = parseDia(a.hasta);
+    const x = d3.scaleUtc().domain([d0, d3.utcDay.offset(d1, 1)]).range([m.l, W - m.r]);
+    // Una serie hasta la última hora de su corrida (una cuenta quemada termina antes que las demás).
+    const puntos = r => {
+      const pts = r.series[p.clave].map(c => ({ t: parseHora(c[0]), v: c[1] }));
+      pts.push({ t: d3.utcHour.offset(parseHora(r.hasta), 1), v: pts[pts.length - 1].v });
+      return pts;
+    };
+    const valores = filas.flatMap(r => r.series[p.clave].map(c => c[1]));
+    const lo = d3.min(valores), hi = d3.max(valores), pad = lo === hi ? (Math.abs(lo) * 0.1 || 1) : (hi - lo) * 0.1;
+    const y = d3.scaleLinear().domain([Math.max(0, lo - pad), hi + pad]).nice().range([H - m.b, m.t]);
+    const fEje = v => num(v, 2).replace(/,00$/, '').replace(/(,\d)0$/, '$1');
+    const fFino = v => fEje(v) + (p.unidad ? ' ' + p.unidad : '');
+
+    const svg = d3.select(lienzo).append('svg').attr('viewBox', '0 0 ' + W + ' ' + H).attr('role', 'img').attr('tabindex', 0)
+      .attr('aria-label', 'Evolución de ' + p.nombre + ' de ' + filas.length + (filas.length === 1 ? ' hipótesis' : ' hipótesis') +
+        ' entre ' + a.desde + ' y ' + a.hasta + '.');
+    svg.append('g').attr('class', 'eje').attr('transform', 'translate(' + m.l + ',0)')
+      .call(d3.axisLeft(y).ticks(5).tickSize(-(W - m.l - m.r)).tickFormat(fEje).tickPadding(8));
+    svg.append('g').attr('class', 'eje eje-x').attr('transform', 'translate(0,' + (H - m.b) + ')')
+      .call(d3.axisBottom(x).ticks(d3.utcYear.every(1)).tickFormat(d3.utcFormat('%Y')).tickPadding(8));
+
+    const mejor = a.mejor, front = new Set(a.frontera);
+    const grosor = r => (!enColor(r.hipotesis) ? 1.1 : r.hipotesis === mejor || front.has(r.hipotesis) ? 2.4 : 1.5);
+    const trazo = d3.line().x(d => x(d.t)).y(d => y(d.v)).curve(d3.curveStepAfter);
+    filas.slice().sort((q, r) => grosor(q) - grosor(r)).forEach(r => {
+      svg.append('path').datum(puntos(r)).attr('fill', 'none').attr('stroke-linejoin', 'round').attr('stroke-linecap', 'round')
+        .attr('stroke-width', grosor(r)).style('stroke', colorDe(r.hipotesis)).attr('d', trazo);
+    });
+
+    const prioridad = r => (r.hipotesis === mejor ? 0 : front.has(r.hipotesis) ? 1 : 2);
+    const rot = filas.filter(r => enColor(r.hipotesis)).sort((q, r) => prioridad(q) - prioridad(r) || q.hipotesis.localeCompare(r.hipotesis)).slice(0, 4)
+      .map(r => { const pts = puntos(r), u = pts[pts.length - 1]; return { h: r.hipotesis, y: y(u.v), x: x(u.t) }; });
+    separar(rot, 14, H - m.b);
+    rot.forEach(r => svg.append('text').attr('class', 'rotulo').attr('x', r.x + 6).attr('y', r.y + 4).text(r.h));
+
+    // Mira y tooltip, como en los otros gráficos: el valor que rige al comienzo de ese día.
+    const tip = crearTip(lienzo);
+    const mira = svg.append('line').attr('class', 'mira').attr('y1', m.t).attr('y2', H - m.b).style('display', 'none');
+    const nDias = Math.round((d1 - d0) / DIA_MS);
+    const cursor = d3.bisector(d => d.t).right;
+    const valorEn = (r, t) => {
+      const pts = puntos(r), i = cursor(pts, t) - 1;
+      return i >= 0 && t < pts[pts.length - 1].t ? pts[i].v : null;
+    };
+    function ver(dia) {
+      const t = d3.utcDay.offset(d0, dia);
+      mira.style('display', null).attr('x1', x(t)).attr('x2', x(t));
+      tip.replaceChildren();
+      const f = document.createElement('div'); f.className = 'fecha'; f.textContent = fmtDia(t); tip.appendChild(f);
+      const lista = [];
+      filas.forEach(r => { const v = valorEn(r, t); if (v != null) lista.push({ h: r.hipotesis, v: v }); });
+      lista.sort((q, r) => (enColor(r.h) - enColor(q.h)) || r.v - q.v);
+      const grises = document.createElement('div'); grises.className = 'tip-otros';
+      lista.forEach(r => filaTip(enColor(r.h) ? tip : grises, colorDe(r.h), fFino(r.v), r.h, !enColor(r.h)));
+      tip.classList.toggle('con-otros', grises.children.length > 0);
+      if (grises.children.length) tip.appendChild(grises);
+      if (!lista.length) { const q = document.createElement('div'); q.textContent = 'Sin datos este día'; tip.appendChild(q); }
+      ponerTip(tip, lienzo, x(t), m.t + 40, W);
+    }
+    function soltar() { mira.style('display', 'none'); tip.hidden = true; }
+    const capa = svg.append('rect').attr('x', m.l).attr('y', m.t).attr('width', W - m.l - m.r).attr('height', H - m.t - m.b)
+      .attr('fill', 'transparent').style('touch-action', 'pan-y');
+    capa.on('pointermove', ev => {
+      ver(limitar(Math.round((x.invert(d3.pointer(ev, svg.node())[0]) - d0) / DIA_MS), 0, nDias));
+    }).on('pointerleave pointercancel', soltar);
+    let kb = nDias;
+    svg.on('keydown', ev => {
+      const paso = ev.shiftKey ? 30 : 1;
+      if (ev.key === 'ArrowLeft') kb = limitar(kb - paso, 0, nDias);
+      else if (ev.key === 'ArrowRight') kb = limitar(kb + paso, 0, nDias);
+      else if (ev.key === 'Escape') { soltar(); return; } else return;
+      ev.preventDefault(); ver(kb);
+    }).on('blur', soltar);
+  }
+
+  // Misma estructura que los gráficos de arriba (título, nota, gráfico); el selector de parámetro va justo sobre el gráfico.
+  // Sin parámetro elegido no hay gráfico, ni ejes vacíos. Se agrega a `caja` antes de dibujar: el gráfico mide su ancho en la página.
+  function pintarParametro(caja) {
+    const p = PARAMETROS.find(q => q.clave === S.param);
+    const filas = p ? parsDe().filter(r => S.ver.has(r.hipotesis) && (r.series[p.clave] || []).length) : [];
+    const partes = [];
+    if (!p) {
+      partes.push('Elige un parámetro para ver cómo cambió en el tiempo en cada hipótesis. Usa el activo y las hipótesis marcadas arriba.');
+    } else {
+      const planas = filas.filter(r => r.series[p.clave].length === 1);
+      const recalculadas = filas.filter(r => (r.calculado || []).includes(p.clave)).map(r => r.hipotesis);
+      const declaradas = filas.filter(r => (r.declarado || []).includes(p.clave)).map(r => r.hipotesis);
+      partes.push(p.que + ' El valor se mantiene hasta el próximo cambio. Línea gruesa: la mejor o en la frontera.');
+      if (planas.length) partes.push(planas.length === filas.length ? 'Ninguna lo cambia: todas van planas.' : planas.length + ' de ' + filas.length + ' van planas: no lo cambian.');
+      if (new Set(filas.map(r => JSON.stringify(r.series[p.clave]))).size < filas.length) partes.push('Las líneas con el mismo valor se tapan; la mira las lista todas.');
+      if (recalculadas.length) partes.push('Recalculado con la fórmula, no guardado hora a hora: ' + recalculadas.join(', ') + '.');
+      if (declaradas.length) partes.push('Es el que declara la corrida, no se guardó hora a hora: ' + declaradas.join(', ') + '.');
+    }
+    const t = tarjeta(p ? 'Evolución de ' + p.nombre + (p.unidad ? ' (' + p.unidad + ')' : '') : 'Evolución de un parámetro', partes.join(' '));
+    const selector = document.createElement('div');
+    selector.className = 'chips parametros'; selector.setAttribute('role', 'group'); selector.setAttribute('aria-label', 'Parámetro');
+    PARAMETROS.forEach(q => {
+      const b = document.createElement('button');
+      b.type = 'button'; b.className = 'chip'; b.textContent = q.nombre; b.setAttribute('aria-pressed', q === p);
+      b.onclick = () => { S.param = q === p ? null : q.clave; pintarGraficos(); };
+      selector.appendChild(b);
+    });
+    t.seccion.insertBefore(selector, t.lienzo);
+    caja.appendChild(t.seccion);
+    if (p) parametro(t.lienzo, p); else t.lienzo.remove();
+  }
+
   function pintarGraficos() {
     const caja = document.getElementById('graficos');
     caja.replaceChildren();
@@ -383,6 +513,7 @@
       caja.appendChild(t.seccion);
       lineas(t.lienzo, c);
     });
+    pintarParametro(caja);   // arriba de los planos (Mauricio, 2026-12-24)
     const medidas = componentes();
     for (let i = 0; i < medidas.length; i++) {
       for (let j = i + 1; j < medidas.length; j++) {

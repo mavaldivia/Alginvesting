@@ -131,6 +131,8 @@ select { min-width: 140px; }
 .otros .chips { margin-top: 6px; }
 .llave { width: 14px; height: 4px; border-radius: 2px; flex: none; }
 .chip[aria-pressed="false"] .llave { opacity: 0.35; }
+.parametros .chip { padding: 5px 12px; }
+.parametros .chip[aria-pressed="false"] { color: var(--fg); }
 button:focus-visible, select:focus-visible, svg:focus-visible, .fila-tabla:focus-visible {
   outline: 2px solid var(--s1);
   outline-offset: 2px;
