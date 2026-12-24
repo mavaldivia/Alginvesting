@@ -233,11 +233,58 @@ def test_con_el_mismo_promedio_y_mas_semillas_distintas_baja_el_error_y_sube_el_
     assert muchas['f3'] < pocas['f3'] / 1.9 and muchas['puntaje'] > pocas['puntaje']
 
 
-def test_los_pesos_de_btcusd_son_uno_sobre_el_promedio_de_cada_objetivo():
+def test_los_pesos_de_btcusd_son_alfa_sobre_el_promedio_de_cada_objetivo():
     f = activos.ficha_de('BTCUSD')
     pesos = (f.peso_valor, f.peso_caida, f.peso_error)
-    assert pesos == pytest.approx([1 / x for x in f.promedios_criterio])
-    assert [round(x, 2) for x in pesos[:2]] == [0.95, 1.39] and round(pesos[2], 1) == 18.7
+    assert f.alphas == (1.0, 0.5, 1.0), 'Mauricio, 2026-12-24: la caída pesa la mitad'
+    assert pesos == pytest.approx([a / x for a, x in zip(f.alphas, f.promedios_criterio)])
+    assert [round(x, 2) for x in pesos[:2]] == [0.95, 0.69] and round(pesos[2], 1) == 18.7
+
+
+@pytest.mark.parametrize('activo', ['ETHUSD', 'TSLA', 'GOOGL', 'NVDA', 'AMZN', 'MSFT', 'ANT'])
+def test_las_fichas_en_disco_llevan_los_mismos_alfas_y_el_peso_de_la_caida_es_la_mitad_del_que_era(activo):
+    f = activos.ficha_de(activo)
+    assert f.alphas == (1.0, 0.5, 1.0)
+    assert f.peso_caida == pytest.approx(0.5 / f.promedios_criterio[1])
+
+
+def test_operar_es_comprar_al_menos_doce_veces_al_anio():
+    assert mt.MIN_COMPRAS_ANIO == 12 and mt.VERSION_CRITERIO == 4
+    assert mt.compras_por_anio(24, 730.5) == pytest.approx(12.0) and mt.opera(24, 730.5)
+    assert not mt.opera(23, 730.5) and not mt.opera(5, 0)
+    assert mt.opera(2, 32), 'ANT: 2 compras en 32 días son 22 al año'
+
+
+def test_calcular_dice_cuantas_compras_al_anio_hace_y_si_opera():
+    c = curva([3000] * 366)
+    compras = pd.DataFrame({'ts': [dia(i) for i in range(12)], 'evento': 'compra'})
+    m = metricas(c, compras)
+    assert m['dias'] == pytest.approx(365) and m['compras_anio'] == pytest.approx(12 * 365.25 / 365) and m['opera']
+    assert not metricas(c, compras.head(11))['opera'] and not metricas(c)['opera']
+
+
+def hip_op(valor_final, caida, puntaje, opera, quemada=False) -> dict:
+    return {**hip(valor_final, caida, quemada), 'puntaje': puntaje, 'opera': opera}
+
+
+OPERAN = {'H000': hip_op(3500, .30, 1.0, True), 'H001': hip_op(3000, 0.0, 1.5, False), 'H002': hip_op(3300, .10, 0.8, True)}
+
+
+def test_el_criterio_v4_no_elige_como_mejor_a_la_que_no_opera_aunque_tenga_mas_puntaje():
+    ev = mt.evaluar(OPERAN, 4)
+    assert ev.mejor == 'H000' and ev.sin_operar == ['H001'] and 'H001' not in ev.frontera
+    assert mt.evaluar(OPERAN, 3).mejor == 'H001' and mt.evaluar(OPERAN, 3).sin_operar == []
+
+
+def test_en_v4_las_que_no_operan_van_detras_de_las_que_operan_y_delante_de_las_quemadas():
+    todas = {**OPERAN, 'H003': hip_op(0, 1.0, -2.0, False, quemada=True), 'H004': hip_op(3000, 0.0, 1.2, False)}
+    assert mt.ordenar(todas, 4) == ['H000', 'H002', 'H001', 'H004', 'H003']
+    assert mt.ordenar(todas, 3) == ['H001', 'H004', 'H000', 'H002', 'H003']
+
+
+def test_si_ninguna_opera_no_hay_mejor_en_v4():
+    ev = mt.evaluar({'H000': hip_op(3000, 0.0, 1.0, False), 'H001': hip_op(3100, 0.01, 0.9, False)}, 4)
+    assert ev.mejor is None and ev.frontera == [] and ev.sin_operar == ['H000', 'H001']
 
 
 def test_calcular_trae_el_puntaje_con_el_capital_de_la_cuenta():
@@ -258,12 +305,12 @@ def test_los_pesos_de_la_ficha_llegan_al_puntaje_de_la_corrida(hipotesis, tmp_pa
     assert otro['valor_final'] == base['valor_final'] and otro['peor_caida'] == base['peor_caida']
 
 
-def test_criterio_v3_es_el_de_hoy_y_elige_la_de_mayor_puntaje_entre_las_no_quemadas():
-    assert mt.VERSION_CRITERIO == 3
+def test_criterio_v3_elige_la_de_mayor_puntaje_entre_las_no_quemadas_y_el_v4_sin_datos_de_operacion_es_el_mismo():
+    assert mt.VERSION_CRITERIO == 4
     h = {'H000': hip2(3500, .30), 'H001': hip2(3400, .10), 'H002': hip2(3600, .50), 'H003': hip2(3300, .20),
          'H004': hip2(9000, 1.0, quemada=True)}
     ev = mt.evaluar(h)
-    assert ev.version == 3 and ev.mejor == 'H001', 'poco valor pero casi sin caída; H004 se quemó'
+    assert ev.version == mt.VERSION_CRITERIO and ev.mejor == 'H001', 'poco valor pero casi sin caída; H004 se quemó'
     assert ev.frontera == ['H001', 'H000', 'H002'] and ev.quemadas == ['H004']
     assert mt.evaluar(h, 1).mejor is None, 'el v1 sigue sin una sola mejor'
 
@@ -344,7 +391,7 @@ def test_la_linea_de_comandos_muestra_la_tabla_y_la_frontera(hipotesis, tmp_path
     correr(hipotesis, salida)
     assert mt.main(['--activo', 'BTCUSD', '--destino', str(salida)]) == 0
     texto = capsys.readouterr().out
-    assert 'criterio v3' in texto and 'puntaje' in texto and 'H000' in texto and 'frontera' in texto and 'mejor' in texto
+    assert 'criterio v4' in texto and 'puntaje' in texto and 'H000' in texto and 'frontera' in texto and 'mejor' in texto
     assert mt.main(['--activo', 'BTCUSD', '--criterio', '0', '--destino', str(salida)]) == 0
     assert 'criterio v0' in capsys.readouterr().out
     assert mt.main(['--activo', 'ETHUSD', '--destino', str(salida)]) == 0

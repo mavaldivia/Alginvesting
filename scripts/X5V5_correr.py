@@ -310,11 +310,20 @@ def _puntaje_por_semilla(corridas: pd.DataFrame, ficha) -> list:
             for v, c in zip(corridas['valor_final'], corridas['peor_caida'])]
 
 
-def analizar(corridas: pd.DataFrame, declaracion: dict, ficha) -> dict:
+def _dias_de(ts) -> float:
+    """Días que cubre el periodo simulado, de su primera a su última hora (el `dias` con que `X5V5_metricas` cuenta las
+    compras al año)."""
+    ts = pd.Series(pd.to_datetime(ts))
+    return float((ts.max() - ts.min()).total_seconds() / 86400)
+
+
+def analizar(corridas: pd.DataFrame, declaracion: dict, ficha, dias: float) -> dict:
     """Las conclusiones de una hipótesis con variantes: cuál combinación gana (por su puntaje: el promedio de sus semillas
     menos el descuento por dispersión, `X5V5_metricas.objetivos`, con los pesos de `ficha`), qué
     decisión mueve el resultado (puntaje promedio por opción), cuánto se mueve el puntaje solo por la semilla y qué tan
-    confiable es el promedio de la ganadora (`tol_confiabilidad` de la ficha)."""
+    confiable es el promedio de la ganadora (`tol_confiabilidad` de la ficha). `dias`: días del periodo simulado. La ganadora
+    es la de mayor puntaje entre las combinaciones que operan al menos `MIN_COMPRAS_ANIO` compras al año (`[X5V5-F16]`); si
+    ninguna opera, la de mayor puntaje sin más, y el análisis lo dice (`ninguna_opera`)."""
     tol = ficha.tol_confiabilidad
     corridas = corridas.assign(puntaje=_puntaje_por_semilla(corridas, ficha))
     decisiones = list(hip.DECISIONES)
@@ -328,6 +337,8 @@ def analizar(corridas: pd.DataFrame, declaracion: dict, ficha) -> dict:
     comb['quemadas'] = por['quemada'].mean()
     comb['valor_final_promedio'] = por['valor_final'].mean()
     comb['peor_caida_promedio'] = por['peor_caida'].mean()
+    comb['compras_anio'] = [met.compras_por_anio(c, dias) for c in por['compras'].mean()]
+    comb['opera'] = comb['compras_anio'] >= met.MIN_COMPRAS_ANIO
 
     def opciones_de(i):
         return {d: _python(comb.loc[i, d]) for d in decisiones}
@@ -335,9 +346,11 @@ def analizar(corridas: pd.DataFrame, declaracion: dict, ficha) -> dict:
     def ficha(i):
         return {'combinacion': int(i), 'opciones': opciones_de(i),
                 **{c: float(comb.loc[i, c]) for c in ('puntaje', 'puntaje_promedio', 'puntaje_desvio', 'quemadas',
-                                                      'valor_final_promedio', 'peor_caida_promedio')}}
+                                                      'valor_final_promedio', 'peor_caida_promedio', 'compras_anio')},
+                'opera': bool(comb.loc[i, 'opera'])}
 
-    g = int(comb['puntaje'].idxmax())
+    ninguna_opera = not bool(comb['opera'].any())
+    g = int((comb if ninguna_opera else comb[comb['opera']])['puntaje'].idxmax())
     de_g = corridas[corridas['combinacion'] == g]
     media = float(comb.loc[g, 'puntaje_promedio'])
     # Con dos semillas las dos están a la misma distancia del promedio: se redondea para que el empate lo resuelva el orden
@@ -368,7 +381,7 @@ def analizar(corridas: pd.DataFrame, declaracion: dict, ficha) -> dict:
 
     return {
         'corridas': int(len(corridas)), 'combinaciones': int(len(comb)), 'semillas_por_combinacion': k,
-        'puntaje_promedio_de_todas': media_total,
+        'puntaje_promedio_de_todas': media_total, 'minimo_compras_anio': met.MIN_COMPRAS_ANIO, 'ninguna_opera': ninguna_opera,
         'ganadora': {**ficha(g), 'corrida_guardada': int(guardada['indice']), 'semilla_guardada': _python(guardada['semilla']),
                      'puntaje_guardada': float(guardada['puntaje'])},
         'efecto_por_decision': efecto,
@@ -382,7 +395,11 @@ def resumen_analisis(a: dict) -> str:
     g = a['ganadora']
     lineas = [f'Ganadora (combinación {g["combinacion"]}): ' + ', '.join(f'{d}={o}' for d, o in g['opciones'].items() if o is not None)
               + f' -> puntaje {g["puntaje"]:.3f} (promedio por semilla {g["puntaje_promedio"]:.3f}, desvío entre semillas {g["puntaje_desvio"]:.3f}, '
-              f'{g["quemadas"]:.0%} quemadas)']
+              f'{g["quemadas"]:.0%} quemadas, {g["compras_anio"]:.1f} compras al año)']
+    if a.get('ninguna_opera'):
+        lineas.append(f'  ninguna combinación opera {a["minimo_compras_anio"]} compras al año: no cuenta como mejor')
+    elif not all(f['opera'] for f in a['mejores'][:1]):
+        lineas.append(f'  hay combinaciones con más puntaje que no operan {a["minimo_compras_anio"]} compras al año: no se eligen')
     for d, filas in a['efecto_por_decision'].items():
         lineas.append(f'  {d}: ' + ' | '.join(f'{f["opcion"]} -> {f["puntaje_promedio"]:.3f}' for f in filas))
     if a['semilla']:
@@ -476,7 +493,7 @@ def correr(activo: str, id_: str, destino: Path = gc.CARPETA_X5_V5, carpeta_hipo
         if multi:
             corridas = _correr_plan(tmp, cargada, plan, datos, procesos)
             corridas['puntaje'] = _puntaje_por_semilla(corridas, ficha)
-            analisis = analizar(corridas, cargada.declaracion, ficha)
+            analisis = analizar(corridas, cargada.declaracion, ficha, _dias_de(velas.index))
         elegida = plan[analisis['ganadora']['corrida_guardada']] if multi else plan[0]
 
         sim, params, decl = _armar(cargada, elegida.valores, datos)
@@ -568,7 +585,8 @@ def reanalizar(activo: str, id_: str, destino: Path = gc.CARPETA_X5_V5) -> dict:
     manifiesto = json.loads((carpeta / 'corrida.json').read_text(encoding='utf-8'))
     if not (carpeta / 'corridas.parquet').exists():
         raise FileNotFoundError(f'{activo} {id_}: no tuvo variantes, no hay análisis que rehacer.')
-    analisis = analizar(pd.read_parquet(carpeta / 'corridas.parquet'), manifiesto['declaracion'], activos.ficha_de(activo))
+    analisis = analizar(pd.read_parquet(carpeta / 'corridas.parquet'), manifiesto['declaracion'], activos.ficha_de(activo),
+                        _dias_de(pd.read_parquet(carpeta / 'curva.parquet', columns=['ts'])['ts']))
     (carpeta / 'analisis.json').write_text(_json(analisis), encoding='utf-8')
     manifiesto['archivos']['analisis.json'] = _huella_archivo(carpeta / 'analisis.json')
     (carpeta / 'corrida.json').write_text(_json(manifiesto), encoding='utf-8')
@@ -587,7 +605,8 @@ def realinear(activo: str, id_: str, destino: Path = gc.CARPETA_X5_V5, carpeta_h
     ficha = activos.ficha_de(activo)
     corridas = pd.read_parquet(carpeta / 'corridas.parquet')
     corridas['puntaje'] = _puntaje_por_semilla(corridas, ficha)
-    analisis = analizar(corridas, manifiesto['declaracion'], ficha)
+    analisis = analizar(corridas, manifiesto['declaracion'], ficha,
+                        _dias_de(pd.read_parquet(carpeta / 'curva.parquet', columns=['ts'])['ts']))
     g = analisis['ganadora']
 
     tmp = carpeta.with_name(f'.{id_}.realineando')

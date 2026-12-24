@@ -160,10 +160,10 @@ def test_el_texto_de_una_regla_tampoco_puede_ir_vacio(carpeta):
 
 # ─── Límites del activo ──────────────────────────────────────────────────────────────────────────
 
-def test_los_limites_son_pisos_de_validez_y_no_hay_maximos():
+def test_los_limites_son_pisos_de_validez_y_el_unico_tope_es_factor_b():
     lim = h.limites_de('BTCUSD')
     assert lim.a == (3.0, math.inf)               # piso de la ficha (`a_minimo`): hasta dónde se le cree al motor
-    assert lim.n == (2, math.inf) and lim.factor_b == (0.01, math.inf) and lim.perdida_max == (1.0, math.inf)
+    assert lim.n == (2, math.inf) and lim.factor_b == (0.01, 1.0) and lim.perdida_max == (1.0, math.inf)   # único tope: factor_B
     assert lim.delta_h == (1.0, math.inf) and lim.nivel_riesgo == 10
 
 
@@ -184,6 +184,24 @@ def test_a_nunca_baja_de_0_5_aunque_la_ficha_diga_menos(monkeypatch):
 def test_un_rango_bajo_el_piso_del_activo_se_rechaza(carpeta, regla, rango, inicial):
     escribir(carpeta, declaracion=variante(**{f'{regla}__rango': rango, f'{regla}__inicial': inicial}))
     assert any(p.startswith(f'reglas.{regla}.rango') and 'piso de validez' in p for p in problemas(carpeta))
+
+
+@pytest.mark.parametrize('rango, inicial', [((0.5, 1.4), 0.5), ((0.7, 2.0), 0.7), ((1.2, 4.0), 2.0)])
+def test_factor_b_no_pasa_de_1(carpeta, rango, inicial):
+    """`factor_B` es una proporción de `A` (Mauricio, 2026-12-24): con más de 1, `B` > `A` y el primer stop queda bajo el precio de compra."""
+    escribir(carpeta, declaracion=variante(factor_b__rango=rango, factor_b__inicial=inicial))
+    assert any(p.startswith('reglas.factor_b.rango') and 'tope de validez' in p for p in problemas(carpeta))
+
+
+def test_una_opcion_de_factor_b_sobre_1_se_rechaza_aunque_el_rango_diga_otra_cosa(carpeta):
+    escribir(carpeta, declaracion=variante(factor_b__rango=(0.5, 1.0), factor_b__inicial=0.5, factor_b__opciones=[0.5, 1.4]))
+    assert any('factor_b.opciones' in p and 'fuera de su rango' in p for p in problemas(carpeta))
+
+
+def test_factor_b_igual_a_1_si_se_acepta(carpeta):
+    """Con 1, `B` = `A`: el primer stop queda justo en el precio de compra."""
+    escribir(carpeta, declaracion=variante(factor_b__rango=(0.5, 1.0), factor_b__inicial=1.0))
+    assert problemas(carpeta) == []
 
 
 @pytest.mark.parametrize('regla, rango, inicial', [

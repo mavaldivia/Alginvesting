@@ -8,13 +8,18 @@
   "umbral_aviso_usd": 300.0,
   "nivel_riesgo": 10,
   "peso_valor": 0.6386116072768515,
-  "peso_caida": 1.9014985710238241,
+  "peso_caida": 0.9507492855119121,
   "peso_error": 1.0,
+  "alphas": [
+    1.0,
+    0.5,
+    1.0
+  ],
   "promedios_criterio": [
     1.565897,
     0.525901
   ],
-  "origen_pesos": "`w1` y `w2`: promedio de F1 y F2 sobre las 23 combinaciones candidatas de sus 3 hipótesis, en el periodo completo (2026-12-23, `[X5V5-R1]`). Son pocas: se vuelven a fijar cuando el loop junte más (`[X5V5-R2]`). `w3` sin calcular: ninguna combinación tiene semillas, F3 vale 0 y `w3` no pesa (queda en 1).",
+  "origen_pesos": "`w1` y `w2`: promedio de F1 y F2 sobre las 23 combinaciones candidatas de sus 3 hipótesis, en el periodo completo (2026-12-23, `[X5V5-R1]`). Son pocas: se vuelven a fijar cuando el loop junte más (`[X5V5-R2]`). `w3` sin calcular: ninguna combinación tiene semillas, F3 vale 0 y `w3` no pesa (queda en 1). Pesos `w_i = α_i / promedio(F_i)` con α = (1, ½, 1) desde el 2026-12-24 (`[X5V5-F17]`).",
   "resumen_cada": 5,
   "tol_confiabilidad": 0.1,
   "rangos": {

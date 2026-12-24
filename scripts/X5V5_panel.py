@@ -71,7 +71,14 @@ OBJETIVOS_V3 = (
     ('f3', -1, 'F3', 'error estándar entre semillas del puntaje; 0 si hubo una sola corrida', 'peso_error'),
 )
 FORMULA_V3 = 'puntaje = w1 · F1 − w2 · F2 − w3 · F3'
-REGLA_PESOS_V3 = 'Cada peso es 1 / el promedio de su F, para que los tres términos queden al mismo nivel.'
+REGLA_PESOS_V3 = 'Cada peso es w_i = α_i / el promedio de su F: sin α (todos en 1) los tres términos quedan al mismo nivel, y α dice cuánto pesa cada uno respecto de ese nivel.'
+
+
+def _regla_validez() -> str:
+    return (f'Solo cuenta como mejor la que opera al menos {mt.MIN_COMPRAS_ANIO} compras al año; las que operan menos siguen '
+            'en la tabla, marcadas "sin operar", detrás de las que operan.')
+
+
 PARAMETROS = ('a', 'factor_b', 'perdida_max', 'tope', 'cupo_oa', 'n')   # `[X5V5-C8]`; la página pone sus etiquetas
 PUESTOS_COLOR = 8   # las mejores que van en color; el resto, gris (`[X5V5-C5]`)
 ARCHIVO_COLORES = 'colores.json'   # {activo: {hipótesis: color}} de la última vez; solo lo lee este script
@@ -80,9 +87,11 @@ ARCHIVO_COLORES = 'colores.json'   # {activo: {hipótesis: color}} de la última
 def _criterio(version: int, ficha: activos.Ficha) -> dict:
     """El criterio vigente con sus pesos y el promedio con que se fijó cada uno, para el bloque del panel (`[X5V5-C6]`)."""
     objetivos = [{'clave': c, 'signo': s, 'simbolo': simbolo, 'peso_simbolo': f'w{i + 1}', 'mide': mide,
+                  'alpha_simbolo': f'α{i + 1}', 'alpha': ficha.alphas[i],
                   'peso': getattr(ficha, peso), 'promedio': ficha.promedios_criterio[i] if i < len(ficha.promedios_criterio) else None}
                  for i, (c, s, simbolo, mide, peso) in enumerate(OBJETIVOS_V3)]
     return {'version': version, 'formula': FORMULA_V3, 'objetivos': objetivos, 'regla_pesos': REGLA_PESOS_V3,
+            'validez': _regla_validez() if version >= 4 else None, 'minimo_compras_anio': mt.MIN_COMPRAS_ANIO,
             'origen_pesos': ficha.origen_pesos or None}
 
 
@@ -349,7 +358,7 @@ def armar_activo(activo: str, origen: Path = gc.CARPETA_X5_V5, colores_previos: 
         'activo': activo, 'capital': capital,
         'desde': min(c['desde'] for c in curvas), 'hasta': _fecha(max(m['hasta'] for m in metricas.values())),
         'criterio': _criterio(ev.version, ficha),
-        'mejor': ev.mejor, 'frontera': ev.frontera, 'quemadas': ev.quemadas, 'avisos': avisos,
+        'mejor': ev.mejor, 'frontera': ev.frontera, 'quemadas': ev.quemadas, 'sin_operar': list(ev.sin_operar), 'avisos': avisos,
         'referencias': {c: k.referencia(capital) for c, k in mt.COMPONENTES.items() if k.referencia is not None},
     }
     return {'meta': meta, 'hipotesis': hipotesis, 'curvas': curvas, 'parametros': parametros, 'colores': colores}

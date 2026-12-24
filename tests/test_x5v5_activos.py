@@ -541,13 +541,14 @@ def test_las_medidas_de_la_ficha_cuentan_las_velas_hasta_la_ultima(datos):
 
 
 def test_cada_activo_con_ficha_guardada_tiene_sus_propios_pesos_y_sin_semillas_w3_no_pesa():
-    # `[X5V5-R1]`: `w_i = 1 / promedio(F_i)` de cada activo, no los de BTCUSD. Sin semillas no hay F3 y `w3` queda en 1.
+    # `[X5V5-R1]` y `[X5V5-F17]`: `w_i = α_i / promedio(F_i)` de cada activo, no los de BTCUSD. Sin semillas no hay F3 y `w3` queda en 1.
     btc = a.FICHAS['BTCUSD']
     for activo in ('ETHUSD', 'AMZN', 'ANT', 'GOOGL', 'MSFT', 'NVDA', 'TSLA'):
         f = a.ficha_de(activo)
         assert (f.peso_valor, f.peso_caida) != (btc.peso_valor, btc.peso_caida)
-        assert f.peso_valor == pytest.approx(1 / f.promedios_criterio[0]) and f.peso_caida == pytest.approx(1 / f.promedios_criterio[1])
+        assert f.peso_valor == pytest.approx(f.alphas[0] / f.promedios_criterio[0])
+        assert f.peso_caida == pytest.approx(f.alphas[1] / f.promedios_criterio[1])
         if activo == 'ETHUSD':
-            assert f.peso_error == pytest.approx(1 / f.promedios_criterio[2])
+            assert f.peso_error == pytest.approx(f.alphas[2] / f.promedios_criterio[2])
         else:
             assert len(f.promedios_criterio) == 2 and f.peso_error == 1.0

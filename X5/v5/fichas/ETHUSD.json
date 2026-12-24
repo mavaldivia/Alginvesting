@@ -8,14 +8,19 @@
   "umbral_aviso_usd": 300.0,
   "nivel_riesgo": 0,
   "peso_valor": 0.8909797213015431,
-  "peso_caida": 4.33286827213879,
+  "peso_caida": 2.166434136069395,
   "peso_error": 30.474797342597668,
+  "alphas": [
+    1.0,
+    0.5,
+    1.0
+  ],
   "promedios_criterio": [
     1.12236,
     0.230794,
     0.032814
   ],
-  "origen_pesos": "Promedio de cada F sobre las 298 combinaciones candidatas de sus 39 hipótesis, en el periodo completo (2026-12-23, `[X5V5-R1]`); el de F3 sobre las 78 que tienen más de una semilla (una sola corrida no mide dispersión). Quedan fijos: recalcularlos movería el puntaje de todas.",
+  "origen_pesos": "Promedio de cada F sobre las 298 combinaciones candidatas de sus 39 hipótesis, en el periodo completo (2026-12-23, `[X5V5-R1]`); el de F3 sobre las 78 que tienen más de una semilla (una sola corrida no mide dispersión). Quedan fijos: recalcularlos movería el puntaje de todas. Pesos `w_i = α_i / promedio(F_i)` con α = (1, ½, 1) desde el 2026-12-24 (`[X5V5-F17]`).",
   "resumen_cada": 5,
   "tol_confiabilidad": 0.1,
   "rangos": {

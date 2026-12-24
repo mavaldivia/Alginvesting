@@ -79,7 +79,7 @@ PASOS = ('formulada', 'corrida', 'analizada')
 ID_EN_TEXTO = re.compile(r'\bH\d{3}\b')
 QUE_SIGUE = {'formulada': 'correr', 'corrida': 'analizar'}
 CAMPOS_RESUMEN = ('puntaje', 'valor_final', 'resultado', 'peor_caida', 'caida_dias', 'recuperada', 'max_oa', 'compras',
-                  'costo_spread_usd', 'nivel_riesgo', 'zona', 'quemada')
+                  'costo_spread_usd', 'nivel_riesgo', 'zona', 'quemada', 'compras_anio', 'opera')
 
 # Lo aprendido en X5_V4 con el simulador de ese entonces (BTCUSD, 4 años). Con lo que el loop aprenda se agrega a esta lista.
 LECCIONES_X5V4 = (

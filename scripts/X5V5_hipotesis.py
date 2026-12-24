@@ -47,8 +47,9 @@ No hay máximos (2026-12-22, Mauricio): lo que fija el activo son pisos de valid
 parámetro cae justo en el borde de lo probado, la siguiente hipótesis lo desafía y busca un borde nuevo, y la que decide qué es
 mejor es el criterio (`X5V5_metricas`, tres componentes: valor final, peor caída y error estándar entre semillas). Los pisos:
 `N` desde 2 (una grilla necesita dos puntas), `A` desde `a_minimo` de la ficha (hasta dónde se le cree al motor; ver
-`[X5V5-F6]`) y nunca bajo 0,5 USD (con menos MT5 se satura de solicitudes), `factor_B` y `PERDIDA_MAX` mayores que cero (0,01 y 1 USD, para que no sean cero) y `Δ` desde una hora, la
-resolución del motor. El `nivel_riesgo` es un entero de 0 a 100 que la hipótesis elige; el de la ficha es solo el punto de
+`[X5V5-F6]`) y nunca bajo 0,5 USD (con menos MT5 se satura de solicitudes), `PERDIDA_MAX` mayor que cero (1 USD, para que no sea cero) y `Δ` desde una hora, la
+resolución del motor. Hay un solo tope, `factor_B`: entre 0,01 y 1 (Mauricio, 2026-12-24, `[X5V5-F14]`), porque es una
+proporción de `A` (`B = factor_B · A`) y con `B` mayor que `A` el primer stop queda bajo el precio de compra. El `nivel_riesgo` es un entero de 0 a 100 que la hipótesis elige; el de la ficha es solo el punto de
 partida. Los rangos de la ficha (`rangos`) y los de `X5_sampleo_config` quedan como dónde mirar primero.
 
 Sello: `sellar` anota la huella del archivo en `sellos.json` de la carpeta del activo antes de la primera corrida. Desde
@@ -107,13 +108,15 @@ class FueraDeLimites(ValueError):
 PISO_N = 2             # una grilla de niveles necesita al menos las dos puntas
 PISO_A = 0.5           # USD: con menos, MT5 se satura de solicitudes (Mauricio, 2026-12-22); rige aunque `a_minimo` de la ficha sea menor
 PISO_FACTOR_B = 0.01   # solo para que no sea cero
+TOPE_FACTOR_B = 1.0    # proporción de `A`: con más de 1, `B` > `A` y el primer stop queda bajo el precio de compra (Mauricio, 2026-12-24)
 PISO_PERDIDA_MAX = 1.0  # USD por lote mínimo; solo para que no sea cero
 NIVEL_RIESGO_RANGO = (0, 100)   # el de `config.py`
 
 
 @dataclass(frozen=True)
 class Limites:
-    """Pisos de validez del activo (mínimo, `inf`): no hay máximos. `nivel_riesgo` es el de la ficha, el punto de partida."""
+    """Pisos de validez del activo (mínimo, `inf`): no hay máximos, salvo `factor_b`, que va entre 0,01 y 1. `nivel_riesgo` es el
+    de la ficha, el punto de partida."""
     n: tuple
     a: tuple
     factor_b: tuple
@@ -155,7 +158,7 @@ class Corrida(NamedTuple):
 
 def limites_de(activo: str) -> Limites:
     ficha = activos.ficha_de(activo)
-    return Limites(n=(PISO_N, math.inf), a=(max(ficha.a_minimo, PISO_A), math.inf), factor_b=(PISO_FACTOR_B, math.inf),
+    return Limites(n=(PISO_N, math.inf), a=(max(ficha.a_minimo, PISO_A), math.inf), factor_b=(PISO_FACTOR_B, TOPE_FACTOR_B),
                    perdida_max=(PISO_PERDIDA_MAX, math.inf), delta_h=(DELTA_MINIMO_H, math.inf),
                    nivel_riesgo=ficha.nivel_riesgo)
 
@@ -310,8 +313,11 @@ def _revisar_numerica(nombre: str, r, limite: tuple, problemas: list):
     if rango is not None:
         if inicial is not None and not rango[0] <= inicial <= rango[1]:
             problemas.append(f'{donde}.inicial: {inicial} está fuera de su rango {tuple(rango)}')
-        if rango[0] < limite[0] or rango[1] > limite[1]:
+        if rango[0] < limite[0]:
             problemas.append(f'{donde}.rango: {tuple(rango)} baja del piso de validez del activo ({limite[0]}); no hay máximos')
+        if rango[1] > limite[1]:
+            problemas.append(f'{donde}.rango: {tuple(rango)} pasa el tope de validez ({limite[1]}): `factor_B` es una proporción '
+                             f'de `A` y va entre {limite[0]} y {limite[1]}')
     if 'opciones' in r:
         _revisar_opciones_numericas(nombre, r['opciones'], inicial, rango, problemas)
 

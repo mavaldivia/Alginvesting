@@ -121,20 +121,20 @@
     caja.replaceChildren();
     const h2 = document.createElement('h2'); h2.id = 't-criterio'; h2.textContent = 'Criterio vigente (v' + c.version + ')'; caja.appendChild(h2);
     const nota = t => { const p = document.createElement('p'); p.className = 'nota'; p.textContent = t; return p; };
-    caja.appendChild(nota(c.formula + '. La mejor es la de mayor puntaje. Cada hipótesis se muestra con su mejor combinación y el promedio de sus semillas.'));
+    caja.appendChild(nota(c.formula + '. La mejor es la de mayor puntaje. ' + (c.validez ? c.validez + ' ' : '') + 'Cada hipótesis se muestra con su mejor combinación y el promedio de sus semillas.'));
     if (!obj.length) return;
     const dentro = document.createElement('div'); dentro.className = 'kpi corto';
     const scroll = document.createElement('div'); scroll.className = 'scroll';
     const t = document.createElement('table'), cab = document.createElement('thead'), cr = document.createElement('tr');
     // El peso va segundo: en el celular la tabla se desliza de lado y así se ve sin deslizar.
-    ['Término', 'Peso', 'Promedio de F', 'Qué es F'].forEach(x => { const th = document.createElement('th'); th.scope = 'col'; th.textContent = x; cr.appendChild(th); });
+    ['Término', 'Peso', 'α', 'Promedio de F', 'Qué es F'].forEach(x => { const th = document.createElement('th'); th.scope = 'col'; th.textContent = x; cr.appendChild(th); });
     cab.appendChild(cr); t.appendChild(cab);
     const cuerpo = document.createElement('tbody');
     obj.forEach(o => {
       const tr = document.createElement('tr');
-      [(o.signo > 0 ? '+ ' : '− ') + o.peso_simbolo + ' · ' + o.simbolo, o.peso_simbolo + ' = ' + sig(o.peso, 4), sig(o.promedio, 4),
-        o.simbolo + ' = ' + o.mide].forEach((x, i) => {
-        const td = document.createElement('td'); td.textContent = x; if (i === 1) td.className = 'da'; tr.appendChild(td);
+      [(o.signo > 0 ? '+ ' : '− ') + o.peso_simbolo + ' · ' + o.simbolo, o.peso_simbolo + ' = ' + sig(o.peso, 4),
+        o.alpha_simbolo + ' = ' + sig(o.alpha, 4), sig(o.promedio, 4), o.simbolo + ' = ' + o.mide].forEach((x, i) => {
+        const td = document.createElement('td'); td.textContent = x; if (i === 1 || i === 2) td.className = 'da'; tr.appendChild(td);
       });
       cuerpo.appendChild(tr);
     });
@@ -632,6 +632,7 @@
     if (h.mejor) nueva('mejor', 'mejor');
     if (h.en_frontera && !h.mejor) nueva('frontera', 'frontera');
     if (h.quemada) nueva('quemada', 'quemada');
+    if (h.opera === false && !h.quemada) nueva('sin operar', 'sinoperar');
     return out;
   }
   function elegirFicha(h) {

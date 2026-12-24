@@ -50,6 +50,7 @@ class Ficha:
     peso_valor: float = 1.0  # `w1` del puntaje (criterio v3, `X5V5_metricas.puntaje`): peso de F1 = valor final / capital
     peso_caida: float = 1.0  # `w2` del puntaje: peso de F2 = peor caída de la cuenta (fracción)
     peso_error: float = 1.0  # `w3` del puntaje: peso de F3 = error estándar entre semillas. Cambiar pesos es otra versión del criterio
+    alphas: tuple = (1.0, 1.0, 1.0)  # (α1, α2, α3): cuánto pesa cada término a igual promedio; `w_i = α_i / promedio(F_i)`
     promedios_criterio: tuple = ()  # (F1, F2, F3) promedio con que se fijaron los pesos (`w_i = 1 / promedio(F_i)`)
     origen_pesos: str = ''   # de dónde salieron esos promedios, tal como lo muestra el panel (`[X5V5-C6]`)
     resumen_cada: int = 5    # cada cuántas iteraciones cerradas se avisa un resumen al celular (`[X5V5-D3]`, `X5V5_resumen`)
@@ -69,6 +70,10 @@ class Ficha:
 # eran 1,53848, 0,667455 y 0,0495755). Quedan fijos: recalcularlos movería el puntaje de todas.
 _PROMEDIOS_BTCUSD = (1.054365, 0.720974, 0.053416)
 
+# Mauricio, 2026-12-24 (`[X5V5-F17]`): cada peso es `w_i = α_i / promedio(F_i)`. Antes los tres α valían 1; ahora el de la peor
+# caída vale ½ (`α2`), porque con peso entero la caída le ganaba al valor final y una cuenta quieta puntuaba más que una que opera.
+ALPHAS = (1.0, 0.5, 1.0)
+
 
 FICHAS = {
     'BTCUSD': Ficha(
@@ -86,13 +91,16 @@ FICHAS = {
         umbral_aviso_usd=300.0,
         # Tope 0,85 (verde), el de la demo hoy. Propio del loop: subirlo en la demo (config.py) no lo mueve.
         nivel_riesgo=10,
-        # Mauricio, 2026-12-21: `w_i = 1 / promedio(F_i)`, para que los tres queden al mismo nivel.
-        peso_valor=1 / _PROMEDIOS_BTCUSD[0],
-        peso_caida=1 / _PROMEDIOS_BTCUSD[1],
-        peso_error=1 / _PROMEDIOS_BTCUSD[2],
+        # Mauricio, 2026-12-21: `w_i = 1 / promedio(F_i)`, para que los tres queden al mismo nivel; desde el 2026-12-24
+        # `w_i = α_i / promedio(F_i)` con α = (1, ½, 1).
+        peso_valor=ALPHAS[0] / _PROMEDIOS_BTCUSD[0],
+        peso_caida=ALPHAS[1] / _PROMEDIOS_BTCUSD[1],
+        peso_error=ALPHAS[2] / _PROMEDIOS_BTCUSD[2],
+        alphas=ALPHAS,
         promedios_criterio=_PROMEDIOS_BTCUSD,
         origen_pesos='Promedio de cada F sobre las 105 candidatas de H000 a H019 en el periodo completo (el de F3 sin H000 y '
-                     'H001, que tienen una sola corrida y no miden dispersión). Quedan fijos: recalcularlos movería el puntaje de todas.',
+                     'H001, que tienen una sola corrida y no miden dispersión). Quedan fijos: recalcularlos movería el puntaje de todas. '
+                     'Pesos `w_i = α_i / promedio(F_i)` con α = (1, ½, 1) desde el 2026-12-24 (`[X5V5-F17]`).',
         # Confirmado por Mauricio (2026-12-20): un resumen cada 5 iteraciones.
         resumen_cada=5,
         # Confirmado por Mauricio (2026-12-20): 0,10 de puntaje es más o menos un 10 % del valor final.
@@ -104,6 +112,7 @@ FICHAS = {
 def _de_json(d: dict) -> Ficha:
     d = dict(d)
     d['promedios_criterio'] = tuple(d.get('promedios_criterio', ()))
+    d['alphas'] = tuple(d.get('alphas', (1.0, 1.0, 1.0)))
     d['rangos'] = {k: tuple(v) for k, v in d.get('rangos', {}).items()}
     return Ficha(**d)
 
@@ -370,7 +379,7 @@ def proponer(activo: str, carpeta_h1: Path = gc.CARPETA_DATA, carpeta_m1: Path =
         a_minimo=round(base.a_minimo * escala_a, 2), opera=opera,
         spread_compra_usd=round(base.spread_compra_usd * escala_a, 2), umbral_aviso_usd=base.umbral_aviso_usd,
         nivel_riesgo=gc.NIVEL_RIESGO_ACTIVO.get(activo, gc.NIVEL_RIESGO),
-        peso_valor=base.peso_valor, peso_caida=base.peso_caida, peso_error=base.peso_error,
+        peso_valor=base.peso_valor, peso_caida=base.peso_caida, peso_error=base.peso_error, alphas=base.alphas,
         promedios_criterio=base.promedios_criterio,
         origen_pesos=f'Provisorio: los pesos de {BASE}. {base.origen_pesos}',
         resumen_cada=base.resumen_cada, tol_confiabilidad=base.tol_confiabilidad,

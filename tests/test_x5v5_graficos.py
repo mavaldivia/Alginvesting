@@ -21,6 +21,12 @@ import X5V5_graficos as gr  # noqa: E402
 import X5V5_metricas as mt  # noqa: E402
 
 
+@pytest.fixture(autouse=True)
+def sin_minimo_de_compras(monkeypatch):
+    """Las cuentas de estas pruebas no tienen compras: el mínimo de compras al año (`[X5V5-F16]`) se prueba aparte."""
+    monkeypatch.setattr(mt, 'MIN_COMPRAS_ANIO', 0)
+
+
 def guardar(raiz: Path, hipotesis: str, valores, activo='BTCUSD') -> None:
     """Una corrida con la forma de lo que deja `X5V5_correr`, solo lo que leen las métricas y los gráficos."""
     carpeta = raiz / activo / hipotesis

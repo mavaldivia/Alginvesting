@@ -37,10 +37,10 @@ class Muerto(BaseException):
     """El proceso murió aquí (BaseException: ningún `except Exception` del código la puede tragar)."""
 
 
-def metricas(puntaje, valor_final=3000.0, peor_caida=0.5, quemada=False) -> dict:
+def metricas(puntaje, valor_final=3000.0, peor_caida=0.5, quemada=False, opera=True) -> dict:
     return {'puntaje': puntaje, 'valor_final': valor_final, 'resultado': valor_final - 3000, 'peor_caida': peor_caida,
             'caida_dias': 10.0, 'recuperada': False, 'max_oa': 5, 'compras': 20, 'costo_spread_usd': 1.0,
-            'nivel_riesgo': 10, 'zona': 'verde', 'quemada': quemada, 'hasta': pd.Timestamp('2026-06-18 23:00'),
+            'compras_anio': 40.0 if opera else 3.0, 'opera': opera, 'nivel_riesgo': 10, 'zona': 'verde', 'quemada': quemada, 'hasta': pd.Timestamp('2026-06-18 23:00'),
             'por_anio': {2022: -100.0, 2023: 250.0}}
 
 
@@ -152,6 +152,19 @@ def test_una_iteracion_completa_pasa_por_formulada_corrida_y_analizada(entorno):
     e = entorno.memoria()['hipotesis']['H000']
     assert e['paso'] == 'analizada' and e['analisis']['sigue'] == 'Cambiar Δ a 7 días.'
     assert e['corrida']['metricas']['valor_final'] == 1091.0 and e['cambio'] == 'Cambio de prueba de H000.'
+
+
+def test_la_mejor_no_es_una_que_opera_menos_del_minimo_aunque_tenga_mas_puntaje(entorno):
+    for h, puntaje, opera in (('H000', 1.0, True), ('H001', 1.4, False)):
+        entorno.escribir_hipotesis(h)
+        mem.registrar_formulada('BTCUSD', h, entorno.destino, entorno.hipotesis)
+        entorno.correr(h, puntaje, opera=opera)
+        reg = mem.registrar_corrida('BTCUSD', h, entorno.destino)
+        mem.registrar_analisis('BTCUSD', h, 'Gana en 2023 a 2025 y pierde en 2022 y 2026.', 'Es la base para comparar.',
+                               'Cambiar Δ a 7 días.', entorno.destino)
+    m = entorno.memoria()
+    assert reg.mejor == 'H000' and m['mejor']['hipotesis'] == 'H000' and m['criterio'] == 4
+    assert m['hipotesis']['H001']['corrida']['metricas']['opera'] is False
 
 
 def test_solo_puede_haber_una_hipotesis_abierta(entorno):

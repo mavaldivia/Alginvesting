@@ -28,7 +28,8 @@ Componentes (`COMPONENTES`): `valor_final` (más es mejor) y `peor_caida` (menos
 por separado, y lleva la serie en el tiempo que se grafica (`X5V5_graficos.py`). Sumar un componente a la frontera es una
 entrada nueva en `COMPONENTES` y su clave en `calcular`.
 
-Puntaje (v3, el de hoy; Mauricio, 2026-12-21, `[X5V5-D5]`): una suma ponderada de objetivos, sin tope de caída.
+Puntaje (v3; Mauricio, 2026-12-21, `[X5V5-D5]`): una suma ponderada de objetivos, sin tope de caída. Desde el 2026-12-24
+(`[X5V5-F16]`) el peso de la caída va a la mitad (`FACTOR_CAIDA` de `X5V5_activos.py`, ya dentro de la ficha).
 
     puntaje = w1 · F1 − w2 · F2 − w3 · F3
 
@@ -40,7 +41,13 @@ quemada se puntúa como si hubiera terminado con el 1 % del capital (`PISO_VALOR
 La mejor es la de mayor puntaje (a igual puntaje, la más antigua). Como `F3` descuenta, puede no estar en la frontera de
 valor final y peor caída. Más semillas con el mismo desvío bajan `F3` y suben el puntaje.
 
-Criterio (con versión). El v2 era `ln(valor final / capital) − peor caída`, sin mirar la dispersión. El v1 es biobjetivo: no
+Criterio v4 (el de hoy, Mauricio, 2026-12-24, `[X5V5-F16]`): el puntaje de arriba más una condición de validez. Una cuenta
+que opera menos de `MIN_COMPRAS_ANIO` compras al año no cuenta como mejor ni entra a la frontera: sigue en la tabla y en el
+panel, pero detrás de las que operan (`opera`, `compras_anio`). En una hipótesis con variantes la regla se aplica por
+combinación: gana la de mayor puntaje entre las que operan, y solo si ninguna opera la hipótesis queda sin operar.
+Con el puntaje solo, una cuenta quieta (cupo de OA en 0, 2 niveles) ganaba por no arriesgar.
+
+Criterio (con versión). El v3 es el puntaje sin la condición de validez. El v2 era `ln(valor final / capital) − peor caída`, sin mirar la dispersión. El v1 es biobjetivo: no
 hay una sola mejor, las mejores son las de la frontera, las que ninguna otra supera a la vez en valor final y en peor caída.
 El v0 da por mejor la de mayor `valor_final` entre las no quemadas (la caída solo desempata). Cambiar de criterio es agregar
 una versión a `CRITERIOS` y volver a evaluar: las métricas se leen de lo guardado, no hay que repetir ninguna corrida.
@@ -63,7 +70,9 @@ import X5V4_objetivo as objetivo
 import X5V5_activos as activos
 
 CAPITAL = 3000.0
-VERSION_CRITERIO = 3
+VERSION_CRITERIO = 4
+MIN_COMPRAS_ANIO = 12   # operar es comprar al menos una vez al mes en promedio (Mauricio, 2026-12-24, `[X5V5-F16]`)
+DIAS_ANIO = 365.25
 PISO_VALOR = 0.01   # fracción del capital con que puntúa una cuenta quemada (el logaritmo pide un valor mayor que 0)
 ZONAS = ((14, 'verde'), (21, 'amarilla'), (100, 'roja'))  # hasta qué `NIVEL_RIESGO` llega cada zona (tabla de config.py)
 
@@ -93,6 +102,15 @@ def objetivos(valores, caidas, capital: float = CAPITAL, peso_valor: float = 1.0
     f1, f2 = float(v.mean()), float(c.mean())
     f3 = float(s.std(ddof=1) / math.sqrt(len(s))) if len(s) > 1 else 0.0
     return {'f1': f1, 'f2': f2, 'f3': f3, 'puntaje': peso_valor * f1 - peso_caida * f2 - peso_error * f3}
+
+
+def compras_por_anio(compras: float, dias: float) -> float:
+    """Compras al año de una cuenta que hizo `compras` en `dias` días de periodo."""
+    return float(compras) * DIAS_ANIO / dias if dias > 0 else 0.0
+
+
+def opera(compras: float, dias: float, minimo: float | None = None) -> bool:
+    return compras_por_anio(compras, dias) >= (MIN_COMPRAS_ANIO if minimo is None else minimo)
 
 
 NIVEL_CONFIABLE = 0.95   # confiabilidad a la que se pide cuántas semillas harían falta
@@ -195,6 +213,7 @@ def calcular(curva: pd.DataFrame, eventos: pd.DataFrame, *, nivel_riesgo: int, s
     en_juego = curva['n_oa'] * curva['perdida_max'] * perdida_por_oa / curva['valor'].where(curva['valor'] > 0)
     compras = int((eventos['evento'] == 'compra').sum())
     caida = _peor_caida(ts, valor, capital)
+    dias = float((ts.iloc[-1] - ts.iloc[0]).total_seconds() / 86400)
     return {
         'valor_final': float(valor[-1]), 'resultado': float(valor[-1] - capital),
         **caida,
@@ -202,6 +221,7 @@ def calcular(curva: pd.DataFrame, eventos: pd.DataFrame, *, nivel_riesgo: int, s
         'puntaje_v2': puntaje_v2(float(valor[-1]), caida['peor_caida'], capital),
         'por_anio': {int(a): float(x) for a, x in por_anio.items()},
         'max_oa': int(curva['n_oa'].max()), 'compras': compras,
+        'dias': dias, 'compras_anio': compras_por_anio(compras, dias), 'opera': opera(compras, dias),
         'costo_spread_usd': compras * spread_compra_usd * unidades_por_oa,
         'nivel_riesgo': nivel_riesgo, 'zona': zona(nivel_riesgo), 'en_juego_max': float(en_juego.max(skipna=True)),
         'quemada': bool(quemada or valor.min() <= 0),
@@ -238,8 +258,12 @@ def de_corrida(carpeta: Path) -> dict:
     ficha = activos.ficha_de(corrida['activo'])
     capital = corrida['partida']['capital']
     combos = [g for _, g in pd.read_parquet(ruta).groupby('combinacion')]
-    m.update(max((objetivos(g['valor_final'], g['peor_caida'], capital, ficha.peso_valor, ficha.peso_caida,
-                            ficha.peso_error) for g in combos), key=lambda o: o['puntaje']))
+    candidatas = [(objetivos(g['valor_final'], g['peor_caida'], capital, ficha.peso_valor, ficha.peso_caida, ficha.peso_error),
+                   float(g['compras'].mean())) for g in combos]
+    operan = [c for c in candidatas if opera(c[1], m['dias'])]
+    o, compras = max(operan or candidatas, key=lambda c: c[0]['puntaje'])
+    m.update(o)
+    m.update({'compras_anio': compras_por_anio(compras, m['dias']), 'opera': bool(operan)})
     m['puntaje_v2'] = max(float(np.mean([puntaje_v2(v, c, capital) for v, c in zip(g['valor_final'], g['peor_caida'])]))
                           for g in combos)
     return m
@@ -290,6 +314,7 @@ class Evaluacion(NamedTuple):
     mejor: str | None        # None si ninguna sobrevivió o si el criterio es biobjetivo (v1: las mejores son la frontera); v2: la de mayor puntaje
     frontera: list           # de menos a más caída
     quemadas: list           # no compiten
+    sin_operar: tuple = ()   # v4: operan menos de `MIN_COMPRAS_ANIO` al año; no compiten (las quemadas no entran aquí)
 
 
 def criterio_v0(tabla: pd.DataFrame) -> tuple:
@@ -333,32 +358,48 @@ def criterio_v3(tabla: pd.DataFrame) -> tuple:
     return _mayor(tabla, 'puntaje')
 
 
-CRITERIOS = {0: criterio_v0, 1: criterio_v1, 2: criterio_v2, 3: criterio_v3}
+def criterio_v4(tabla: pd.DataFrame) -> tuple:
+    """El puntaje del v3 entre las que operan al menos `MIN_COMPRAS_ANIO` compras al año; las demás no son la mejor ni
+    entran a la frontera. Sin la columna `opera` (métricas anteriores a v4) es el v3."""
+    if 'opera' not in tabla:
+        return criterio_v3(tabla)
+    return _mayor(tabla[tabla['opera'].astype(bool)], 'puntaje')
+
+
+CRITERIOS = {0: criterio_v0, 1: criterio_v1, 2: criterio_v2, 3: criterio_v3, 4: criterio_v4}
 
 
 def evaluar(metricas: dict, version: int = VERSION_CRITERIO) -> Evaluacion:
     """Aplica el criterio `version` a {hipótesis: métricas}. Con otra versión se recalcula sin repetir corridas."""
-    columnas = [*COMPONENTES, 'quemada', *(c for c in ('puntaje', 'puntaje_v2') if all(c in m for m in metricas.values()))]
+    columnas = [*COMPONENTES, 'quemada', *(c for c in ('puntaje', 'puntaje_v2', 'opera') if all(c in m for m in metricas.values()))]
     tabla = pd.DataFrame({h: {c: m[c] for c in columnas} for h, m in metricas.items()}).T
     tabla['quemada'] = tabla['quemada'].astype(bool)
+    if 'opera' in tabla:
+        tabla['opera'] = tabla['opera'].astype(bool)
     tabla[list(COMPONENTES)] = tabla[list(COMPONENTES)].astype(float)
     mejor, frontera = CRITERIOS[version](tabla)
-    return Evaluacion(version, mejor, frontera, sorted(tabla.index[tabla['quemada']]))
+    sin_operar = sorted(tabla.index[~tabla['opera'] & ~tabla['quemada']]) if version >= 4 and 'opera' in tabla else []
+    return Evaluacion(version, mejor, frontera, sorted(tabla.index[tabla['quemada']]), sin_operar)
 
 
 def ordenar(metricas: dict, version: int = VERSION_CRITERIO) -> list:
     """Las hipótesis de la mejor a la peor según el criterio `version` (`[X5V5-C5]`): las no quemadas por su clave de
-    orden, y detrás las quemadas por nombre. A igual valor va primero la más antigua (por nombre), como en `_mayor`. La
+    orden, y detrás las que operan menos del mínimo (v4) y las quemadas por nombre. A igual valor va primero la más
+    antigua (por nombre), como en `_mayor`. La
     primera es `evaluar(...).mejor` cuando el criterio tiene una sola mejor. El criterio v1 no ordena (es biobjetivo) y se
     ordena por puntaje."""
     quemadas = sorted(h for h, m in metricas.items() if m['quemada'])
     vivas = sorted(h for h in metricas if h not in quemadas)
+    # v4: las que operan menos del mínimo van detrás de las que operan (entre ellas, por puntaje) y delante de las quemadas
+    inactivas = sorted((h for h in vivas if version >= 4 and not metricas[h].get('opera', True)),
+                       key=lambda h: -metricas[h]['puntaje'])
+    vivas = [h for h in vivas if h not in inactivas]
     if version == 0:
         vivas.sort(key=lambda h: (-metricas[h]['valor_final'], metricas[h]['peor_caida']))
     else:
         clave = 'puntaje_v2' if version == 2 and all('puntaje_v2' in m for m in metricas.values()) else 'puntaje'
         vivas.sort(key=lambda h: -metricas[h][clave])
-    return vivas + quemadas
+    return vivas + inactivas + quemadas
 
 
 # ─── Línea de comandos ───────────────────────────────────────────────────────────────────────────
@@ -369,7 +410,7 @@ def _tabla(metricas: dict, ev: Evaluacion) -> str:
     filas = [cab]
     clave = 'puntaje_v2' if ev.version == 2 else 'puntaje'
     for h, m in sorted(metricas.items(), key=lambda x: -x[1][clave]):
-        nota = ' '.join(n for n, c in (('mejor', h == ev.mejor), ('frontera', h in ev.frontera), ('quemada', h in ev.quemadas)) if c)
+        nota = ' '.join(n for n, c in (('mejor', h == ev.mejor), ('frontera', h in ev.frontera), ('quemada', h in ev.quemadas), ('sin operar', h in ev.sin_operar)) if c)
         filas.append(f'{h:<10}{m[clave]:>9.3f}{m["valor_final"]:>13,.2f}{m["peor_caida"]:>11.1%}{m["caida_dias"]:>9.1f}'
                      f'{"sí" if m["recuperada"] else "no":>8}{m["max_oa"]:>8}{m["compras"]:>9}{m["costo_spread_usd"]:>11.2f}'
                      f'{m["nivel_riesgo"]:>8} {m["zona"]:<5}  {nota}')

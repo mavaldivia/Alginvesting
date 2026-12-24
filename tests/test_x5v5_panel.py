@@ -28,6 +28,12 @@ import X5V5_panel as pn  # noqa: E402
 HORAS = 24 * 40
 
 
+@pytest.fixture(autouse=True)
+def sin_minimo_de_compras(monkeypatch):
+    """Las cuentas de estas pruebas no tienen compras: el mínimo de compras al año (`[X5V5-F16]`) se prueba aparte."""
+    monkeypatch.setattr(mt, 'MIN_COMPRAS_ANIO', 0)
+
+
 def reglas(a=3.0, azar=False) -> dict:
     return {'n': {'inicial': 180, 'regla': 'Siempre 180 niveles'}, 'a': {'inicial': a, 'regla': f'Siempre {a:g} USD'},
             'factor_b': {'inicial': 0.5, 'regla': 'Siempre 0,5'}, 'perdida_max': {'inicial': 250.0, 'regla': 'Siempre 250 USD'},
@@ -62,7 +68,7 @@ def origen(tmp_path) -> Path:
     guardar(tmp_path, 'H001', 3000 + 1 * t)                                      # sube menos, sin caída
     guardar(tmp_path, 'H002', 3000 + 0.5 * t - 1500 * (t > 300))                 # peor que H001 en las dos medidas
     (tmp_path / 'BTCUSD' / 'memoria.json').write_text(json.dumps({
-        'criterio': 3,
+        'criterio': 4,
         'hipotesis': {'H000': {'cambio': 'la base', 'mecanismo': 'por qué', 'comprobacion': 'cómo', 'compara_con': None,
                                'paso': 'analizada', 'analisis': {'que_paso': 'subió', 'aprendizaje': 'base', 'sigue': 'H001'}},
                       'H001': {'cambio': 'solo Δ', 'compara_con': 'H000', 'paso': 'corrida'}}}), encoding='utf-8')
@@ -103,7 +109,7 @@ def test_mejor_frontera_y_texto_de_la_memoria(origen, tmp_path):
     ev = mt.evaluar(mt.historial('BTCUSD', origen))
     assert meta['mejor'] == ev.mejor and meta['frontera'] == ev.frontera and meta['quemadas'] == []
     assert meta['capital'] == 3000.0 and meta['referencias'] == {'valor_final': 3000.0}
-    assert meta['criterio']['version'] == 3
+    assert meta['criterio']['version'] == 4
     filas = {h['hipotesis']: h for h in leer(salida, 'hipotesis.json')}
     assert filas['H000']['mejor'] == (ev.mejor == 'H000') and sum(h['mejor'] for h in filas.values()) == 1
     assert [h for h, f in filas.items() if f['en_frontera']] == [h for h in filas if h in ev.frontera]
@@ -385,12 +391,14 @@ def test_el_criterio_trae_la_formula_los_pesos_y_los_promedios_de_la_ficha(orige
     pn.armar(origen, salida=salida)
     c = leer(salida, 'meta.json')['activos'][0]['criterio']
     ficha = activos.ficha_de('BTCUSD')
-    assert c['version'] == 3 and c['formula'] == 'puntaje = w1 · F1 − w2 · F2 − w3 · F3'
+    assert c['version'] == 4 and c['formula'] == 'puntaje = w1 · F1 − w2 · F2 − w3 · F3'
     assert [o['clave'] for o in c['objetivos']] == ['f1', 'f2', 'f3'] and [o['signo'] for o in c['objetivos']] == [1, -1, -1]
     assert [o['peso_simbolo'] for o in c['objetivos']] == ['w1', 'w2', 'w3']
     assert [o['peso'] for o in c['objetivos']] == pytest.approx([ficha.peso_valor, ficha.peso_caida, ficha.peso_error])
     assert [o['promedio'] for o in c['objetivos']] == pytest.approx(list(ficha.promedios_criterio))
-    assert all(o['peso'] == pytest.approx(1 / o['promedio']) for o in c['objetivos']), 'w_i = 1 / promedio(F_i)'
+    assert all(o['peso'] == pytest.approx(o['alpha'] / o['promedio']) for o in c['objetivos']), 'w_i = α_i / promedio(F_i)'
+    assert [o['alpha_simbolo'] for o in c['objetivos']] == ['α1', 'α2', 'α3'] and [o['alpha'] for o in c['objetivos']] == [1.0, 0.5, 1.0]
+    assert 'α' in c['regla_pesos'] and str(mt.MIN_COMPRAS_ANIO) in c['validez']
     assert c['origen_pesos'] == ficha.origen_pesos and 'H000 a H019' in c['origen_pesos'] and c['regla_pesos']
 
 
@@ -404,12 +412,23 @@ def test_cada_hipotesis_trae_f_y_sus_aportes_y_la_cuenta_da_el_puntaje(origen, t
         assert sum(o['signo'] * fila['aportes'][o['clave']] for o in c['objetivos']) == pytest.approx(fila['puntaje'])
 
 
+def test_una_hipotesis_que_opera_menos_del_minimo_sale_marcada_y_no_es_la_mejor(tmp_path, monkeypatch):
+    monkeypatch.setattr(mt, 'MIN_COMPRAS_ANIO', 1000)
+    guardar(tmp_path, 'H000', 3000 + np.arange(HORAS))
+    pn.armar(tmp_path, salida=tmp_path / 'panel')
+    meta = leer(tmp_path / 'panel', 'meta.json')['activos'][0]
+    fila = leer(tmp_path / 'panel', 'hipotesis.json')[0]
+    assert fila['opera'] is False and 0 < fila['compras_anio'] < 1000
+    assert meta['sin_operar'] == ['H000'] and meta['mejor'] is None and meta['frontera'] == []
+
+
 def test_con_semillas_f3_se_mide_y_la_cuenta_sigue_dando_el_puntaje(tmp_path):
     t = np.arange(HORAS)
     guardar(tmp_path, 'H000', 3000 + t, variantes={'semillas_por_combinacion': 4, 'puntaje_promedio': 0.0})
     pd.DataFrame({'combinacion': [0] * 4 + [1] * 4,
                   'valor_final': [3000, 6000, 4500, 9000, 2000, 2500, 2200, 2100],
-                  'peor_caida': [0.2, 0.5, 0.3, 0.6, 0.9, 0.8, 0.85, 0.95]}).to_parquet(tmp_path / 'BTCUSD' / 'H000' / 'corridas.parquet')
+                  'peor_caida': [0.2, 0.5, 0.3, 0.6, 0.9, 0.8, 0.85, 0.95],
+                  'compras': [100] * 8}).to_parquet(tmp_path / 'BTCUSD' / 'H000' / 'corridas.parquet')
     pn.armar(tmp_path, salida=tmp_path / 'panel')
     fila = leer(tmp_path / 'panel', 'hipotesis.json')[0]
     c = leer(tmp_path / 'panel', 'meta.json')['activos'][0]['criterio']
