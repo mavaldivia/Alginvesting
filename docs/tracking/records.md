@@ -3590,3 +3590,9 @@ Claude: 30 hipótesis cambiaban de ganadora con los pesos nuevos: re-simuló ETH
 Claude: Armó el panel sin sombreado y lo actualizó en claude.ai (versión 1798081118-6408, salieron `datos/reservado.json` y `datos/validacion.json`). H000 de BTCUSD calza con el `reservado/estado.json` viejo: saldo idéntico en 43.305 horas y solo difiere la última hora de aquel corte (5,1 USD). Actualizó `x5v5_plan.md` (apartados 9, 11 y 12), `decisiones.md`, `CLAUDE.md`, R1 y R2 en el TO DO; 617 pruebas de X5V5 pasan.
 Mauricio: queda mirar el panel y dar el cierre de R1; por eso R1 sigue abierto en `todos.md` (solo falta ese paso). Después sigue R3 (borrar las carpetas `reservado/` y `.previas/`, con su visto bueno).
 (Cierre: 2026-12-24 00:03)
+
+## SECCIÓN 448
+Mauricio: pidió `/todos main` y, al ver los próximos tres (R1, R3, C8), dijo que el panel actualizado de R1 "se ve perfecto" y pidió pasarlo a done.
+Claude: mostró 13 pendientes de X5_V5. Movió `[X5V5-R1]` de `todos.md` a `done.md` (Transversal) con lo hecho: sin tramo reservado, 118 hipótesis rehechas de principio a fin, pesos propios por activo, `--realinear` en 30 hipótesis, panel sin sombreado publicado. Quitó su encabezado PRIORITARIO y ajustó las líneas que lo daban por pendiente (lista de hechos, decisión del 10 % reservado, orden de ejecución). Quedan 12 pendientes; siguen R3, C8 y F13. Anotó como sin hacer el `draft`/`review` de egm (lo invoca solo Mauricio). Nada quedó pendiente de R1, así que no hubo ítems nuevos que separar.
+Mauricio: invocó `/guardar`.
+(Cierre: 2026-12-24 00:07)
