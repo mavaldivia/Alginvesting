@@ -186,9 +186,10 @@ def opciones_de(declaracion: dict) -> dict:
 
 def corridas_que_caben(activo: str) -> int:
     """Cuántos backtestings caben en `HORAS_MAX` horas con `PROCESOS` en paralelo. La corrida final, que se rehace sola
-    para guardarla completa, cuenta como una ronda más."""
-    rondas = HORAS_MAX * 3600 / activos.seg_backtesting(activo) - 1
-    return max(int(rondas * PROCESOS), 1)
+    para guardarla completa, cuenta como una ronda más. Solo rondas completas: una ronda a medias lanzaría sus corridas
+    después del plazo de `segundos_para_lanzar` (con tiempos que no dividen las 2 horas en un número entero de rondas)."""
+    rondas = int(HORAS_MAX * 3600 / activos.seg_backtesting(activo)) - 1
+    return max(rondas * PROCESOS, 1)
 
 
 def rango_corridas(activo: str) -> tuple:

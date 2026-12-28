@@ -3687,3 +3687,9 @@ Claude: R6 listo: simulador más rápido sin cambiar lo que decide (constantes d
 Claude: Separó `[X5V5-R7]` (re-medir `SEG_BACKTESTING` con el simulador nuevo, para subir lo que cabe en 2 horas); R5 y R6 pasaron a `done.md`; decisiones y CLAUDE.md actualizados. Revisión egm de ambos queda pendiente, la invoca Mauricio.
 Mauricio: Cerró con `/guardar`.
 (Cierre: 2026-12-24 19:06)
+
+## SECCIÓN 461
+Mauricio: Pidió `/todos main` y luego trabajar `[X5V5-R7]` (re-medir `SEG_BACKTESTING` con el simulador más rápido de R6). Cuando le dejé el comando para correr, pidió que la medición la corriera yo.
+Claude: Escribí `X5/verificaciones_v5/R7/R7_medir.py`: por activo vuelve a correr las corridas más pesadas de las hipótesis ya corridas (más OA, Δ más corto, más niveles) con 8 procesos y el código de hoy, y mide cada una; en BTCUSD suma las corridas `rlm` de H900. Falló la carga de H900 por el mínimo de 500 corridas de R4 (se baja solo al cargarla) y repetí BTCUSD y ETHUSD. Resultado en segundos por corrida: ANT 0,5, MSFT 4, GOOGL 3, AMZN 4, TSLA 2, NVDA 3, BTCUSD 41, ETHUSD 46,5 (antes 1 a 90). Caben 1.392 corridas en BTCUSD, 1.224 en ETHUSD y el tope de 5.000 en el resto.
+Claude: Las pruebas mostraron un desajuste de R4 con R5: con tiempos no enteros `corridas_que_caben` contaba una ronda a medias que el plazo de `segundos_para_lanzar` no alcanza a lanzar; ahora cuenta solo rondas completas. Actualicé `SEG_BACKTESTING`, `tests/test_x5v5_hipotesis.py` (874 pruebas pasan), la skill `x5v5-loop`, el plan, `CLAUDE.md`, `decisiones.md`, y moví R7 de `todos.md` a `done.md`.
+(Cierre: 2026-12-28 11:49)

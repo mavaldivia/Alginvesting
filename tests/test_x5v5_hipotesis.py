@@ -619,11 +619,11 @@ def hipotesis_de(corridas: int) -> dict:
 
 
 def test_el_rango_de_corridas_sale_del_tiempo_de_cada_activo():
-    assert h.rango_corridas('BTCUSD') == (500, 632) and h.rango_corridas('ETHUSD') == (500, 632)
-    assert h.rango_corridas('NVDA') == (500, 2872)
+    assert h.rango_corridas('BTCUSD') == (500, 1392) and h.rango_corridas('ETHUSD') == (500, 1224)
+    assert h.rango_corridas('NVDA') == (500, 5000) and h.rango_corridas('MSFT') == (500, 5000)
     assert h.rango_corridas('ANT') == (500, 5000)
-    assert h.rango_corridas('SIN_MEDIR') == (500, 632)   # un activo sin medir usa el más lento
-    assert round(h.horas_estimadas('ETHUSD', 500), 2) == 1.6
+    assert h.rango_corridas('SIN_MEDIR') == (500, 1224)   # un activo sin medir usa el más lento
+    assert round(h.horas_estimadas('ETHUSD', 500), 2) == 0.83
 
 
 @pytest.mark.parametrize('activo', ['BTCUSD', 'ETHUSD', 'NVDA', 'MSFT', 'ANT', 'SIN_MEDIR'])
@@ -633,7 +633,7 @@ def test_el_plazo_para_lanzar_deja_correr_todo_lo_que_cabe_en_2_horas(activo):
     seg = h.activos.seg_backtesting(activo)
     rondas = math.ceil(h.corridas_que_caben(activo) / h.PROCESOS)
     assert (rondas - 1) * seg <= h.segundos_para_lanzar(activo) < rondas * seg
-    assert h.segundos_para_lanzar('BTCUSD') == 7200 - 180
+    assert h.segundos_para_lanzar('BTCUSD') == 7200 - 82
 
 
 def test_una_hipotesis_nueva_corre_al_menos_500_backtestings(carpeta, con_rango):
@@ -650,9 +650,9 @@ def test_en_profundidad_tambien_cuentan_las_semillas(carpeta, con_rango):
 
 
 def test_pasar_de_lo_que_cabe_en_2_horas_se_rechaza(carpeta, con_rango):
-    escribir(carpeta, declaracion=hipotesis_de(634), politica=POLITICA_P)   # caben 632
-    assert any('634 corridas tardarían unas 2.0 horas' in p and 'máximo es 632' in p for p in problemas(carpeta))
-    escribir(carpeta, declaracion=hipotesis_de(632), politica=POLITICA_P)
+    escribir(carpeta, declaracion=hipotesis_de(1394), politica=POLITICA_P)   # caben 1.392
+    assert any('1394 corridas tardarían unas 2.0 horas' in p and 'máximo es 1392' in p for p in problemas(carpeta))
+    escribir(carpeta, declaracion=hipotesis_de(1392), politica=POLITICA_P)
     assert problemas(carpeta) == []
 
 

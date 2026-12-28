@@ -109,11 +109,14 @@ FICHAS = {
 }
 
 
-# Lo que demora un backtesting de cada activo (`[X5V5-R4]`, 2026-12-24): segundos por corrida con 8 procesos en paralelo, el
-# peor de los medidos (`ejecucion.json` de las hipótesis con variantes, descontada la corrida final que se rehace; MSFT sin
-# la tanda del Mac dormido). Lo que lo mueve es cuántas OA hay abiertas a la vez por las velas recorridas, y por eso ETHUSD y
-# BTCUSD son las lentas y NVDA, con 720 niveles, no (unos 19 s). Un activo sin medir usa el mayor.
-SEG_BACKTESTING = {'ANT': 1.0, 'MSFT': 10.0, 'GOOGL': 7.0, 'AMZN': 9.0, 'TSLA': 10.0, 'NVDA': 20.0, 'BTCUSD': 90.0, 'ETHUSD': 90.0}
+# Lo que demora un backtesting de cada activo (`[X5V5-R4]`, 2026-12-24; re-medido en `[X5V5-R7]`, 2026-12-28): segundos por
+# corrida con 8 procesos en paralelo. Sale de `X5/verificaciones_v5/R7/R7_medir.py`, que con el código de hoy vuelve a correr,
+# por activo, las corridas que más pesan de las hipótesis ya corridas (más OA a la vez, Δ más corto, más niveles) y deja el
+# promedio redondeado hacia arriba a medio segundo (los resultados, en `R7_resultados.json`). Lo que lo mueve es cuántas OA hay
+# abiertas a la vez por las velas recorridas y cada cuánto se regeneran los niveles: por eso BTCUSD y ETHUSD (Δ de 1 hora)
+# son las lentas. El simulador de `[X5V5-R6]` es 2 a 5 veces más rápido que el de los tiempos anteriores (ANT 1, MSFT 10,
+# GOOGL 7, AMZN 9, TSLA 10, NVDA 20, BTCUSD y ETHUSD 90). Un activo sin medir usa el mayor.
+SEG_BACKTESTING = {'ANT': 0.5, 'MSFT': 4.0, 'GOOGL': 3.0, 'AMZN': 4.0, 'TSLA': 2.0, 'NVDA': 3.0, 'BTCUSD': 41.0, 'ETHUSD': 46.5}
 
 
 def seg_backtesting(activo: str) -> float:
