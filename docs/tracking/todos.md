@@ -61,6 +61,7 @@
   - Claude: ese comando de cobertura, con el contraste de los 26 indicadores de X3 contra un cálculo aparte; revisar por qué falta X2 de ANT y de MSFT antes de octubre.
   - Mauricio: en Windows, con X0 corrido, copiar `Data/`, `Data_minuto/` y `resources/x2/` al Mac.
   - Skills: egm: no aplica. firecrawl: no aplica.
+  - Estado (2026-12-28): parte de Claude hecha: `python scripts/cobertura_datos.py` (`tests/test_cobertura_datos.py`, 5); los 26 indicadores de X3 calzan en los 8 activos. X2 de MSFT parte el 2026-10-16 porque ese día entró al sistema, y ANT entró el 2026-12-21, después del último día de la copia de X2 del Mac (2026-11-19). Falta la copia desde Windows y que el comando no marque nada. La copia (junto con la de `[X5V5-F11]`) sale de `python scripts/windows/o2_f11.py`; pasos en `docs/plans/windows_o2_f11.md` (skill `mac-to-windows`).
 - [ ] [NW] **[X5V5-O6] X2 guarda `hash` pegado y `supply_ratio` vacío en ETHUSD** (2026-12-28, salió de X5V5-O1): en `x2_history.json` el `hash` de BTCUSD y ETHUSD tiene un solo valor desde el 2026-06-25 (campo `netHashesPerSecond` de Yahoo) y el `supply_ratio` de ETHUSD está siempre vacío. Se verifica: tras el arreglo, `hash` cambia de un día a otro. (I:4 C:2 H:3 → 1.73)
   - Claude: cambiar la fuente de `hash` en `scripts/X2_fundamentals.py` y decidir qué hacer con el `supply_ratio` de ETHUSD.
   - Mauricio: `git pull` en Windows y mirar el historial tras un par de días.

@@ -38,3 +38,7 @@ docs/context/prompts.md
 
 # Caché de firecrawl
 .firecrawl/
+
+# Zips Windows -> Mac (skill mac-to-windows)
+windows_*.zip
+windows_*.tmp
