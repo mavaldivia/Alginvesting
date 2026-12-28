@@ -3693,3 +3693,10 @@ Mauricio: Pidió `/todos main` y luego trabajar `[X5V5-R7]` (re-medir `SEG_BACKT
 Claude: Escribí `X5/verificaciones_v5/R7/R7_medir.py`: por activo vuelve a correr las corridas más pesadas de las hipótesis ya corridas (más OA, Δ más corto, más niveles) con 8 procesos y el código de hoy, y mide cada una; en BTCUSD suma las corridas `rlm` de H900. Falló la carga de H900 por el mínimo de 500 corridas de R4 (se baja solo al cargarla) y repetí BTCUSD y ETHUSD. Resultado en segundos por corrida: ANT 0,5, MSFT 4, GOOGL 3, AMZN 4, TSLA 2, NVDA 3, BTCUSD 41, ETHUSD 46,5 (antes 1 a 90). Caben 1.392 corridas en BTCUSD, 1.224 en ETHUSD y el tope de 5.000 en el resto.
 Claude: Las pruebas mostraron un desajuste de R4 con R5: con tiempos no enteros `corridas_que_caben` contaba una ronda a medias que el plazo de `segundos_para_lanzar` no alcanza a lanzar; ahora cuenta solo rondas completas. Actualicé `SEG_BACKTESTING`, `tests/test_x5v5_hipotesis.py` (874 pruebas pasan), la skill `x5v5-loop`, el plan, `CLAUDE.md`, `decisiones.md`, y moví R7 de `todos.md` a `done.md`.
 (Cierre: 2026-12-28 11:49)
+
+## SECCIÓN 462
+Mauricio: pidió los to dos de main y eligió F15 (leer la explicación de por qué `factor_B` = 2 dio buen resultado en NVDA).
+Claude: mostró la explicación con el ejemplo de `A` = 3 y los números de NVDA H003 contra H004.
+Mauricio: quedó clarísima, pero no sabía qué hacer con la info ni si restringir más `factor_B`.
+Claude: recomendó dejar el tope en 1 sin apretarlo más (con `B` <= `A` el primer stop parte en el precio de compra o arriba) y buscar stops anchos subiendo `A`. F15 quedó cerrado en done.md.
+(Cierre: 2026-12-28 13:19)
