@@ -1984,3 +1984,11 @@ Con el orden ya fijado (primero se retiran las repetidas y después se eligen la
 - **Corrección de R4.** `corridas_que_caben` hacía `int((7200 / seg - 1) * 8)`: con tiempos que no dividen las 2 horas en rondas enteras (46,5 s) contaba una ronda a medias, que el plazo de `segundos_para_lanzar` (`HORAS_MAX` menos dos rondas) no alcanza a lanzar. Ahora es `(int(7200 / seg) - 1) * 8`. Con los tiempos de antes (enteros que dividían 7.200) da lo mismo.
 - **Pruebas.** `tests/test_x5v5_hipotesis.py`: rango de cada activo, horas estimadas (ETHUSD 500 corridas = 0,83 h), plazo para lanzar y el rechazo sobre lo que cabe (1.394 corridas contra el máximo de 1.392 en BTCUSD). La prueba de que el plazo deja lanzar todo lo que cabe fue la que mostró el desajuste. Suite completa: 874 pruebas pasan.
 - **Cómo repetirlo.** `caffeinate -i conda run -n revenAI python X5/verificaciones_v5/R7/R7_medir.py` (con los loops detenidos; `--activos BTCUSD ETHUSD` mide solo esos). Si algún día el simulador cambia de nuevo, se repite y se pasan los números a `SEG_BACKTESTING`.
+
+## 2026-12-28 — X5V5-O1: historia de X2 de BTCUSD, las 7 métricas (Mauricio aprobó incluir las 7)
+
+- **Qué se hizo.** `scripts/X5V5_x2_historia.py` guarda desde fines de 2021 `fear_greed` (alternative.me), `mcap`, `supply_ratio` y `hash` (CoinMetrics community) y `vol_mcap` (volumen de Yahoo / `mcap`) en `resources/x2/historia_BTCUSD.parquet`; los dos momentum salen de las velas H1. `X5V5_estado.py` agrega 14 columnas (`x2_{métrica}` y `x2_{métrica}_dias`); el día `d` entra desde `d + 1`.
+- **Descartado.** Volumen de CoinMetrics (error mediano 74 % contra X2) y blockchain.com (503 en 3 de 4 consultas).
+- **Límites.** `x2_hash` no se puede contrastar: el `hash` de X2 tiene un solo valor en todo el historial (campo de Yahoo sin actualizar). `vol_mcap` calza solo en tendencia (correlación 0,87). Las fuentes no entregan fecha de publicación.
+- **Uso.** La historia no se actualiza sola: tras actualizar los datos, `python scripts/X5V5_x2_historia.py BTCUSD`; `x2_{métrica}_dias` muestra el atraso. Solo agrega, no reescribe.
+- **Pendiente.** Revisión `/egm lite` de la propuesta.

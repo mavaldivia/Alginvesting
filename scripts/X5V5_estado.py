@@ -16,6 +16,10 @@ Columnas:
     siguiente, y la antigüedad cuenta los días desde el último día que cubrió ese score (1 = publicado ayer). No se
     interpola entre días: sería usar el score del día siguiente. `x2_score_media_7d` es el promedio de los días con
     dato entre los 7 que terminan en ese último día cubierto. Antes del primer dato (2026-06-25) queda vacío.
+  - Historia de X2 (`[X5V5-O1]`): `x2_fear_greed`, `x2_mcap`, `x2_supply_ratio`, `x2_vol_mcap`, `x2_hash`
+    (de `X5V5_x2_historia.py`), `x2_momentum_7d` y `x2_momentum_30d` (cambio en % del último cierre del día, desde las
+    velas H1), cada una con su antigüedad (`..._dias`). Misma regla: el día `d` entra desde `d + 1`. Solo para los
+    activos con archivo de historia; en los demás quedan vacías. `x2_hash` no es el `hash` que anotaba X2.
 El estado de la cuenta (valor, saldo, OA, caída) no está aquí: depende de la hipótesis y lo agrega el motor.
 
 Uso:
@@ -34,11 +38,15 @@ sys.path.insert(0, str(Path(__file__).parent))
 
 import config as gc  # noqa: E402
 import X3_technical_features as x3  # noqa: E402
+import X5V5_x2_historia as historia  # noqa: E402
 
 COLUMNAS_PRECIO = ['Open', 'High', 'Low', 'Close', 'Tick_Volume']
 X3_CON_SOPORTES = ['dist_nearest_support', 'dist_floor_support', 'density_2pct']
 COLUMNAS_X2 = ['x2_score', 'x2_score_cross', 'x2_score_tendencia', 'x2_score_media_7d', 'x2_antiguedad_dias']
 DIAS_MEDIA_X2 = 7
+DIAS_MOMENTUM = (7, 30)
+METRICAS_X2 = historia.COLUMNAS + [f'momentum_{k}d' for k in DIAS_MOMENTUM]
+COLUMNAS_HISTORIA_X2 = [c for m in METRICAS_X2 for c in (f'x2_{m}', f'x2_{m}_dias')]
 _CAMPOS_X2 = {'x2_score': 'score', 'x2_score_cross': 'score_cross', 'x2_score_tendencia': 'score_tendencia'}
 
 
@@ -85,8 +93,29 @@ def _x2_por_hora(horas: pd.DatetimeIndex, periodos: list) -> pd.DataFrame:
     return out
 
 
-def tabla_estado(activo: str, h1: pd.DataFrame | None = None, historial_x2: list | None = None) -> pd.DataFrame:
-    """`S_t` de `activo`: índice = apertura de cada vela H1. `h1` y `historial_x2` se leen de disco si no se pasan."""
+def _historia_por_hora(horas: pd.DatetimeIndex, cierres: pd.Series, diaria: pd.DataFrame) -> pd.DataFrame:
+    """Cada métrica en su último día con dato anterior al día de la hora, y cuántos días tiene."""
+    out = pd.DataFrame(np.nan, index=horas, columns=COLUMNAS_HISTORIA_X2)
+    if diaria.empty:
+        return out
+    cierre_dia = cierres.resample('D').last()
+    series = {m: diaria[m] for m in historia.COLUMNAS}
+    for k in DIAS_MOMENTUM:
+        series[f'momentum_{k}d'] = cierre_dia.pct_change(k, fill_method=None) * 100
+    dia = horas.normalize()
+    ayer = dia - pd.Timedelta('1D')
+    for metrica, serie in series.items():
+        serie = serie.dropna().sort_index()
+        k = serie.index.searchsorted(ayer, side='right') - 1
+        hay = k >= 0
+        out.loc[hay, f'x2_{metrica}'] = serie.to_numpy()[k[hay]]
+        out.loc[hay, f'x2_{metrica}_dias'] = (dia[hay] - serie.index[k[hay]]).days
+    return out
+
+
+def tabla_estado(activo: str, h1: pd.DataFrame | None = None, historial_x2: list | None = None,
+                 historia_x2: pd.DataFrame | None = None) -> pd.DataFrame:
+    """`S_t` de `activo`: índice = apertura de cada vela H1. Lo que no se pasa se lee de disco."""
     h1 = _leer_h1(activo) if h1 is None else h1
     periodos = _leer_historial_x2(activo) if historial_x2 is None else [p for p in historial_x2 if p['activo'] == activo]
 
@@ -99,15 +128,18 @@ def tabla_estado(activo: str, h1: pd.DataFrame | None = None, historial_x2: list
     indicadores.index.name = 'DateTime'
     precios = df.set_index('DateTime')[COLUMNAS_PRECIO]
     fundamentales = _x2_por_hora(precios.index, periodos)
-    return pd.concat([precios, indicadores, fundamentales], axis=1)
+    diaria = historia.leer(activo) if historia_x2 is None else historia_x2
+    metricas = _historia_por_hora(precios.index, precios['Close'], diaria)
+    return pd.concat([precios, indicadores, fundamentales, metricas], axis=1)
 
 
 def revisar(activo: str) -> dict:
     t = tabla_estado(activo)
     grupos = {
         'precio': COLUMNAS_PRECIO,
-        'X3': [c for c in t.columns if c not in COLUMNAS_PRECIO + COLUMNAS_X2],
+        'X3': [c for c in t.columns if c not in COLUMNAS_PRECIO + COLUMNAS_X2 + COLUMNAS_HISTORIA_X2],
         'X2': COLUMNAS_X2,
+        'X2 historia': COLUMNAS_HISTORIA_X2,
     }
     return {
         'activo': activo, 'filas': len(t), 'desde': t.index[0], 'hasta': t.index[-1],

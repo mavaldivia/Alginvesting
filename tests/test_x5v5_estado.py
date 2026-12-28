@@ -19,6 +19,7 @@ sys.path.insert(0, str(Path(__file__).parent.parent / 'scripts'))
 
 import config as gc  # noqa: E402
 import X5V5_estado as e  # noqa: E402
+import X5V5_x2_historia as historia  # noqa: E402
 from test_x5v5_motor import motor  # noqa: E402
 
 PRECIOS = ['Open', 'High', 'Low', 'Close']
@@ -51,8 +52,14 @@ X2 = [
 ]
 
 
-def tabla(h1, activo='BTCUSD'):
-    return e.tabla_estado(activo, h1, X2)
+def diaria(inicio='2026-05-01', n=120) -> pd.DataFrame:
+    """Cada métrica vale el número de días desde `inicio`: así se ve qué día se leyó."""
+    return pd.DataFrame({c: np.arange(n, dtype=float) for c in historia.COLUMNAS},
+                        index=pd.date_range(inicio, periods=n, freq='D'))
+
+
+def tabla(h1, activo='BTCUSD', historia_x2=None):
+    return e.tabla_estado(activo, h1, X2, diaria() if historia_x2 is None else historia_x2)
 
 
 # ─── Qué trae ───────────────────────────────────────────────────────────────────────────────────
@@ -60,10 +67,10 @@ def tabla(h1, activo='BTCUSD'):
 def test_trae_precio_x3_y_x2_sin_las_columnas_de_soportes():
     t = tabla(velas())
     assert list(t.columns[:5]) == e.COLUMNAS_PRECIO
-    assert list(t.columns[-5:]) == e.COLUMNAS_X2
+    assert list(t.columns[-19:]) == e.COLUMNAS_X2 + e.COLUMNAS_HISTORIA_X2
     assert not set(e.X3_CON_SOPORTES) & set(t.columns)
     assert {'sma_200', 'rsi_14', 'macd_hist', 'atr_14', 'bb_pos', 'vol_7d', 'trend_slope_50'} <= set(t.columns)
-    assert len(t.columns) == 5 + 26 + 5
+    assert len(t.columns) == 5 + 26 + 5 + 14
     assert t.index.name == 'DateTime' and len(t) == 400
 
 
@@ -106,7 +113,61 @@ def test_x2_entra_al_dia_siguiente_y_cuenta_su_antiguedad(hora, score, media, an
 
 def test_sin_historial_de_x2_las_columnas_quedan_vacias():
     t = e.tabla_estado('TSLA', velas(), X2)
+    assert t[e.COLUMNAS_HISTORIA_X2].isna().all().all()
     assert t[e.COLUMNAS_X2].isna().all().all()
+
+
+# ─── Historia de X2 (`[X5V5-O1]`) ──────────────────────────────────────────────────────────────
+
+def test_la_historia_entra_al_dia_siguiente_y_envejece():
+    d = diaria('2026-06-19', 3)                 # hay dato del 19, 20 y 21 de junio
+    t = tabla(velas(), historia_x2=d)           # velas desde el 20
+    assert t.loc['2026-06-20 23:00', 'x2_mcap'] == 0 and t.loc['2026-06-20 23:00', 'x2_mcap_dias'] == 1
+    assert t.loc['2026-06-21 00:00', 'x2_mcap'] == 1
+    assert t.loc['2026-06-25 00:00', 'x2_mcap'] == 2 and t.loc['2026-06-25 00:00', 'x2_mcap_dias'] == 4
+
+
+def test_momentum_sale_del_cierre_de_dias_terminados():
+    h1 = velas()
+    cierres = h1.set_index('DateTime')['Close'].resample('D').last()
+    fila = tabla(h1).loc['2026-06-30 12:00']
+    assert fila['x2_momentum_7d'] == pytest.approx((cierres['2026-06-29'] / cierres['2026-06-22'] - 1) * 100)
+    assert fila['x2_momentum_7d_dias'] == 1
+
+
+def test_cambiar_la_historia_desde_t_no_mueve_lo_anterior():
+    d, otra = diaria(), diaria()
+    otra.loc['2026-06-28':] *= 3
+    a, b = tabla(velas(), historia_x2=d), tabla(velas(), historia_x2=otra)
+    pd.testing.assert_frame_equal(a.loc[:'2026-06-28 23:00'], b.loc[:'2026-06-28 23:00'])
+    assert a.loc['2026-06-29 00:00', 'x2_mcap'] != b.loc['2026-06-29 00:00', 'x2_mcap']
+
+
+def test_volver_a_guardar_la_historia_no_cambia_lo_guardado(tmp_path, monkeypatch):
+    monkeypatch.setattr(gc, 'CARPETA_FUNDAMENTALS', tmp_path)
+    historia.guardar('BTCUSD', diaria(n=3))
+    total = historia.guardar('BTCUSD', diaria(n=5) * 10)
+    assert total['mcap'].tolist() == [0, 1, 2, 30, 40]
+
+
+@pytest.mark.skipif(not (historia.ruta('BTCUSD').exists() and (gc.CARPETA_DATA / 'BTCUSD.parquet').exists()
+                         and (gc.CARPETA_FUNDAMENTALS / 'x2_history.json').exists()),
+                    reason='sin historia, velas o x2_history.json en esta máquina')
+def test_la_historia_calza_con_el_x2_real():
+    periodos = [p for p in e._leer_historial_x2('BTCUSD') if p['periodo_inicio'] <= '2026-11-19']
+    real = pd.DataFrame([{k: np.nan if v is None else float(v) for k, v in p['raw'].items()} for p in periodos],
+                        index=pd.to_datetime([p['periodo_inicio'] for p in periodos]))
+    t = e.tabla_estado('BTCUSD')
+    # X2 del día `d` calza con la fuente del día `d − 1` (fila `d` de S_t); fear_greed, con la del mismo `d` (`d + 1`).
+    en_d = t.resample('D').first().reindex(real.index)
+    en_d1 = t.resample('D').first().reindex(real.index + pd.Timedelta('1D')).set_axis(real.index)
+    fg = pd.concat([real['fear_greed'], en_d1['x2_fear_greed']], axis=1).dropna()
+    assert (fg.iloc[:, 0] == fg.iloc[:, 1]).mean() >= 0.95
+    for metrica, tolerancia in (('mcap', 0.02), ('supply_ratio', 0.0001)):
+        assert (en_d[f'x2_{metrica}'] / real[metrica] - 1).abs().dropna().quantile(0.9) <= tolerancia, metrica
+    for metrica in ('momentum_7d', 'momentum_30d'):
+        assert (en_d[f'x2_{metrica}'] - real[metrica]).abs().dropna().quantile(0.9) <= 2, metrica
+    assert real['vol_mcap'].corr(en_d['x2_vol_mcap']) >= 0.8
 
 
 # ─── Sin mirar el futuro ───────────────────────────────────────────────────────────────────────

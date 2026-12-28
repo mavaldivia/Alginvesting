@@ -3705,3 +3705,12 @@ Claude: recomendó dejar el tope en 1 sin apretarlo más (con `B` <= `A` el prim
 Mauricio: pidió una mejor simbología en los gráficos del panel X5 v5: a la derecha de cada uno, las píldoras de las hipótesis en columna.
 Claude: agregó la leyenda en columna a todos los gráficos (clic oculta o muestra; en pantallas angostas pasa abajo) y quitó los rótulos al final de las líneas. 67 pruebas del panel pasan; revisado en Chrome sin probar clics ni un gráfico de evolución. Panel actualizado en claude.ai (versión 1798488312-4245).
 (Cierre: 2026-12-28 18:25)
+
+## SECCIÓN 464
+Mauricio: pidió los pendientes de X5_V5 (/todos), eligió explicar y hacer `[X5V5-O1]` (historia de X2 de BTCUSD) y aprobó las 7 métricas.
+Claude: contrastó fuentes contra el X2 real y construyó `scripts/X5V5_x2_historia.py` y 14 columnas nuevas en `X5V5_estado.py`; 735 pruebas de v5 pasan (3 omitidas). `hash` de X2 está pegado y no se puede contrastar. Queda opcional `/egm lite docs/plans/x5v5_o1_x2_historia.md`.
+Mauricio: preguntó si hay X2 y X3 para todos los activos, al día y bien calculados.
+Claude: X3 sí (se calcula desde las velas, hasta el 2026-12-22); en el Mac X2 llega al 2026-11-19, ANT no tiene y MSFT parte en octubre.
+Mauricio: pidió TO DOs para dejar X2 y X3 al día por tipo de activo, qué es el `hash` pegado y pasar ese ítem a X5_V5.
+Claude: anotó `[X5V5-O2]` (al día en el Mac), `O3` (ETHUSD), `O4` (acciones), `O5` (ANT) y `O6` (`hash` pegado).
+(Cierre: 2026-12-28 20:26)
