@@ -3700,3 +3700,8 @@ Claude: mostró la explicación con el ejemplo de `A` = 3 y los números de NVDA
 Mauricio: quedó clarísima, pero no sabía qué hacer con la info ni si restringir más `factor_B`.
 Claude: recomendó dejar el tope en 1 sin apretarlo más (con `B` <= `A` el primer stop parte en el precio de compra o arriba) y buscar stops anchos subiendo `A`. F15 quedó cerrado en done.md.
 (Cierre: 2026-12-28 13:19)
+
+## SECCIÓN 463
+Mauricio: pidió una mejor simbología en los gráficos del panel X5 v5: a la derecha de cada uno, las píldoras de las hipótesis en columna.
+Claude: agregó la leyenda en columna a todos los gráficos (clic oculta o muestra; en pantallas angostas pasa abajo) y quitó los rótulos al final de las líneas. 67 pruebas del panel pasan; revisado en Chrome sin probar clics ni un gráfico de evolución. Panel actualizado en claude.ai (versión 1798488312-4245).
+(Cierre: 2026-12-28 18:25)

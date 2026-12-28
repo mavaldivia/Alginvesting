@@ -330,6 +330,7 @@ python scripts/X2_fundamentals.py --forzar
 
 ## Changelog
 
+- **2026-12-28** — feat(x5-v5): leyenda de hipótesis en columna a la derecha de cada gráfico del panel
 - **2026-12-28** — docs(x5-v5): cierre de F15, factor_B se queda con tope 1
 - **2026-12-28** — feat(x5-v5): SEG_BACKTESTING medido de nuevo con el simulador de R6; caben 1.392 corridas en BTCUSD y 1.224 en ETHUSD (R7)
 - **2026-12-24** — feat(x5-v5): N máximo 250 por activo, el simulador limita las OE a 250 y se borran NVDA H009 y H011 y ETHUSD H037 (F18, F19, F20)

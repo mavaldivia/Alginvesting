@@ -136,7 +136,14 @@ button:focus-visible, select:focus-visible, svg:focus-visible, .fila-tabla:focus
 }
 
 /* Gráficos */
-.lienzo { position: relative; min-height: 120px; }
+.cuerpo { display: flex; align-items: flex-start; gap: 14px; }
+.lienzo { position: relative; min-height: 120px; flex: 1; min-width: 0; }
+.leyenda { display: flex; flex-direction: column; align-items: stretch; gap: 6px; flex: none; }
+.leyenda .chip { font-size: 13px; min-height: 30px; padding: 3px 10px 3px 8px; }
+@media (max-width: 559px) {
+  .cuerpo { flex-direction: column; align-items: stretch; }
+  .leyenda { flex-direction: row; flex-wrap: wrap; }
+}
 .lienzo svg { display: block; width: 100%; height: auto; overflow: visible; touch-action: pan-y; }
 .eje text { fill: var(--fg2); font: 12px var(--f-texto); }
 .eje line { stroke: var(--grid); }
@@ -145,7 +152,6 @@ button:focus-visible, select:focus-visible, svg:focus-visible, .fila-tabla:focus
 .referencia { stroke: var(--fg2); stroke-width: 1; stroke-dasharray: 4 3; fill: none; }
 .texto-ref { fill: var(--fg2); font: 12px var(--f-texto); }
 .mira { stroke: var(--fg2); stroke-width: 1; }
-.rotulo { font: 600 12px var(--f-texto); fill: var(--fg); }
 .punto-texto { font: 12px var(--f-texto); fill: var(--fg); }
 .anillo { fill: none; stroke: var(--fg); stroke-width: 1.5; }
 .frontera { fill: none; stroke: var(--fg2); stroke-width: 1.2; stroke-dasharray: 5 3; }

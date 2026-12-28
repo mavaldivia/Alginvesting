@@ -184,22 +184,30 @@
       pintarResumen(); pintarChips(); pintarGraficos(); pintarTabla(); pintarFicha();
     };
   }
+  function chip(h) {
+    const b = document.createElement('button');
+    b.type = 'button'; b.className = 'chip';
+    b.setAttribute('aria-pressed', S.ver.has(h.hipotesis));
+    const llave = document.createElement('span');
+    llave.className = 'llave'; llave.style.background = colorDe(h.hipotesis);
+    b.appendChild(llave);
+    b.appendChild(document.createTextNode(h.hipotesis + (info().quemadas.includes(h.hipotesis) ? ' (quemada)' : '')));
+    b.onclick = () => {
+      if (S.ver.has(h.hipotesis)) S.ver.delete(h.hipotesis); else S.ver.add(h.hipotesis);
+      guardarVer(); pintarChips(); pintarGraficos(); pintarTabla();
+    };
+    return b;
+  }
+  // La simbología a la derecha de cada gráfico: las que van en color (marcadas o no) y las grises que estén marcadas.
+  function leyenda() {
+    const l = document.createElement('div');
+    l.className = 'leyenda'; l.setAttribute('role', 'group'); l.setAttribute('aria-label', 'Hipótesis del gráfico');
+    porPuesto().filter(h => enColor(h.hipotesis) || S.ver.has(h.hipotesis)).forEach(h => l.appendChild(chip(h)));
+    return l;
+  }
   function pintarChips() {
     const caja = document.getElementById('chips'), otros = document.getElementById('chips-otros'), det = document.getElementById('otros');
     caja.replaceChildren(); otros.replaceChildren();
-    const quemadas = new Set(info().quemadas);
-    const repintar = () => { guardarVer(); pintarChips(); pintarGraficos(); pintarTabla(); };
-    const chip = h => {
-      const b = document.createElement('button');
-      b.type = 'button'; b.className = 'chip';
-      b.setAttribute('aria-pressed', S.ver.has(h.hipotesis));
-      const llave = document.createElement('span');
-      llave.className = 'llave'; llave.style.background = colorDe(h.hipotesis);
-      b.appendChild(llave);
-      b.appendChild(document.createTextNode(h.hipotesis + (quemadas.has(h.hipotesis) ? ' (quemada)' : '')));
-      b.onclick = () => { if (S.ver.has(h.hipotesis)) S.ver.delete(h.hipotesis); else S.ver.add(h.hipotesis); repintar(); };
-      return b;
-    };
     const hs = porPuesto(), mejores = hs.filter(h => enColor(h.hipotesis)), resto = hs.filter(h => !enColor(h.hipotesis));
     mejores.forEach(h => caja.appendChild(chip(h)));
     resto.forEach(h => otros.appendChild(chip(h)));
@@ -215,8 +223,9 @@
     s.className = 'tarjeta';
     const h = document.createElement('h2'); h.textContent = titulo; s.appendChild(h);
     if (nota) { const p = document.createElement('p'); p.className = 'nota'; p.textContent = nota; s.appendChild(p); }
-    const lienzo = document.createElement('div'); lienzo.className = 'lienzo'; s.appendChild(lienzo);
-    return { seccion: s, lienzo: lienzo };
+    const lienzo = document.createElement('div'); lienzo.className = 'lienzo'; 
+    const cuerpo = document.createElement('div'); cuerpo.className = 'cuerpo'; cuerpo.append(lienzo, leyenda()); s.appendChild(cuerpo);
+    return { seccion: s, lienzo: lienzo, cuerpo: cuerpo };
   }
   function crearTip(lienzo) {
     const t = document.createElement('div'); t.className = 'tip'; t.hidden = true; lienzo.appendChild(t);
@@ -240,17 +249,11 @@
   function mensaje(lienzo, texto) {
     const p = document.createElement('p'); p.className = 'vacio'; p.textContent = texto; lienzo.appendChild(p);
   }
-  function separar(items, minimo, tope) {
-    items.sort((a, b) => a.y - b.y);
-    items.forEach((it, i) => { if (i && it.y - items[i - 1].y < minimo) it.y = items[i - 1].y + minimo; });
-    const exceso = items.length && items[items.length - 1].y - tope;
-    if (exceso > 0) items.forEach(it => { it.y -= exceso; });
-  }
 
   // ─── Líneas en el tiempo (un gráfico por componente) ──────────────────────────────────────────
   function lineas(lienzo, comp) {
     const a = info(), W = Math.max(280, lienzo.clientWidth), chico = W < 520, H = chico ? 250 : 300;
-    const m = { t: 14, r: chico ? 46 : 58, b: 28, l: chico ? 46 : 56 };
+    const m = { t: 14, r: 14, b: 28, l: chico ? 46 : 56 };
     const visibles = cursDe().filter(c => S.ver.has(c.hipotesis) && c[comp.clave]);
     if (!visibles.length) { mensaje(lienzo, 'Marca al menos una hipótesis para ver su línea.'); return; }
     const d0 = parseDia(a.desde), d1 = parseDia(a.hasta);
@@ -288,15 +291,6 @@
       svg.append('path').datum(puntos(c)).attr('fill', 'none').attr('stroke-linejoin', 'round').attr('stroke-linecap', 'round')
         .attr('stroke-width', grosor(c)).style('stroke', colorDe(c.hipotesis)).attr('d', trazo);
     });
-
-    const prioridad = c => (c.hipotesis === mejor ? 0 : front.has(c.hipotesis) ? 1 : 2);
-    const rot = visibles.filter(c => enColor(c.hipotesis)).sort((p, q) => prioridad(p) - prioridad(q) || p.hipotesis.localeCompare(q.hipotesis)).slice(0, 4)
-      .map(c => {
-        const v = c[comp.clave];
-        return { h: c.hipotesis, y: y(v[v.length - 1]), x: x(d3.utcDay.offset(parseDia(c.desde), v.length - 1)) };
-      });
-    separar(rot, 14, H - m.b);
-    rot.forEach(r => svg.append('text').attr('class', 'rotulo').attr('x', r.x + 6).attr('y', r.y + 4).text(r.h));
 
     // Mira y tooltip: la mira se pega al día más cercano; con teclado, flechas.
     const tip = crearTip(lienzo);
@@ -428,7 +422,7 @@
 
   function parametro(lienzo, p) {
     const a = info(), W = Math.max(280, lienzo.clientWidth), chico = W < 520, H = chico ? 250 : 300;
-    const m = { t: 14, r: chico ? 46 : 58, b: 28, l: chico ? 46 : 56 };
+    const m = { t: 14, r: 14, b: 28, l: chico ? 46 : 56 };
     const marcadas = parsDe().filter(r => S.ver.has(r.hipotesis));
     if (!marcadas.length) { mensaje(lienzo, 'Marca al menos una hipótesis para ver su línea.'); return; }
     const filas = marcadas.filter(r => (r.series[p.clave] || []).length);
@@ -462,12 +456,6 @@
       svg.append('path').datum(puntos(r)).attr('fill', 'none').attr('stroke-linejoin', 'round').attr('stroke-linecap', 'round')
         .attr('stroke-width', grosor(r)).style('stroke', colorDe(r.hipotesis)).attr('d', trazo);
     });
-
-    const prioridad = r => (r.hipotesis === mejor ? 0 : front.has(r.hipotesis) ? 1 : 2);
-    const rot = filas.filter(r => enColor(r.hipotesis)).sort((q, r) => prioridad(q) - prioridad(r) || q.hipotesis.localeCompare(r.hipotesis)).slice(0, 4)
-      .map(r => { const pts = puntos(r), u = pts[pts.length - 1]; return { h: r.hipotesis, y: y(u.v), x: x(u.t) }; });
-    separar(rot, 14, H - m.b);
-    rot.forEach(r => svg.append('text').attr('class', 'rotulo').attr('x', r.x + 6).attr('y', r.y + 4).text(r.h));
 
     // Mira y tooltip, como en los otros gráficos: el valor que rige al comienzo de ese día.
     const tip = crearTip(lienzo);
@@ -536,13 +524,14 @@
       b.onclick = () => { S.param = q === p ? null : q.clave; pintarGraficos(); };
       selector.appendChild(b);
     });
-    t.seccion.insertBefore(selector, t.lienzo);
+    t.seccion.insertBefore(selector, t.cuerpo);
     caja.appendChild(t.seccion);
-    if (p) parametro(t.lienzo, p); else t.lienzo.remove();
+    if (p) parametro(t.lienzo, p); else t.cuerpo.remove();
   }
 
   function pintarGraficos() {
     const caja = document.getElementById('graficos');
+    caja.style.minHeight = caja.offsetHeight + 'px';   // sin esto, al tocar la leyenda la página salta
     caja.replaceChildren();
     const comps = componentes().filter(c => cursDe().some(r => r[c.clave]));
     comps.forEach(c => {
@@ -564,6 +553,7 @@
         plano(t.lienzo, medidas[i], medidas[j], medidas.length === 2);
       }
     }
+    caja.style.minHeight = '';
   }
 
   // ─── Tabla y ficha ────────────────────────────────────────────────────────────────────────────
