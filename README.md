@@ -333,6 +333,7 @@ python scripts/X2_fundamentals.py --forzar
 
 ## Changelog
 
+- **2026-12-29** — docs(tracking): O2 como primer TO DO y registro de sesión
 - **2026-12-29** — docs(tracking): registro de sesión, estado de O2 y F11 y skill mac-to-windows en done
 - **2026-12-29** — feat(x5-v5): hipótesis nuevas de ANT, ETHUSD, GOOGL, MSFT, NVDA y TSLA con sus lecciones; MSFT H042 y TSLA H044 pasan a ser las mejores, el loop se detiene a pedido
 - **2026-12-29** — feat(x5-v5): mínimo de backtestings por hipótesis de 500 a 2.000, mismo tope de 2 horas (R8)

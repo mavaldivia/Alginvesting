@@ -3745,3 +3745,8 @@ Mauricio: corrió el script, reinició X0 y dejó el zip en Descargas.
 Claude: zip correcto para O2 (velas al 2026-12-29 y X2 al 2026-12-28; la copia del Mac estaba vieja); no lo instaló porque corría un loop de AMZN. Las fotos de horarios ya se guardan para los 8 activos; F11 se retoma el 2027-01-04. Anotó un TO DO por los "Acceso denegado" sueltos en Windows.
 Mauricio: pidió actualizar TO DOs y done y guardar; avisará en otra sesión cuando termine el loop.
 (Cierre: 2026-12-29 10:22)
+
+## SECCIÓN 469
+Mauricio: preguntó si O2 es el que se retoma al detener el loop y pidió dejarlo como primer TO DO.
+Claude: confirmó que es O2 (F11 espera al 2027-01-04) y lo movió al primer lugar de X5_V5, con "(PRIMERO: RETOMAR AL DETENER EL LOOP)" en el título.
+(Cierre: 2026-12-29 10:26)
