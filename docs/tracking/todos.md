@@ -32,6 +32,11 @@
 
 **Al final de la Etapa 1 — celular y Orca (2026-12-21, Mauricio: "olvida los reportes al celular, déjalo para el final")**
 
+- [ ] **[X5V5-O7] (SEMANAL, DESDE EL 2027-01-05) Actualizar los datos desde Windows** (2026-12-29, Mauricio): correr un `.py` en Windows y traer el zip. **Periódico:** al cerrarlo se anota en `done.md` con su fecha y se vuelve a crear aquí el mismo ítem, con la fecha corrida una semana desde el día en que se hizo. Se verifica: `cobertura_datos.py` no marca nada. (I:6 C:1 H:5 → 5.48)
+  - Mauricio: en Windows, `python scripts/windows/o2_f11.py` (`git pull --ff-only` solo si Claude avisa que cambió el script o hay un activo nuevo); dejar `windows_o2_f11.zip` en la carpeta del repo del Mac y escribir "dejé el zip".
+  - Claude: sin loop corriendo, `python scripts/windows/o2_f11.py instalar`, `python scripts/X5V5_x2_historia.py BTCUSD` y `python scripts/cobertura_datos.py`; cerrar y volver a crear el ítem.
+  - Skills: egm: no aplica. firecrawl: no aplica.
+
 - [ ] [NW] **[X5V5-R9] Progreso de la corrida en una sola línea, con tiempo restante en vivo (tipo tqdm)** (2026-12-29, Mauricio; segundo lugar de la lista, después de `[X5V5-O2]`): hoy `X5V5_correr.py:292` imprime una línea nueva por avance (`1623/2004 corridas, faltan unos 4 min`), en minutos enteros, y al correr en segundo plano nadie la ve en vivo. Que en una terminal sea una barra que se sobrescribe (corridas hechas, porcentaje, corridas por segundo y tiempo restante calculado con el ritmo reciente) y que, si la salida va a un archivo, siga imprimiendo líneas. Se verifica: en una corrida corta de una hipótesis cualquiera la barra se actualiza en una sola línea y el log de una corrida en segundo plano sigue legible; `tests/test_x5v5_correr.py` sigue pasando. (I:3 C:2 H:2 → 1.22)
   - Claude: cambiar el progreso de `X5V5_correr.py` (el loop no toca los scripts `X5V5_*`, por eso va aparte). Evaluar si `tqdm` está en el entorno `revenAI` o si basta con una línea con `\r`.
   - Contexto: en H042 de AMZN la línea del ciclo estimó 16 min con 0,47 s por corrida (el ritmo de H041) y la corrida tardó cerca de 24 min, unos 0,7 s por corrida. Sospecha, sin medir: con nivel de riesgo 20 hay más OA abiertas a la vez y el simulador es más lento. Al formular, la estimación de una hipótesis con otro nivel de riesgo que la anterior es menos confiable.
@@ -45,6 +50,10 @@
   - Claude: escribir la guía y comprobar PA5.
   - Mauricio: hacer el ejercicio desde el celular.
   - Skills: egm: `review-loop` sobre `x5v5_orca.md` (¿se entiende sin contexto?). firecrawl: documentación de Orca para los pasos de la guía.
+
+- [ ] [NW] **[X5V5-O8] Volver a correr las ganadoras con los datos nuevos** (2026-12-29, salió de X5V5-O7): tras actualizar, correr en las 8 mejores de cada activo solo la combinación ganadora (con sus semillas), para que el ranking quede con los mismos datos. Se verifica: las 8 mejores de cada activo quedan con la fecha de datos nueva. (I:5 C:4 H:4 → 1.12)
+  - Claude: hacerlo en un comando (`--rehacer` hoy exige los mismos datos) y medir cuánto demora.
+  - Skills: egm: no aplica. firecrawl: no aplica.
 
 **Etapa 2 — Varios activos en una misma cuenta (futuro; `[X5V5-G1]` ya está cerrado)**
 

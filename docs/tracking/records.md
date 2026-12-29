@@ -3764,3 +3764,12 @@ Claude: instaló los 19 archivos del zip de Windows y rehízo la historia de X2 
 Mauricio: preguntó si esto era solo para BTC.
 Claude: no, velas, X2 y X3 quedaron al día en los 8; solo la historia de X2 métrica por métrica es de BTCUSD (`O3` a `O5` pendientes). Siguiente en la lista: `[X5V5-R9]`.
 (Cierre: 2026-12-29 10:28)
+
+## SECCIÓN 472
+Mauricio: preguntó qué tan distintos son los datos nuevos de los antiguos.
+Claude: es una semana más de velas (22 al 29 de diciembre) sin pérdidas; en H1 y M1 cambió a lo más la última que había. X2 estaba casi seis semanas atrasado (NVDA de 0,91 a 0,69); 6 periodos antiguos traen otro score, sin revisar por qué.
+Mauricio: pidió que la actualización sea un TO DO periódico semanal: correr un .py, traer el zip, y al cerrarlo se crea de nuevo para una semana después.
+Claude: anotó `[X5V5-O7]` (semanal desde el 2027-01-05) y separó `[X5V5-O8]` (volver a correr las ganadoras con datos nuevos).
+Mauricio: preguntó si tiene que actualizar el script en Windows.
+Claude: no, no cambió desde `245a02c`; basta con `python scripts/windows/o2_f11.py`, y `git pull` solo si Claude avisa.
+(Cierre: 2026-12-29 10:31)
