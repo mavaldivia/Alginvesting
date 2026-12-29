@@ -160,6 +160,7 @@ scripts/
   archivo_x5v5/          # Scripts de validación archivados por `[X5V5-R1]` (2026-12-23), ya sin tramo reservado que validar: `X5V5_validar.py` (`[X5V5-D6]`), `X5V5_brecha.py` (`[X5V5-G4]`) y `X5V5_panel_reservado.py` (`[X5V5-C2]`), con sus pruebas; no se usan (su `README.md` dice cómo volver a ponerlos)
   X5V5_resumen.py        # Resumen para el celular y regla de avisos de X5 v5 (`[X5V5-D3]`): reescribe `resources/x5/v5/{ACTIVO}/resumen.md` (plantilla breve: estado, fecha alcanzada, mejor contra H000, qué se aprendió y qué sigue) y dice qué avisar sin repetir (`resumen_estado.json`): `mejor` cuando cambia la mejor, `salto` si su valor final sube al menos `umbral_aviso_usd` de la ficha y `resumen` cada `resumen_cada` iteraciones (5); cada aviso cabe en una notificación (menos de 200 caracteres); no abre `reservado/`
   X5V5_iteracion.py      # Cierre de una iteración de X5 v5 sin gastar tokens (`[X5V5-D3]`): según la memoria corre la hipótesis (`X5V5_correr`), anota el análisis con los números (contra H000, la hipótesis base y la mejor de antes, por año, variantes y confiabilidad), arma el panel, reescribe `resumen.md` y, si hay algún aviso, guarda las hipótesis del activo (`H*.py` y `sellos.json`) con un commit local sin push (`--sin-commit` lo apaga); no publica en claude.ai ni manda el aviso: eso lo hace la sesión del loop (skill `.claude/skills/x5v5-loop/`); también fija `VECLIB_MAXIMUM_THREADS=1` al arrancar
+  X5V5_monitor.py        # Monitor visual de los loops de X5 v5 (`[X5V5-C13]`): página local en `X5/v5/monitor/` (127.0.0.1, solo biblioteca estándar) con un cilindro de activos que gira y el avance de `/ejecutar_loops`, leído de `resources/x5/v5/progreso.log` y `loop_vivo.json`; `iniciar`, `anotar`, `parar` y `estado` (la skill los llama sola); no modifica ningún otro `X5V5_*`; diseño en `docs/plans/x5v5_monitor.md`, pruebas en `tests/test_x5v5_monitor.py`
   X5V5_ticks.py          # Motor de X5 v5 sobre ticks (`[X5V5-A3]`): la misma hipótesis (niveles que cambian, tope de la demo, pérdida máxima) con el reloj `Δ` de la hipótesis (`[X5V5-D4b]`), sobre el camino de ticks, con un atajo que salta los ticks que no cambian nada; `comparar` (una hipótesis, minutos contra ticks), `medir` (la familia de hipótesis por `A`) y `resumen` (criterio del `A` mínimo)
   X5_sampleo_config.py   # Parámetros configurables del sampleo: horizonte T (365 días), cantidades y rangos de los 8 parámetros C1; ETHUSD y TSLA tienen A y pérdida máxima propios (`POR_ACTIVO`, `de_activo`)
   X5_piloto.py           # Piloto de X5: soportes semanales guardados + grilla de A, factor_B, pérdida máxima y tope de OA sobre X4
@@ -309,6 +310,9 @@ python scripts/X5V5_panel.py publicado --version <versión>   # después de publ
 # Loop de X5 v5 (`[X5V5-D3]`): una iteración sin tokens (corre la hipótesis abierta, analiza, panel y resumen); la skill `/x5v5-loop BTCUSD 5` hace cinco, y `/ejecutar_loops` elige un activo en cada ciclo (o solo el que se le pase)
 caffeinate -i python scripts/X5V5_iteracion.py --activo BTCUSD
 
+# Monitor de los loops (`[X5V5-C13]`): `/ejecutar_loops` lo levanta y lo baja solo; a mano, para mirar su estado en texto
+python scripts/X5V5_monitor.py estado
+
 # Revisar la tabla de estado `S_t` de un activo: filas, columnas por grupo y primera fila completa (solo lee)
 python scripts/X5V5_estado.py revisar BTCUSD
 
@@ -333,6 +337,7 @@ python scripts/X2_fundamentals.py --forzar
 
 ## Changelog
 
+- **2026-12-29** — feat(x5-v5): monitor visual de los loops (C13), enganchado a /ejecutar_loops, con umbrales de sin señal medidos
 - **2026-12-29** — docs(tracking): monitor visual de los loops (C13) como primer TO DO y registro de la sesión de TSLA H045
 - **2026-12-29** — feat(x5-v5): barra de progreso tqdm en las corridas y archivo fijo para seguirla
 - **2026-12-29** — docs(tracking): actualización semanal de datos como TO DO periódico (O7) y re-corrida de ganadoras (O8)

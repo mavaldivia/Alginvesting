@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<!-- [X5V5-C13] Criterio 8: giro por el camino corto con n = 8 y n = 9. Se corre con Chrome sin ventana:
+     "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" --headless=new --dump-dom file://.../prueba_cilindro.html | grep -A12 resultado -->
+<html><head><meta charset="utf-8"><title>prueba del cilindro</title></head>
+<body>
+<div class="escena" id="escena"></div><div id="cilindro"></div><div class="riel"><div id="relleno"></div></div>
+<div id="banda"></div><span id="ciclo"></span><span id="fase"></span><span id="pct"></span><div id="detalle"></div>
+<span id="restante"></span><span id="termino"></span><span id="proximo"></span>
+<script src="../../v5/monitor/monitor.js"></script>
+<script>
+const casos = [
+  // [n, desde, hasta, pasos esperados]
+  [8, 0, 1, 1], [8, 0, 7, -1], [8, 0, 4, 4], [8, 0, 5, -3], [8, 3, 0, -3], [8, 7, 0, 1], [8, 2, 2, 0],
+  [9, 0, 4, 4], [9, 0, 5, -4], [9, 0, 8, -1], [9, 2, 7, -4], [9, 8, 3, 4],
+];
+const filas = casos.map(([n, a, b, esp]) => {
+  const r = camino(a, b, n);
+  return `${r === esp ? 'ok' : 'FALLA'} n=${n} ${a}->${b}: ${r} (esperado ${esp})`;
+});
+const g8 = geometria(8), g9 = geometria(9);
+filas.push(`${Math.abs(g8.radio - 150 / (2 * Math.tan(Math.PI / 8))) < 1e-9 && g9.radioExt > g8.radioExt ? 'ok' : 'FALLA'} geometria n=8 radio ${g8.radio.toFixed(1)} n=9 radio ${g9.radio.toFixed(1)}`);
+filas.push(`${document.querySelectorAll('.faceta').length === ANILLO.length ? 'ok' : 'FALLA'} franjas dibujadas: ${document.querySelectorAll('.faceta').length} de ${ANILLO.length}`);
+const pre = document.createElement('pre');
+pre.id = 'resultado';
+pre.textContent = filas.join('\n') + '\n' + (filas.every((f) => f.startsWith('ok')) ? 'TODO OK' : 'HAY FALLAS');
+document.body.appendChild(pre);
+</script>
+</body></html>

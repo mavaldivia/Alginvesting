@@ -1,0 +1,58 @@
+/* Monitor de loops X5 v5 (`[X5V5-C13]`, docs/plans/x5v5_monitor.md). Solo tema oscuro. */
+:root {
+  color-scheme: dark;
+  --bg: #0f1114; --fg: #efefef; --fg2: #a0a4aa; --line: #2a2c30;
+  --acento: #338ced; --ambar: #d28e05; --gris: #70757c;
+  --W: 720px; --H: 150px;
+  --f-texto: 'IBM Plex Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --f-num: ui-monospace, 'SF Mono', Menlo, monospace;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--fg); font-family: var(--f-texto); }
+.marco { width: 1100px; max-width: 100%; margin: 0 auto; padding: 18px 40px 28px; }
+
+.cabecera { display: flex; gap: 16px; align-items: baseline; color: var(--fg2); font-size: 13px; letter-spacing: .04em; }
+.cabecera .titulo { color: var(--fg); font-weight: 600; font-size: 15px; letter-spacing: 0; }
+.cabecera .fase { margin-left: auto; }
+
+.banda { margin: 10px auto 0; width: 760px; min-height: 38px; padding: 8px 14px; border-radius: 8px; font-size: 14px; border: 1px solid var(--line); color: var(--fg2); }
+.banda.vacia { visibility: hidden; }   /* el lugar queda reservado: al aparecer un aviso no se mueve el cilindro */
+.banda.ambar { color: #ffd37a; border-color: var(--ambar); background: rgba(210,142,5,.12); }
+.banda small { color: var(--fg2); margin-left: 8px; }
+
+/* Escena del cilindro: el alto lo fija monitor.js según la cantidad de activos */
+.escena { position: relative; height: 430px; margin-top: 8px; transition: opacity .4s; }
+.escena.apagada { opacity: .4; }
+.eje { position: absolute; left: 0; right: 0; top: 50%; height: 16px; margin-top: -8px; border-radius: 8px;
+       background: linear-gradient(180deg, #4a4f57, #1d2025 50%, #3a3e45); }
+.camara { position: absolute; inset: 0; perspective: 1100px; perspective-origin: 50% 50%; }
+.cilindro { position: absolute; left: 50%; top: 50%; width: 0; height: 0; transform-style: preserve-3d; }
+.faceta { position: absolute; left: calc(var(--W) / -2); top: calc(var(--H) / -2); width: var(--W); height: var(--H);
+          backface-visibility: hidden; border-radius: 10px; overflow: hidden;
+          background:
+            repeating-linear-gradient(180deg, rgba(255,255,255,.035) 0 1px, transparent 1px 4px),
+            linear-gradient(180deg, #4a5059 0%, #2a2e35 22%, #343941 50%, #23262c 78%, #3b4048 100%);
+          box-shadow: inset 0 0 0 1px rgba(255,255,255,.10), inset 0 2px 0 rgba(255,255,255,.18); }
+.faceta.activa { box-shadow: inset 0 0 0 2px var(--acento), 0 0 32px rgba(51,140,237,.45); }
+.faceta .sombra { position: absolute; inset: 0; background: #000; opacity: var(--sombra, 0); pointer-events: none; }
+.insignia { position: absolute; left: 50%; top: 50%; width: 104px; height: 104px; margin: -52px 0 0 -52px; border-radius: 24px;
+            display: flex; align-items: center; justify-content: center; font-weight: 700; color: #fff;
+            box-shadow: inset 0 2px 0 rgba(255,255,255,.35), 0 6px 18px rgba(0,0,0,.55); }
+.insignia .g { font-size: 56px; line-height: 1; }
+.insignia .t { font-family: var(--f-num); font-size: 22px; letter-spacing: .02em; }
+.nombre { position: absolute; right: 20px; top: 50%; margin-top: -9px; font-family: var(--f-num); font-size: 15px;
+          letter-spacing: .08em; color: #c9ced6; text-shadow: 0 1px 0 #000; }
+.faceta.activa .nombre { color: #fff; }
+
+/* Bloque de abajo */
+.datos { margin: 6px auto 0; width: 760px; display: grid; grid-template-columns: 230px 1fr; row-gap: 14px; align-items: center; }
+.datos .k { color: var(--fg2); letter-spacing: .1em; font-size: 13px; }
+.datos .v { font-family: var(--f-num); font-size: 22px; }
+.barra { display: flex; align-items: center; gap: 16px; }
+.barra .riel { flex: 1; height: 16px; border-radius: 8px; background: #25282d; overflow: hidden; box-shadow: inset 0 0 0 1px #34373b; position: relative; }
+.barra .relleno { height: 100%; width: var(--p, 0%); background: linear-gradient(90deg, #2a6fc0, var(--acento)); border-radius: 8px; transition: width .6s; }
+.barra .riel.indeterminada .relleno { width: 30%; position: absolute; animation: pasar 1.6s ease-in-out infinite alternate; transition: none; }
+@keyframes pasar { from { left: 0; } to { left: 70%; } }
+.barra .pct { font-family: var(--f-num); font-size: 22px; width: 84px; text-align: right; white-space: nowrap; }
+.detalle { grid-column: 2; margin-top: -8px; color: var(--fg2); font-size: 14px; min-height: 20px; }
+.detalle b { color: var(--fg); font-weight: 500; font-family: var(--f-num); }

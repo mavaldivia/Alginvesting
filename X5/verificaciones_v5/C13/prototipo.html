@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Monitor de loops X5 v5 — prototipo</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+/* Prototipo del [X5V5-C13]: datos de mentira, sin servidor. ?v=a (metálico, 3D con perspectiva) o ?v=b (plano, sin perspectiva, nombres afuera). */
+:root {
+  --bg: #0f1114; --panel: #16181c; --fg: #efefef; --fg2: #a0a4aa; --line: #2a2c30;
+  --acento: #338ced; --bueno: #4cc25e;
+  --W: 720px; --H: 150px; --R: 181px;   /* H = lado del octágono; R = H / (2 * tan 22,5°) */
+  --f-texto: 'IBM Plex Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --f-num: ui-monospace, 'SF Mono', Menlo, monospace;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--fg); font-family: var(--f-texto); }
+.marco { width: 1100px; margin: 0 auto; padding: 18px 40px 28px; }
+.cabecera { display: flex; justify-content: space-between; align-items: baseline; color: var(--fg2); font-size: 13px; letter-spacing: .04em; }
+.cabecera b { color: var(--fg); font-weight: 600; letter-spacing: 0; font-size: 15px; }
+.cabecera button { background: none; border: 1px solid var(--line); color: var(--fg2); border-radius: 6px; padding: 4px 10px; font: inherit; cursor: pointer; }
+.cabecera button:hover { color: var(--fg); border-color: var(--fg2); }
+
+/* Escena del cilindro */
+.escena { position: relative; height: 430px; margin-top: 8px; }
+.eje { position: absolute; left: 0; right: 0; top: 50%; height: 16px; margin-top: -8px; border-radius: 8px;
+       background: linear-gradient(180deg, #4a4f57, #1d2025 50%, #3a3e45); }
+.camara { position: absolute; inset: 0; perspective: 1100px; perspective-origin: 50% 50%; }
+.cilindro { position: absolute; left: 50%; top: 50%; width: 0; height: 0; transform-style: preserve-3d; }
+.faceta { position: absolute; left: calc(var(--W) / -2); top: calc(var(--H) / -2); width: var(--W); height: var(--H);
+          transform: rotateX(calc(var(--i) * -45deg)) translateZ(var(--R)); backface-visibility: hidden;
+          border-radius: 10px; overflow: hidden; }
+.faceta .sombra { position: absolute; inset: 0; background: #000; opacity: var(--sombra, 0); pointer-events: none; }
+.insignia { position: absolute; left: 50%; top: 50%; width: 104px; height: 104px; margin: -52px 0 0 -52px; border-radius: 24px;
+            display: flex; align-items: center; justify-content: center; font-weight: 700; color: #fff; }
+.insignia .g { font-size: 56px; line-height: 1; }
+.insignia .t { font-family: var(--f-num); font-size: 22px; letter-spacing: .02em; }
+.nombre { position: absolute; right: 20px; top: 50%; margin-top: -9px; font-family: var(--f-num); font-size: 15px; letter-spacing: .08em; }
+
+/* Variante A: metal y perspectiva, el nombre va sobre la faceta */
+.va .faceta { background:
+    repeating-linear-gradient(180deg, rgba(255,255,255,.035) 0 1px, transparent 1px 4px),
+    linear-gradient(180deg, #4a5059 0%, #2a2e35 22%, #343941 50%, #23262c 78%, #3b4048 100%);
+  box-shadow: inset 0 0 0 1px rgba(255,255,255,.10), inset 0 2px 0 rgba(255,255,255,.18); }
+.va .nombre { color: #c9ced6; text-shadow: 0 1px 0 #000; }
+.va .insignia { box-shadow: inset 0 2px 0 rgba(255,255,255,.35), 0 6px 18px rgba(0,0,0,.55); }
+.va .faceta.activa { box-shadow: inset 0 0 0 2px var(--acento), 0 0 32px rgba(51,140,237,.45); }
+.va .faceta.activa .nombre { color: #fff; }
+
+/* Variante B: plano, sin perspectiva (proyección ortogonal), nombres afuera con una línea guía */
+.vb .camara { perspective: none; }
+.vb .eje { right: calc(50% + var(--W) / 2 - 10px); }
+.vb .faceta { background: #23262b; box-shadow: inset 0 0 0 1px #34373b; border-radius: 6px; }
+.vb .faceta.activa { background: #26303c; box-shadow: inset 0 0 0 2px var(--acento); }
+.vb .nombre { display: none; }
+.vb .insignia { border-radius: 20px; }
+.etiquetas { display: none; position: absolute; inset: 0; pointer-events: none; }
+.vb .etiquetas { display: block; }
+.etiqueta { position: absolute; left: calc(50% + var(--W) / 2 + 28px); font-family: var(--f-num); font-size: 15px; letter-spacing: .06em;
+            color: var(--fg2); transform: translateY(-50%); white-space: nowrap; }
+.etiqueta::before { content: ''; position: absolute; right: calc(100% + 8px); top: 50%; width: var(--guia, 26px); border-top: 1px solid var(--fg2); }
+.etiqueta.activa { color: #fff; font-weight: 600; }
+.etiqueta.activa::before { border-color: var(--acento); }
+
+/* Bloque de abajo: igual en las dos variantes */
+.datos { margin: 6px auto 0; width: 760px; display: grid; grid-template-columns: 230px 1fr; row-gap: 14px; align-items: center; font-size: 15px; }
+.datos .k { color: var(--fg2); letter-spacing: .1em; font-size: 13px; }
+.datos .v { font-family: var(--f-num); font-size: 22px; }
+.barra { display: flex; align-items: center; gap: 16px; }
+.barra .riel { flex: 1; height: 16px; border-radius: 8px; background: #25282d; overflow: hidden; box-shadow: inset 0 0 0 1px #34373b; }
+.barra .relleno { height: 100%; width: var(--p, 0%); background: linear-gradient(90deg, #2a6fc0, var(--acento)); border-radius: 8px; }
+.barra .pct { font-family: var(--f-num); font-size: 22px; width: 64px; text-align: right; }
+.detalle { grid-column: 2; margin-top: -8px; color: var(--fg2); font-size: 14px; }
+.detalle b { color: var(--fg); font-weight: 500; font-family: var(--f-num); }
+</style>
+</head>
+<body>
+<div class="marco" id="marco">
+  <div class="cabecera">
+    <span><b>Loops X5 v5</b> &nbsp; ciclo 3 · corriendo el backtesting · datos de mentira</span>
+    <span id="rotulo"></span>
+    <button id="girar" type="button">Girar al siguiente</button>
+  </div>
+  <div class="escena">
+    <div class="eje"></div>
+    <div class="camara"><div class="cilindro" id="cilindro"></div></div>
+    <div class="etiquetas" id="etiquetas"></div>
+  </div>
+  <div class="datos">
+    <div class="k">PROGRESO</div>
+    <div class="barra"><div class="riel"><div class="relleno" id="relleno"></div></div><div class="pct" id="pct"></div></div>
+    <div class="detalle" id="detalle"></div>
+    <div class="k">TIEMPO RESTANTE</div><div class="v" id="restante"></div>
+    <div class="k">HORA ESTIMADA TÉRMINO</div><div class="v" id="termino"></div>
+    <div class="k">PRÓXIMO</div><div class="v" id="proximo"></div>
+  </div>
+</div>
+<script>
+// Orden del anillo, de arriba hacia abajo desde BTCUSD: así queda como en el boceto (ant, eth, btc, tsla, msft).
+const ANILLO = [
+  { id: 'BTCUSD', g: '₿', c: '#338ced' }, { id: 'TSLA', t: 'TSLA', c: '#ec4647' },
+  { id: 'MSFT', t: 'MSFT', c: '#00a888' }, { id: 'GOOGL', t: 'GOOGL', c: '#d28e05' },
+  { id: 'NVDA', t: 'NVDA', c: '#0aac23' }, { id: 'AMZN', t: 'AMZN', c: '#e76624' },
+  { id: 'ANT', t: 'ANT', c: '#e24d8b' }, { id: 'ETHUSD', g: 'Ξ', c: '#9887ef' },
+];
+const params = new URLSearchParams(location.search);
+const variante = params.get('v') === 'b' ? 'b' : 'a';
+document.getElementById('marco').classList.add('v' + variante);
+document.getElementById('rotulo').textContent = variante === 'a' ? 'Variante A: metálico, con perspectiva' : 'Variante B: plano, nombres afuera';
+
+const cil = document.getElementById('cilindro'), etiq = document.getElementById('etiquetas');
+const facetas = ANILLO.map((a, i) => {
+  const f = document.createElement('div');
+  f.className = 'faceta'; f.style.setProperty('--i', i);
+  f.innerHTML = `<div class="insignia" style="background:${a.c}">${a.g ? `<span class="g">${a.g}</span>` : `<span class="t">${a.t}</span>`}</div>
+                 <div class="nombre">${a.id}</div><div class="sombra"></div>`;
+  cil.appendChild(f);
+  const e = document.createElement('div'); e.className = 'etiqueta'; e.textContent = a.id; etiq.appendChild(e);
+  return f;
+});
+const etiquetas = [...etiq.children];
+
+function pintar(pos, activo) {
+  cil.style.transform = `rotateX(${pos * 45}deg)`;
+  ANILLO.forEach((a, i) => {
+    let d = (((i - pos) % 8) + 8) % 8; if (d > 4) d -= 8;          // -4..4: posición respecto del frente
+    const luz = Math.max(0, Math.cos(d * Math.PI / 4));
+    facetas[i].style.setProperty('--sombra', (0.72 * (1 - luz)).toFixed(3));
+    facetas[i].classList.toggle('activa', i === activo);
+    const e = etiquetas[i];
+    const y = 181 * Math.sin(d * Math.PI / 4);                      // R * sen(ángulo): centro de la faceta en pantalla
+    e.style.top = `calc(50% + ${y}px)`;
+    e.style.opacity = Math.abs(d) <= 2 ? (Math.abs(d) === 2 ? 0.55 : 1) : 0;
+    e.style.setProperty('--guia', `${Math.round(26 + 12 * (1 - Math.cos(d * Math.PI / 4)))}px`);
+    e.classList.toggle('activa', i === activo);
+  });
+}
+
+// Datos de mentira, los de la hoja del boceto: BTCUSD al 55 %, quedan 12 m 55 s, termina 17:52, sigue ETHUSD.
+const hoy = { activo: 0, hip: 'H045', hechas: 1107, total: 2013, trans: '15 m 49 s', restante: '12 m 55 s', termino: '17:52', proximo: 'ETHUSD' };
+function datos() {
+  const p = Math.round(100 * hoy.hechas / hoy.total);
+  document.getElementById('relleno').style.setProperty('--p', p + '%');
+  document.getElementById('pct').textContent = p + ' %';
+  document.getElementById('detalle').innerHTML = `<b>${ANILLO[hoy.activo].id} ${hoy.hip}</b> · corridas <b>${hoy.hechas.toLocaleString('es-CL')}</b> de <b>${hoy.total.toLocaleString('es-CL')}</b> · transcurrido <b>${hoy.trans}</b>`;
+  document.getElementById('restante').textContent = hoy.restante;
+  document.getElementById('termino').textContent = hoy.termino;
+  document.getElementById('proximo').textContent = hoy.proximo;
+}
+datos();
+
+// Giro suave por el camino más corto
+let pos = 0, destino = 0, corriendo = false;
+function paso() {
+  const dif = destino - pos;
+  if (Math.abs(dif) < 0.002) { pos = destino; pintar(pos, ((destino % 8) + 8) % 8); corriendo = false; return; }
+  pos += dif * 0.08; pintar(pos, ((destino % 8) + 8) % 8); requestAnimationFrame(paso);
+}
+function irA(indice) {
+  let d = indice - (((Math.round(destino)) % 8 + 8) % 8); if (d > 4) d -= 8; if (d < -4) d += 8;
+  destino = Math.round(destino) + d;
+  if (!corriendo) { corriendo = true; requestAnimationFrame(paso); }
+}
+const inicial = ANILLO.findIndex(a => a.id === (params.get('activo') || 'BTCUSD'));
+pos = destino = inicial; hoy.activo = inicial; pintar(pos, inicial); datos();
+if (params.get('pos')) { pos = destino = parseFloat(params.get('pos')); pintar(pos, inicial); }  // solo para mirar el giro a medias
+document.getElementById('girar').onclick = () => {
+  const sig = ANILLO.findIndex(a => a.id === hoy.proximo);
+  hoy.activo = sig; hoy.proximo = ANILLO[(sig + 1) % 8].id; hoy.hechas = 0; datos(); irA(sig);
+};
+</script>
+</body>
+</html>
