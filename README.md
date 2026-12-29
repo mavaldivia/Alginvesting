@@ -333,6 +333,7 @@ python scripts/X2_fundamentals.py --forzar
 
 ## Changelog
 
+- **2026-12-29** — docs(tracking): monitor visual de los loops (C13) como primer TO DO y registro de la sesión de TSLA H045
 - **2026-12-29** — feat(x5-v5): barra de progreso tqdm en las corridas y archivo fijo para seguirla
 - **2026-12-29** — docs(tracking): actualización semanal de datos como TO DO periódico (O7) y re-corrida de ganadoras (O8)
 - **2026-12-29** — docs(tracking): cierra O2, velas, X2 y X3 al día en el Mac para los 8 activos
