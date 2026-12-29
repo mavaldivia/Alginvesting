@@ -11,13 +11,11 @@ const reloj = () => (AHORA_FIJO !== null ? AHORA_FIJO : Date.now());
 const SONDEO_MS = 2000;
 const FALLOS_PARA_DESCONECTAR = 3;
 
-// El anillo: orden de arriba hacia abajo desde BTCUSD (el del prototipo), glifo o ticker y color (serie oscura de panel.css).
-// Un activo nuevo entra agregándolo aquí: la geometría sale de ANILLO.length.
+// El anillo: orden de arriba hacia abajo desde BTCUSD (el del prototipo). Cada activo lleva su logo en `logos/{id}.svg`.
+// Un activo nuevo entra agregándolo aquí y poniendo su logo: la geometría sale de ANILLO.length.
 const ANILLO = [
-  { id: 'BTCUSD', g: '₿', c: '#338ced' }, { id: 'TSLA', t: 'TSLA', c: '#eb6263' },
-  { id: 'MSFT', t: 'MSFT', c: '#00a888' }, { id: 'GOOGL', t: 'GOOGL', c: '#d28e05' },
-  { id: 'NVDA', t: 'NVDA', c: '#0aac23' }, { id: 'AMZN', t: 'AMZN', c: '#e76624' },
-  { id: 'ANT', t: 'ANT', c: '#e24d8b' }, { id: 'ETHUSD', t: 'ETH', c: '#9887ef' },
+  { id: 'BTCUSD' }, { id: 'TSLA' }, { id: 'MSFT' }, { id: 'GOOGL' },
+  { id: 'NVDA' }, { id: 'AMZN' }, { id: 'ANT' }, { id: 'ETHUSD' },
 ];
 
 const FASES = {
@@ -63,9 +61,12 @@ function armarCilindro() {
     const f = document.createElement('div');
     f.className = 'faceta';
     f.style.transform = `rotateX(${-i * PASO}deg) translateZ(${RADIO}px)`;
-    f.innerHTML = `<div class="insignia" style="background:${a.c}">` +
-      (a.g ? `<span class="g">${a.g}</span>` : `<span class="t">${a.t}</span>`) +
-      `</div><div class="nombre">${a.id}</div><div class="sombra"></div>`;
+    f.innerHTML = `<div class="insignia"><img src="logos/${a.id}.svg" alt="" draggable="false"></div>` +
+      `<div class="nombre">${a.id}</div><div class="sombra"></div>`;
+    // Sin su logo se queda con el ticker, para que la franja no quede vacía.
+    f.querySelector('img').addEventListener('error', (ev) => {
+      ev.target.replaceWith(Object.assign(document.createElement('span'), { className: 't', textContent: a.id }));
+    });
     cil.appendChild(f);
     return f;
   });

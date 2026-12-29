@@ -440,3 +440,8 @@
   - Skills: egm: no aplica. firecrawl: no aplica.
   - Cierre (2026-12-29): barra de `tqdm` (ya estaba en `revenAI`) con las corridas en vivo, ritmo reciente y tiempo restante. En una terminal se sobrescribe en una línea; si la salida va a un archivo, la misma barra queda como una línea cada 10 segundos (se sigue con `tail -f`). Probada en los dos modos con GOOGL H012 (540 corridas), en una carpeta aparte.
 - [x] [NW] **[X5V5-R10] Archivo fijo para seguir la barra** (2026-12-29, Mauricio; salió de R9): el progreso de cualquier corrida se agrega a `resources/x5/v5/progreso.log`, también las del loop, y se sigue con `tail -F resources/x5/v5/progreso.log`.
+
+### X5V5 — X5V5_monitor.py
+
+- [x] [NW] **[X5V5-C13] Monitor visual de los loops (el revólver)** (2026-12-29, Mauricio): página local que sigue a `/ejecutar_loops` con un cilindro de activos que gira y, abajo, el avance (barra, tiempo restante, hora de término, próximo).
+  - Cierre (2026-12-29): `scripts/X5V5_monitor.py` (servidor local con `iniciar`, `anotar`, `parar` y `estado`, 27 pruebas) y la página `X5/v5/monitor/` (variante A, cilindro metálico con perspectiva; un logo real por activo, en `logos/`). `ejecutar_loops/SKILL.md` lo levanta al partir y lo baja al terminar. Probado en real con `/ejecutar_loops TSLA 2`, detenido tras el primer ciclo: Mauricio vio la página abrirse sola con el avance y le gustó, y al parar quedaron `terminado` y el puerto libre. No toca ningún otro `X5V5_*`. Diseño en `docs/plans/x5v5_monitor.md`, revisión egm en `concepts_brief.md`. Separado: C14 (una sola sesión a la vez), C15 (elegir el próximo activo en código), C16 (umbrales de "sin señal" con datos directos) y C17 (ver girar el cilindro en una corrida real con varios activos).

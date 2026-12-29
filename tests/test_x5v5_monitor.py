@@ -331,6 +331,30 @@ def test_el_servidor_responde_y_refleja_una_linea_nueva(rutas, servidor):
     assert err.value.code == 403
 
 
+PAGINA_REAL = Path(__file__).parent.parent / 'X5' / 'v5' / 'monitor'
+
+
+def test_cada_activo_del_anillo_tiene_su_logo():
+    """El anillo de monitor.js y VALORES de config.py son el mismo conjunto, y cada activo tiene su `logos/{id}.svg` válido."""
+    import re
+    import xml.etree.ElementTree as ET
+    js = (PAGINA_REAL / 'monitor.js').read_text(encoding='utf-8')
+    bloque = js[js.index('const ANILLO = ['):js.index('];', js.index('const ANILLO = ['))]
+    ids = re.findall(r"id: '(\w+)'", bloque)
+    assert sorted(ids) == sorted(gc.VALORES), 'un activo nuevo entra en ANILLO y con su logo en logos/'
+    for activo in ids:
+        raiz = ET.fromstring((PAGINA_REAL / 'logos' / f'{activo}.svg').read_text(encoding='utf-8'))
+        assert raiz.tag.endswith('svg') and raiz.get('viewBox'), activo
+
+
+def test_el_servidor_entrega_el_logo_como_imagen(rutas, servidor):
+    puerto, _ = servidor
+    (rutas.pagina / 'logos').mkdir()
+    (rutas.pagina / 'logos' / 'TSLA.svg').write_text('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1 1"/>')
+    estado, cabeceras, cuerpo = _get(puerto, '/logos/TSLA.svg')
+    assert estado == 200 and cabeceras['Content-Type'].startswith('image/svg+xml') and b'<svg' in cuerpo
+
+
 def test_iniciar_dos_veces_reutiliza_el_servidor(rutas, servidor):
     puerto, abiertas = servidor
     pid = mon._leer_pid(rutas)['pid']

@@ -134,9 +134,9 @@ La página no recibe la lista de activos: el anillo vive en `monitor.js` y `/est
 
 ### El cilindro
 
-Anillo de franjas dibujado con CSS 3D (el estilo de perspectiva del navegador), como en la variante A del prototipo. La lista `ANILLO` de `monitor.js` fija el orden, el glifo y el color de cada activo; el ángulo es `360 / n` y el radio `H / (2 · tan(180 / n))`, con `n = ANILLO.length`, así que un activo nuevo entra agregándolo a esa lista y a nada más. Orden de arriba hacia abajo desde BTCUSD, el del prototipo: BTCUSD, TSLA, MSFT, GOOGL, NVDA, AMZN, ANT, ETHUSD. Los colores son la serie oscura de `X5/v5/panel/panel.css` (`--s1` a `--s8`).
+Anillo de franjas dibujado con CSS 3D (el estilo de perspectiva del navegador), como en la variante A del prototipo. La lista `ANILLO` de `monitor.js` fija el orden de los activos (el logo de cada uno está en `logos/{ACTIVO}.svg`); el ángulo es `360 / n` y el radio `H / (2 · tan(180 / n))`, con `n = ANILLO.length`, así que un activo nuevo entra agregándolo a esa lista y a nada más. Orden de arriba hacia abajo desde BTCUSD, el del prototipo: BTCUSD, TSLA, MSFT, GOOGL, NVDA, AMZN, ANT, ETHUSD. Los colores son la serie oscura de `X5/v5/panel/panel.css` (`--s1` a `--s8`).
 
-Cada franja lleva una insignia con el ticker (₿ para BTCUSD y Ξ para ETHUSD; el prototipo dibuja la Ξ con tres barras y hay que revisarla). El giro toma el camino más corto hasta el activo nuevo; con n = 8, un salto de 4 pasos tiene dos caminos iguales y se fija uno (hacia abajo).
+Cada franja lleva el logo real del activo sobre una baldosa clara (decisión de Mauricio, 2026-12-29, después de ver el monitor andando; antes eran insignias con el ticker). Los SVG están guardados en `X5/v5/monitor/logos/` (la página no baja nada de internet; fuentes en su `README.md`) y, si falta uno, la franja muestra el ticker. Un activo nuevo necesita su `{ACTIVO}.svg` y su fila en `ANILLO`; una prueba avisa si `ANILLO` y `VALORES` de `config.py` no coinciden o falta un logo. El giro toma el camino más corto hasta el activo nuevo; con n = 8, un salto de 4 pasos tiene dos caminos iguales y se fija uno (hacia abajo).
 
 Del prototipo no pasan a `index.html` los datos de mentira, el botón "Girar al siguiente", la variante B, los parámetros `?v=` y `?pos=` ni el ancho fijo de 1100 px.
 
@@ -173,7 +173,7 @@ Cerradas por Mauricio, todas el 2026-12-29:
 
 | Decisión | Detalle |
 |---|---|
-| Variante A con insignias | Cilindro metálico con perspectiva; ticker en vez de logos reales |
+| Variante A con logos reales | Cilindro metálico con perspectiva; el logo de cada activo sobre una baldosa clara (primero fueron insignias con el ticker; cambiado el 2026-12-29) |
 | Solo Mac | El servidor escucha en `127.0.0.1`; el celular queda fuera |
 | Sin publicar en claude.ai | La página lee archivos del Mac en vivo |
 | Una sola sesión a la vez | La valida `[X5V5-C14]`, ítem aparte |
