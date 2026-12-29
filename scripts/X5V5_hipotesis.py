@@ -32,7 +32,7 @@ Una hipótesis es un archivo `X5/v5/hipotesis/{ACTIVO}/H000.py` con dos cosas:
 es (x, x). `inicial` es el valor con que parte la cuenta.
 
 Variantes (`[X5V5-B5]`): cada decisión puede traer `opciones` (una lista; `inicial` es una de ellas y todas caen dentro del
-`rango`), y `d` una lista de nombres de distribución. Se corre cada combinación entre decisiones, hasta 500, y la
+`rango`), y `d` una lista de nombres de distribución. Se corre cada combinación entre decisiones, hasta 5.000 corridas, y la
 hipótesis queda con la de mayor puntaje (criterio v3, `X5V5_metricas`). Con niveles al azar (`d.azar`) la hipótesis elige cuántas semillas corre cada
 combinación (`d.semillas`; `d.semilla` es la primera, las otras son la siguiente, la siguiente...) y su puntaje sale del
 promedio de sus semillas menos el descuento por dispersión entre ellas; sin azar corre una sola vez. Elegir es repartir entre profundidad (pocas combinaciones, muchas semillas: cuánto
@@ -92,10 +92,10 @@ DECISIONES = NUMERICAS + ('d',)
 ID = re.compile(r'^H(\d{3})$')
 MIN_TEXTO = 10    # caracteres: deja fuera un texto vacío o un "ok"
 MAX_CORRIDAS = 5000       # tope de corridas en total (combinaciones por semillas); no es una meta: cada hipótesis elige cuántas
-# `[X5V5-R4]` (Mauricio, 2026-12-24): una hipótesis nueva corre al menos 500 backtestings (10 % del tope), en amplitud (más
+# `[X5V5-R4]` (Mauricio, 2026-12-24): una hipótesis nueva corre al menos 2.000 backtestings (40 % del tope; partió en 500, `[X5V5-R8]`), en amplitud (más
 # combinaciones entre las opciones) o en profundidad (más semillas con niveles al azar), y su tanda no pasa de 2 horas. Con
-# `X5V5_activos.seg_backtesting` se ve cuántos caben en el activo: si 500 no caben, el mínimo baja a los que caben.
-MIN_CORRIDAS = 500
+# `X5V5_activos.seg_backtesting` se ve cuántos caben en el activo: si 2.000 no caben, el mínimo baja a los que caben.
+MIN_CORRIDAS = 2000
 HORAS_MAX = 2.0
 PROCESOS = 8              # con los que se midió `seg_backtesting` (los núcleos de este Mac)
 EXIGIR_RANGO_CORRIDAS = True   # las pruebas lo apagan: sus hipótesis son de pocas corridas

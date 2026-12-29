@@ -3719,3 +3719,10 @@ Claude: anotó `[X5V5-O2]` (al día en el Mac), `O3` (ETHUSD), `O4` (acciones), 
 Mauricio: preguntó, como TO DO de X1, por qué todos los mercados cerrados están sin OE, y pidió revisarlo.
 Claude: en las consolas de la demo (15 y 16 de diciembre) `liberar_orden_lejana` canceló 238 OE de TSLA, ya rechazada con `session closed`, para hacer espacio bajo el límite de órdenes de la cuenta. Ahora excluye a los activos marcados como cerrados; prueba nueva y 43 pruebas de X1 OK. Cerrado en `done.md`; quedó un ítem nuevo en X1 para confirmarlo en Windows (incluye el caso sin rechazo previo).
 (Cierre: 2026-12-28 22:03)
+
+## SECCIÓN 466
+Mauricio: invocó /todos, pidió conversar y preguntó qué pasó con el mínimo de iteraciones por hipótesis del loop X5 v5, que no veía en la práctica.
+Claude: la regla existe (`[X5V5-R4]`, 500 corridas, 2 horas) y se cumple: ninguna hipótesis sellada desde el 2026-12-25 queda bajo 500, con mediana cerca de 540; BTCUSD no tiene ninguna posterior a la regla.
+Mauricio: subir el mínimo de 10 % a 40 % del tope, manteniendo las 2 horas.
+Claude: `MIN_CORRIDAS` = 2.000 (`[X5V5-R8]`), con pruebas y documentos al día (195 pruebas pasan). En BTCUSD y ETHUSD no caben: mínimo y máximo quedan en 1.392 y 1.224; se ofreció un margen del 10 % si eso traba el loop.
+(Cierre: 2026-12-29 09:53)

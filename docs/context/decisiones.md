@@ -1992,3 +1992,9 @@ Con el orden ya fijado (primero se retiran las repetidas y después se eligen la
 - **Límites.** `x2_hash` no se puede contrastar: el `hash` de X2 tiene un solo valor en todo el historial (campo de Yahoo sin actualizar). `vol_mcap` calza solo en tendencia (correlación 0,87). Las fuentes no entregan fecha de publicación.
 - **Uso.** La historia no se actualiza sola: tras actualizar los datos, `python scripts/X5V5_x2_historia.py BTCUSD`; `x2_{métrica}_dias` muestra el atraso. Solo agrega, no reescribe.
 - **Pendiente.** Revisión `/egm lite` de la propuesta.
+
+## 2026-12-29 — X5V5-R8: mínimo de 2.000 backtestings por hipótesis (Mauricio)
+
+- **Decisión.** El mínimo de `[X5V5-R4]` sube de 500 (10 % del tope de 5.000) a 2.000 (40 %). El tope de 2 horas no cambia.
+- **Consecuencia.** En BTCUSD caben 1.392 corridas y en ETHUSD 1.224: ahí el mínimo baja a lo que cabe y coincide con el máximo, así que las combinaciones por semillas tienen que dar ese número exacto (ej. 58 x 24 = 1.392; 51 x 24 = 1.224).
+- **Sin efecto** sobre las hipótesis ya selladas.
