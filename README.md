@@ -333,6 +333,7 @@ python scripts/X2_fundamentals.py --forzar
 
 ## Changelog
 
+- **2026-12-29** — feat(x5-v5): hipótesis nuevas de ANT, ETHUSD, GOOGL, MSFT, NVDA y TSLA con sus lecciones; MSFT H042 y TSLA H044 pasan a ser las mejores, el loop se detiene a pedido
 - **2026-12-29** — feat(x5-v5): mínimo de backtestings por hipótesis de 500 a 2.000, mismo tope de 2 horas (R8)
 - **2026-12-28** — fix(x1): el límite de órdenes ya no cancela OE de activos con la sesión cerrada
 - **2026-12-28** — feat(x5-v5): leyenda de hipótesis en columna a la derecha de cada gráfico del panel

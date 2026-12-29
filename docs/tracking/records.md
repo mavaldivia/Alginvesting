@@ -3726,3 +3726,10 @@ Claude: la regla existe (`[X5V5-R4]`, 500 corridas, 2 horas) y se cumple: ningun
 Mauricio: subir el mínimo de 10 % a 40 % del tope, manteniendo las 2 horas.
 Claude: `MIN_CORRIDAS` = 2.000 (`[X5V5-R8]`), con pruebas y documentos al día (195 pruebas pasan). En BTCUSD y ETHUSD no caben: mínimo y máximo quedan en 1.392 y 1.224; se ofreció un margen del 10 % si eso traba el loop.
 (Cierre: 2026-12-29 09:53)
+
+## SECCIÓN 467
+Mauricio: invocó /todos main (X5_V5, 8 pendientes) y después /ejecutar_loops sin argumentos, para correr el loop de X5 v5 en todos los activos, uno por ciclo, hasta que dijera que parara. Más tarde escribió "stop".
+Claude: cerró nueve ciclos con lección y panel al día (última versión 1798548384-d1f6): TSLA H044 (nueva mejor, 13,683; la ganadora queda sobre el borde donde se hunde la partida del 2024-01-02), ETHUSD H044 (K de 3 es el máximo; con 4 o 5 se hunden los arranques de 0 a 3 días), ANT H042 (1,388, ruido; Δ por ATR solo repite la fase buena del reloj), MSFT H042 (nueva mejor, 10,598, 40.346 USD, caída de 27,2 %; con umbral de 62 % y la pérdida máxima subiendo en el cuarto de arriba del rango la partida del 2025-07-01 deja de quemarse) y GOOGL H042 (negativa: el mismo ajuste no baja la caída de las tardías y les cuesta valor). Aviso de salto enviado en TSLA y MSFT.
+Claude: al llegar el "stop" detuvo la corrida de NVDA H045 y el caffeinate de los loops por id; NVDA H045 quedó formulada y sellada, sin correr (840 corridas; la memoria dice "correr H045"). Con el mínimo nuevo de 2.000 corridas de [X5V5-R8] (sección 466) conviene rehacerla a 2.000 o más antes de retomar: revisar la deja "lista para correr" pero ya dice que una hipótesis nueva de NVDA lleva entre 2.000 y 5.000.
+Claude: quedan archivos sin commit que no son de esta sesión (SKILL.md del loop, X5V5_hipotesis.py, tests y docs de [X5V5-R8]). Decisiones abiertas para Mauricio que quedaron en las lecciones: promediar partidas en el criterio, el tope de 250 niveles de NVDA, el piso de 100 USD de MSFT, el peso de la caída, qué activos pueden ir a plata real y si ANT sigue en la rotación.
+(Cierre: 2026-12-29 09:54)
