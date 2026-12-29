@@ -91,8 +91,8 @@ n_sizes_ejecucion = {
 FECHA_INICIAL = '2022-01-01'    # inicio del período considerado para calcular soportes
 
 # Ticks (cada cambio de Bid/Ask): pesan mucho más que los minutos. Lista vacía = no descargar.
-VALORES_TICKS = ['BTCUSD']
-FECHA_INICIAL_TICKS = '2026-09-01'
+VALORES_TICKS = VALORES[:]
+FECHA_INICIAL_TICKS = '2026-06-01'
 
 # ─── Calidad del algoritmo de búsqueda de soportes ────────────────────────────
 # Ver CLAUDE.md "Parámetros del algoritmo — efecto de cada uno" para el detalle

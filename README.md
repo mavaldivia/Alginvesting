@@ -217,8 +217,8 @@ Otros/                   # Fuera de foco hoy: docs supersedidos, Alginvesting_ba
 | `NIVEL_RIESGO_ACTIVO` | `{'ETHUSD': 0, 'TSLA': 0}` | Nivel propio de un activo (tope 0,50 con 0); los que no están usan `NIVEL_RIESGO` (BTCUSD, tope 0,85). `tope_oa_fraccion(valor)` da la fracción de cada uno y X1 y `X1_demo.py` la usan (`[X5V4-F4]`) |
 | `X5V4_FECHA_INTOCABLE` | 2026-04-01 | X5 v4: las iteraciones con `t` desde esta fecha son el examen final (se usa una sola vez); el resto se parte en `X5V4_BLOQUES_VALIDACION` = 3 bloques de tiempo |
 | `FECHA_INICIAL` | 2022-01-01 | Inicio de la ventana de precios usada para buscar soportes |
-| `VALORES_TICKS` | `['BTCUSD']` | Activos de los que X0 descarga ticks a `Data_ticks/` (lista vacía = ninguno) |
-| `FECHA_INICIAL_TICKS` | 2026-09-01 | Desde cuándo trae ticks la primera descarga |
+| `VALORES_TICKS` | `VALORES[:]` | Activos de los que X0 descarga ticks a `Data_ticks/` (lista vacía = ninguno) |
+| `FECHA_INICIAL_TICKS` | 2026-06-01 | Desde cuándo trae ticks la primera descarga |
 | `W_TENDENCIA` | 0.20 | Peso del score_tendencia en X2 |
 | `DIAS_TENDENCIA` | 30 | Ventana de comparación histórica en X2 |
 
