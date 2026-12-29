@@ -52,6 +52,7 @@ os.environ.setdefault('VECLIB_MAXIMUM_THREADS', '1')
 
 import argparse
 import hashlib
+import io
 import json
 import math
 import multiprocessing
@@ -67,6 +68,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 import pandas as pd
+from tqdm import tqdm
 
 import config as gc
 import X4_v4_recolector as r
@@ -255,6 +257,44 @@ def _tiempo_previo(tmp: Path) -> float:
     return float(json.loads(ruta.read_text(encoding='utf-8'))['segundos']) if ruta.exists() else 0.0
 
 
+tqdm.monitor_interval = 0   # sin el hilo vigilante de tqdm: la tanda usa `fork` y un hilo de más puede dejar colgado al hijo
+
+
+class Progreso:
+    """La barra de `tqdm` de la tanda. En una terminal se sobrescribe en una sola línea; si la salida va a un archivo, la misma
+    barra queda como una línea cada 10 segundos (y al terminar), sin llenar el log de `\r`. En los dos casos esas líneas se agregan
+    además a `registro`, un archivo fijo para seguir con `tail -F` una corrida lanzada desde otro lado (`[X5V5-R10]`)."""
+
+    def __init__(self, desc: str, total: int, hechas: int, registro: Path):
+        self.registro = registro
+        self.en_vivo = sys.stdout.isatty()
+        self.barra = tqdm(total=total, initial=hechas, desc=desc, unit='corrida', file=sys.stdout if self.en_vivo else io.StringIO(),
+                          dynamic_ncols=self.en_vivo, ncols=None if self.en_vivo else 100, ascii=False)
+        self.ultima = _reloj()
+        self._anotar()
+
+    def avanzar(self):
+        self.barra.update()
+        if self.barra.n >= self.barra.total or _reloj() - self.ultima >= 10:
+            self.ultima = _reloj()
+            if not self.en_vivo:
+                print(str(self.barra), flush=True)
+            self._anotar()
+
+    def _anotar(self):
+        linea = tqdm.format_meter(**{**self.barra.format_dict, 'ncols': 100, 'ascii': False})
+        with self.registro.open('a', encoding='utf-8') as f:
+            f.write(linea + '\n')
+
+    def latir(self):
+        """Mueve el tiempo de la barra aunque no haya terminado ninguna corrida."""
+        if self.en_vivo:
+            self.barra.refresh()
+
+    def cerrar(self):
+        self.barra.close()
+
+
 def _correr_plan(tmp: Path, cargada: hip.Cargada, plan: list, datos: tuple, procesos: int, tope_s: float) -> tuple:
     """Corre las corridas que faltan (en paralelo si `procesos` > 1), sin lanzar una nueva pasado `tope_s` segundos de tanda
     (`[X5V5-R5]`; las que ya van terminan). Devuelve (una fila por corrida de las combinaciones completas, lo que faltó o None).
@@ -270,8 +310,8 @@ def _correr_plan(tmp: Path, cargada: hip.Cargada, plan: list, datos: tuple, proc
           f'no se lanzan nuevas pasados {tope_s / 60:.0f} min', flush=True)
 
     previo = _tiempo_previo(tmp)
-    t0 = ultimo = _reloj()
-    hechas = 0
+    t0 = _reloj()
+    progreso = Progreso(f'{cargada.activo} {cargada.id}', len(plan), hechas_antes, tmp.parent.parent / 'progreso.log')
 
     def transcurrido() -> float:
         return previo + _reloj() - t0
@@ -282,55 +322,54 @@ def _correr_plan(tmp: Path, cargada: hip.Cargada, plan: list, datos: tuple, proc
         os.replace(ruta.with_suffix('.tmp'), ruta)
 
     def avanzar():
-        nonlocal hechas, ultimo
-        hechas += 1
         anotar_tiempo()   # cada corrida que termina: si se corta, la siguiente sabe cuánto de las 2 horas ya se gastó
-        ahora = _reloj()
-        if hechas == len(pendientes) or ahora - ultimo >= 10:
-            ultimo = ahora
-            faltan = (ahora - t0) / hechas * (len(pendientes) - hechas)
-            print(f'  {hechas_antes + hechas}/{len(plan)} corridas, faltan unos {faltan / 60:.0f} min', flush=True)
+        progreso.avanzar()
 
-    cola = iter(pendientes)
-    if procesos <= 1 or len(pendientes) <= 1:
-        for i in cola:
-            if transcurrido() > tope_s:
-                break
-            _una(i)
-            avanzar()
-    else:
-        with ProcessPoolExecutor(max_workers=min(procesos, len(pendientes)),
-                                 mp_context=multiprocessing.get_context('fork')) as pool:
-            en_vuelo = set()
-            lugares = min(procesos, len(pendientes))
-            agotado = False
+    try:
+        cola = iter(pendientes)
+        if procesos <= 1 or len(pendientes) <= 1:
+            for i in cola:
+                if transcurrido() > tope_s:
+                    break
+                _una(i)
+                avanzar()
+        else:
+            with ProcessPoolExecutor(max_workers=min(procesos, len(pendientes)),
+                                     mp_context=multiprocessing.get_context('fork')) as pool:
+                en_vuelo = set()
+                lugares = min(procesos, len(pendientes))
+                agotado = False
 
-            def lanzar():
-                nonlocal agotado
-                # Solo hasta `lugares` en vuelo: lo que se manda de más queda en la cola interna de la pool y ya no se puede cancelar.
-                while not agotado and len(en_vuelo) < lugares:
-                    if transcurrido() > tope_s:
-                        agotado = True
-                        return
-                    i = next(cola, None)
-                    if i is None:
-                        agotado = True
-                        return
-                    en_vuelo.add(pool.submit(_una, i))
+                def lanzar():
+                    nonlocal agotado
+                    # Solo hasta `lugares` en vuelo: lo que se manda de más queda en la cola interna de la pool y ya no se puede cancelar.
+                    while not agotado and len(en_vuelo) < lugares:
+                        if transcurrido() > tope_s:
+                            agotado = True
+                            return
+                        i = next(cola, None)
+                        if i is None:
+                            agotado = True
+                            return
+                        en_vuelo.add(pool.submit(_una, i))
 
-            try:
-                lanzar()
-                while en_vuelo:
-                    listos, _ = wait(en_vuelo, return_when=FIRST_COMPLETED)
-                    for f in listos:
-                        en_vuelo.discard(f)
-                        f.result()
-                        avanzar()
+                try:
                     lanzar()
-            except BaseException:
-                for f in en_vuelo:
-                    f.cancel()
-                raise
+                    while en_vuelo:
+                        listos, _ = wait(en_vuelo, timeout=1, return_when=FIRST_COMPLETED)
+                        if not listos:
+                            progreso.latir()
+                        for f in listos:
+                            en_vuelo.discard(f)
+                            f.result()
+                            avanzar()
+                        lanzar()
+                except BaseException:
+                    for f in en_vuelo:
+                        f.cancel()
+                    raise
+    finally:
+        progreso.cerrar()
     anotar_tiempo()
     return _leer_corridas(runs, plan, cargada.declaracion, transcurrido())
 

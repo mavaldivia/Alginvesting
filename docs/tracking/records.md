@@ -3773,3 +3773,10 @@ Claude: anotó `[X5V5-O7]` (semanal desde el 2027-01-05) y separó `[X5V5-O8]` (
 Mauricio: preguntó si tiene que actualizar el script en Windows.
 Claude: no, no cambió desde `245a02c`; basta con `python scripts/windows/o2_f11.py`, y `git pull` solo si Claude avisa.
 (Cierre: 2026-12-29 10:31)
+
+## SECCIÓN 473
+Mauricio: pidió que el TO DO periódico de datos (X5V5-O7) vaya último antes de su fecha y primero desde el 5 de enero, siempre.
+Claude: lo movió al final de X5_V5 y dejó la regla en el ítem y en memoria.
+Mauricio: pidió hacer X5V5-R9 con las iteraciones en vivo, tal como se ve un tqdm en Python, y después que la barra se pueda ver también cuando el loop lo corre Claude.
+Claude: puso tqdm en X5V5_correr.py (barra en terminal, una línea cada 10 s si va a archivo) y agregó el archivo fijo resources/x5/v5/progreso.log (X5V5-R10), que se sigue con tail -F. Probado con GOOGL H012 en carpeta aparte; 75 pruebas pasan.
+(Cierre: 2026-12-29 11:00)
