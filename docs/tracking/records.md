@@ -3733,3 +3733,15 @@ Claude: cerró nueve ciclos con lección y panel al día (última versión 17985
 Claude: al llegar el "stop" detuvo la corrida de NVDA H045 y el caffeinate de los loops por id; NVDA H045 quedó formulada y sellada, sin correr (840 corridas; la memoria dice "correr H045"). Con el mínimo nuevo de 2.000 corridas de [X5V5-R8] (sección 466) conviene rehacerla a 2.000 o más antes de retomar: revisar la deja "lista para correr" pero ya dice que una hipótesis nueva de NVDA lleva entre 2.000 y 5.000.
 Claude: quedan archivos sin commit que no son de esta sesión (SKILL.md del loop, X5V5_hipotesis.py, tests y docs de [X5V5-R8]). Decisiones abiertas para Mauricio que quedaron en las lecciones: promediar partidas en el criterio, el tope de 250 niveles de NVDA, el piso de 100 USD de MSFT, el peso de la caída, qué activos pueden ir a plata real y si ANT sigue en la rotación.
 (Cierre: 2026-12-29 09:54)
+
+## SECCIÓN 468
+Mauricio: con `/todos main` (X5_V5) pidió los 11 títulos y eligió trabajar O2 (datos al día) y F11 (horarios). Pidió un paso a paso simple, por correo, y un script que arme en Windows un zip con todo.
+Claude: creó `scripts/cobertura_datos.py` (datos por activo y contraste de los 26 indicadores de X3, que calzan) y el script de copia; MSFT y ANT tienen poco o nada de X2 en el Mac porque entraron al sistema tarde.
+Mauricio: pidió la skill `mac-to-windows` (script en el repo, paso a paso y script por correo, zip de vuelta, iterar) y aplicarla a O2 y F11.
+Claude: creó la skill y `scripts/windows/o2_f11.py`, hizo push y envió el correo.
+Mauricio: en Windows el `git pull` falló por cambios locales en `config.py` (ticks de todos los activos desde 2026-06-01) y pidió subirlos.
+Claude: subió el cambio (`1936d77`) y dio los pasos para traerlo.
+Mauricio: corrió el script, reinició X0 y dejó el zip en Descargas.
+Claude: zip correcto para O2 (velas al 2026-12-29 y X2 al 2026-12-28; la copia del Mac estaba vieja); no lo instaló porque corría un loop de AMZN. Las fotos de horarios ya se guardan para los 8 activos; F11 se retoma el 2027-01-04. Anotó un TO DO por los "Acceso denegado" sueltos en Windows.
+Mauricio: pidió actualizar TO DOs y done y guardar; avisará en otra sesión cuando termine el loop.
+(Cierre: 2026-12-29 10:22)

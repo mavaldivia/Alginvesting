@@ -62,6 +62,7 @@
   - Mauricio: en Windows, con X0 corrido, copiar `Data/`, `Data_minuto/` y `resources/x2/` al Mac.
   - Skills: egm: no aplica. firecrawl: no aplica.
   - Estado (2026-12-28): parte de Claude hecha: `python scripts/cobertura_datos.py` (`tests/test_cobertura_datos.py`, 5); los 26 indicadores de X3 calzan en los 8 activos. X2 de MSFT parte el 2026-10-16 porque ese día entró al sistema, y ANT entró el 2026-12-21, después del último día de la copia de X2 del Mac (2026-11-19). Falta la copia desde Windows y que el comando no marque nada. La copia (junto con la de `[X5V5-F11]`) sale de `python scripts/windows/o2_f11.py`; pasos en `docs/plans/windows_o2_f11.md` (skill `mac-to-windows`).
+  - Estado (2026-12-29): zip de Windows revisado y correcto (velas al 2026-12-29, sin filas perdidas; X2 al 2026-12-28 en los 8 activos, la copia del Mac estaba vieja), **sin instalar** porque corría un loop con AMZN. Falta, sin loop corriendo: copiar `resources/windows/windows_o2_f11_20261228_2208.zip` a la raíz como `windows_o2_f11.zip`, `python scripts/windows/o2_f11.py instalar`, `python scripts/X5V5_x2_historia.py BTCUSD` y `python scripts/cobertura_datos.py` sin marcas.
 - [ ] [NW] **[X5V5-O6] X2 guarda `hash` pegado y `supply_ratio` vacío en ETHUSD** (2026-12-28, salió de X5V5-O1): en `x2_history.json` el `hash` de BTCUSD y ETHUSD tiene un solo valor desde el 2026-06-25 (campo `netHashesPerSecond` de Yahoo) y el `supply_ratio` de ETHUSD está siempre vacío. Se verifica: tras el arreglo, `hash` cambia de un día a otro. (I:4 C:2 H:3 → 1.73)
   - Claude: cambiar la fuente de `hash` en `scripts/X2_fundamentals.py` y decidir qué hacer con el `supply_ratio` de ETHUSD.
   - Mauricio: `git pull` en Windows y mirar el historial tras un par de días.
@@ -78,10 +79,11 @@
 
 **En espera de datos de Windows (2026-12-23, Mauricio: "déjalo como último to do por ahora")**
 
-- [ ] **[X5V5-F11] Registrar los horarios de mercado de cada activo desde X0** (Mauricio, 2026-12-23: "buscar métodos para entender los horarios de cada activo que agregue", con `market_status.py` dentro de X0 y JSONs): cada ciclo de X0 (una hora) agrega una foto del estado del mercado a `resources/x0/horarios/{VALOR}.jsonl` (hora UTC y de Nueva York, offset del servidor, estado, `trade_mode`, edad del último tick, próximo cambio) y `scripts/horarios_mercado.py base` saca el horario real de cada activo desde las velas H1 de `Data/`. Se verifica: en Windows, tras unos ciclos de X0, hay una línea por ciclo por activo; y la línea base calza con lo que X0 observa. (I:5 C:2 H:6 → 2.74) [dep: X5V5-F9]
+- [ ] **[X5V5-F11] (RETOMAR DESDE EL 2027-01-04) Registrar los horarios de mercado de cada activo desde X0** (Mauricio, 2026-12-23: "buscar métodos para entender los horarios de cada activo que agregue", con `market_status.py` dentro de X0 y JSONs): cada ciclo de X0 (una hora) agrega una foto del estado del mercado a `resources/x0/horarios/{VALOR}.jsonl` (hora UTC y de Nueva York, offset del servidor, estado, `trade_mode`, edad del último tick, próximo cambio) y `scripts/horarios_mercado.py base` saca el horario real de cada activo desde las velas H1 de `Data/`. Se verifica: en Windows, tras unos ciclos de X0, hay una línea por ciclo por activo; y la línea base calza con lo que X0 observa. (I:5 C:2 H:6 → 2.74) [dep: X5V5-F9]
   - Claude: hecho (2026-12-23): `scripts/horarios_mercado.py`, enganchado en `_ciclo_activo` de X0 bajo `mt5_lock` y con su prueba (`tests/test_horarios_mercado.py`, 5). Falta leer los JSONs cuando haya días de datos: contrastar `estado` y `edad_tick_s` con la línea base, y decidir si `market_status.py` necesita un horario propio por activo (ver Estado).
   - Mauricio: (en curso desde 2026-12-23, lo está corriendo) en Windows, `git pull --ff-only`, reiniciar X0 y dejarlo correr varios días (incluido un fin de semana y, si se puede, un feriado de EE.UU.); copiar o subir `resources/x0/horarios/` cuando quieras que lo analice.
   - Skills: egm: no aplica. firecrawl: calendario de feriados y cierres anticipados de NYSE/Nasdaq y horarios de extensión del bróker, para comparar con lo observado.
+  - Estado (2026-12-29): las fotos parten recién ahora (Windows estaba en código del 2026-12-21 y no tenía el registro). X0 reiniciado; dejarlo corriendo hasta el 2027-01-04 y ese día correr en Windows `python scripts/windows/o2_f11.py` (pasos en `docs/plans/windows_o2_f11.md`) y traer el zip.
   - Estado (2026-12-23): línea base sacada en el Mac (`resources/x0/horarios/linea_base.json`). Desde el 2026-11-17, en hora de Nueva York y un martes: TSLA y NVDA/AMZN/MSFT con velas de 6 a 16 h (más de noche algunos días desde el 2026-12-07); GOOGL de 9 a 16 h; ANT de 4 a 20 h casi todos los días. Con esto `market_status.py` (pre-market de 4:00 a 9:30 para todas) no calza con GOOGL ni con ANT. Que haya vela no prueba que se pueda operar: la corrida de Windows lo dice (`estado`, `trade_mode`, `edad_tick_s`).
 
 ### Otros
@@ -208,6 +210,9 @@ Todo lo que hoy no es el foco; se avanza cuando lo pida Mauricio. Ojo: la demo d
 
 #### Backlog
 
+- [ ] **X0: reintentar cuando Windows niega el acceso a un archivo** (2026-12-29, salió de X5V5-F11): `errores.log` tiene `WinError 5` sueltos desde septiembre al guardar H1, M1 y ticks y al correr X2 (en ticks, una vez: BTCUSD el 2026-12-22), probablemente porque OneDrive tiene tomado el archivo; el ciclo sigue y se recupera. Se verifica: tras una semana no aparece en `errores.log`. (I:3 C:2 H:3 → 1.50)
+  - Claude: reintentar el reemplazo en `_guardar_parquet_atomico` de `scripts/X0_data_supports.py`, con su prueba.
+  - Mauricio: `git pull --ff-only` y reiniciar X0; opcional, sacar la carpeta del repo de OneDrive.
 - [ ] Evaluar compatibilidad de librería MT5 en macOS — si se resuelve, simplifica mucho el flujo Mac↔Windows. (I:6 C:3 H:5 → 1.83)
   - Claude: investigar si existe soporte oficial o no oficial de `MetaTrader5` para macOS.
   - Mauricico: decidir si vale la pena migrar el flujo si se confirma compatibilidad.
