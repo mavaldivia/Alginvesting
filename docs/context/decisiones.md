@@ -2020,3 +2020,10 @@ Con el orden ya fijado (primero se retiran las repetidas y después se eligen la
 - **Cómo.** Los SVG están en `X5/v5/monitor/logos/{ACTIVO}.svg` y la página los carga de ahí, sin internet. Seis salen de Simple Icons (CC0) con el color de su marca, Microsoft son sus cuatro cuadrados pintados con los colores de la marca y Google es la G a color de svgl. Si falta un logo la franja muestra el ticker. `tests/test_x5v5_monitor.py` revisa que `ANILLO` y `VALORES` de `config.py` sean el mismo conjunto y que cada activo tenga su SVG válido.
 - **Descartado.** Bajar los logos de internet en cada apertura (la página debe andar sin conexión) y mantener los colores de la insignia anterior (el logo ya trae el de su marca).
 - **Nota.** Las marcas son de sus dueños; se usan solo en esta página local, que no se publica.
+
+## 2026-12-29 — Ejecución en Windows con la mejor hipótesis de X5 v5 (`[X5V5-W1]` a `[X5V5-W3]`)
+
+- X0 tendrá un modo sin búsqueda de soportes, con 1 hora de pausa entre vueltas.
+- X1 tendrá un modo que opera con la mejor hipótesis por activo, para los 8, partiendo las pruebas en BTCUSD. La hipótesis viaja por git (`resources/` está fuera).
+- El modo nuevo reemplaza la demo actual (`[X5V4-P5]`) cuando esté probado. Se descartó probar primero sin órdenes y usar otra cuenta demo.
+- Cada activo calcula sus reglas con el saldo real completo. Se descartó una cuenta virtual de 3.000 USD por activo y repartir el saldo.

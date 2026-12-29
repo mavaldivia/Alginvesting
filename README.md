@@ -337,6 +337,7 @@ python scripts/X2_fundamentals.py --forzar
 
 ## Changelog
 
+- **2026-12-29** — docs(tracking): planificar modos de Windows (W1 a W3) y cerrar C17
 - **2026-12-29** — feat(x5-v5): logos reales de los activos en el monitor de los loops y cierre de C13
 - **2026-12-29** — feat(x5-v5): monitor visual de los loops (C13), enganchado a /ejecutar_loops, con umbrales de sin señal medidos
 - **2026-12-29** — docs(tracking): monitor visual de los loops (C13) como primer TO DO y registro de la sesión de TSLA H045

@@ -3799,3 +3799,12 @@ Claude: Explicó que el monitor parte solo con la skill. En el ciclo de prueba f
 Claude: Cambió las insignias por logos reales en `X5/v5/monitor/logos/` (SVG guardados en local: Simple Icons con el color de cada marca, Microsoft en sus cuatro colores y la G de Google de svgl; ANT es Anthropic), con ticker de respaldo si falta uno. Sumó dos pruebas (27 en total) que revisan que `ANILLO` y `VALORES` coincidan y que el servidor entregue el SVG, y dejó anotado en el diseño y en `decisiones.md` que esto reemplaza lo decidido antes.
 Claude: Al guardar cerró C13 en `done.md` (Mauricio vio la página en una corrida real y la aceptó) y separó C17: ver girar el cilindro en una corrida real sin activo, que con un solo activo no se pudo probar. C14, C15 y C16 siguen como ítems propios.
 (Cierre: 2026-12-29 13:25)
+
+## SECCIÓN 477
+Mauricio: pidió planificar en el main dos modos nuevos: X0 solo datos (velas, ticks, X2, X3, sin soportes) con pausa, y X1 operando con la mejor hipótesis de X5 v5, actualizada en Windows con push y pull.
+Claude: vio que `X0 --opcion 0` repite sin pausa y que la mejor hipótesis vive en `resources/` (fuera de git), y preguntó pausa, activos, cuenta y capital.
+Mauricio: 1 hora de pausa; los 8 activos partiendo por BTCUSD; reemplaza la demo actual; cada activo calcula con el saldo real completo.
+Claude: anotó `[X5V5-W1]` (modo solo datos), `[X5V5-W2]` (exportar la mejor hipótesis) y `[X5V5-W3]` (modo nuevo de X1) al inicio de X5_V5, y las decisiones en `decisiones.md`. Avisó que se corta la comparación de la demo y que el riesgo conjunto puede ser varias veces el probado.
+Mauricio: confirmó que el cilindro del monitor gira perfectamente.
+Claude: cerró `[X5V5-C17]` y lo pasó a `done.md`.
+(Cierre: 2026-12-29 20:45)
