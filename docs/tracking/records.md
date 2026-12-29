@@ -3757,3 +3757,10 @@ Claude: eligió AMZN (42 hipótesis, la que menos tenía) y formuló H042: el ni
 Claude: H042 pasó a ser la mejor de AMZN: puntaje 10,178 contra 9,829 de H030 (48.069 USD contra 47.045; peor caída 52,0 % contra 54,2 %; confiabilidad 100 % con 334 semillas; 0 % quemadas). Ganadora con banda de 6 %, pérdida máxima de 85 USD, partida del 2022-12-20; la mejor pasó el techo de 14 de la plata real y la siguiente puede probar 26 o más. Panel actualizado en la versión 1798550754-98a0 y registrada; commit local de H042 hecho por el script, sin push. El loop quedó detenido tras ese ciclo; el aviso al celular no salió porque la terminal estaba activa.
 Claude: anotó el TO DO `[X5V5-R9]` (progreso de la corrida en una sola línea con tiempo restante en vivo, tipo tqdm, en `X5V5_correr.py:292`; score 1,22) en segunda posición, después de `[X5V5-O2]` y antes de `[X5V5-E1]`. No actualizó el párrafo "Orden de ejecución". Cambiar los scripts `X5V5_*` queda fuera del loop, por eso va aparte.
 (Cierre: 2026-12-29 10:26)
+
+## SECCIÓN 471
+Mauricio: con `/todos main` (X5_V5) eligió trabajar `[X5V5-O2]`, con el loop ya detenido.
+Claude: instaló los 19 archivos del zip de Windows y rehízo la historia de X2 de BTCUSD (al 2026-12-28). `cobertura_datos.py` sin marcas: velas al 2026-12-29, X2 al 2026-12-28 y los 26 indicadores de X3 calzan en los 8 activos. O2 quedó en `done.md`; las hipótesis anteriores corrieron con datos hasta el 2026-12-22.
+Mauricio: preguntó si esto era solo para BTC.
+Claude: no, velas, X2 y X3 quedaron al día en los 8; solo la historia de X2 métrica por métrica es de BTCUSD (`O3` a `O5` pendientes). Siguiente en la lista: `[X5V5-R9]`.
+(Cierre: 2026-12-29 10:28)

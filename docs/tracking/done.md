@@ -421,3 +421,13 @@
 ### X5V5 — X5V5_x2_historia.py
 
 - [x] **[X5V5-O1] Reconstruir la historia de X2 para BTCUSD, métrica por métrica** (2026-12-28): las 7 métricas desde 2022 en `S_t`, cada una con su antigüedad; calzan con el X2 real salvo `hash`, que no se puede contrastar. Falta solo la revisión `/egm lite`, opcional.
+
+### X5V5 — cobertura_datos.py
+
+- [x] **[X5V5-O2] X2 y X3 al día en el Mac, todos los activos** (2026-12-28, Mauricio): en el Mac X2 llega al 2026-11-19, las velas al 2026-12-22, ANT no tiene X2 y MSFT parte el 2026-10-16. X3 del loop se calcula desde las velas, así que queda al día con ellas. Se verifica: un comando muestra, por activo, la última fecha de velas, X2, historia de X2 y X3, y marca lo atrasado; después de traer los datos no marca nada. (I:6 C:3 H:7 → 2.16)
+  - Claude: ese comando de cobertura, con el contraste de los 26 indicadores de X3 contra un cálculo aparte; revisar por qué falta X2 de ANT y de MSFT antes de octubre.
+  - Mauricio: en Windows, con X0 corrido, copiar `Data/`, `Data_minuto/` y `resources/x2/` al Mac.
+  - Skills: egm: no aplica. firecrawl: no aplica.
+  - Estado (2026-12-28): parte de Claude hecha: `python scripts/cobertura_datos.py` (`tests/test_cobertura_datos.py`, 5); los 26 indicadores de X3 calzan en los 8 activos. X2 de MSFT parte el 2026-10-16 porque ese día entró al sistema, y ANT entró el 2026-12-21, después del último día de la copia de X2 del Mac (2026-11-19). Falta la copia desde Windows y que el comando no marque nada. La copia (junto con la de `[X5V5-F11]`) sale de `python scripts/windows/o2_f11.py`; pasos en `docs/plans/windows_o2_f11.md` (skill `mac-to-windows`).
+  - Estado (2026-12-29): zip de Windows revisado y correcto (velas al 2026-12-29, sin filas perdidas; X2 al 2026-12-28 en los 8 activos, la copia del Mac estaba vieja), **sin instalar** porque corría un loop con AMZN. Falta, sin loop corriendo: copiar `resources/windows/windows_o2_f11_20261228_2208.zip` a la raíz como `windows_o2_f11.zip`, `python scripts/windows/o2_f11.py instalar`, `python scripts/X5V5_x2_historia.py BTCUSD` y `python scripts/cobertura_datos.py` sin marcas.
+  - Cierre (2026-12-29): sin loop corriendo se instalaron los 19 archivos del zip y se rehízo la historia de X2 de BTCUSD (1854 días, al 2026-12-28). `cobertura_datos.py` no marca nada: velas al 2026-12-29, X2 al 2026-12-28 y los 26 indicadores de X3 calzan en los 8 activos.

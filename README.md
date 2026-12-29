@@ -333,6 +333,7 @@ python scripts/X2_fundamentals.py --forzar
 
 ## Changelog
 
+- **2026-12-29** — docs(tracking): cierra O2, velas, X2 y X3 al día en el Mac para los 8 activos
 - **2026-12-29** — docs(tracking): registro de la sesión de AMZN, H042 con nivel de riesgo 20 pasa a ser la mejor y R9 anotado
 - **2026-12-29** — docs(tracking): O2 como primer TO DO y registro de sesión
 - **2026-12-29** — docs(tracking): registro de sesión, estado de O2 y F11 y skill mac-to-windows en done
