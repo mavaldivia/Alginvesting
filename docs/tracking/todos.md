@@ -188,6 +188,11 @@ Todo lo que hoy no es el foco; se avanza cuando lo pida Mauricio. Ojo: la demo d
 
 #### X1 — Robustez y estabilidad
 
+- [ ] **X1: confirmar en Windows que las acciones conservan sus OE con el mercado cerrado**: probar el arreglo del 2026-12-28 con los activos de hoy. Cubre solo a los activos que el bróker ya rechazó en ese cierre: si no hubo ningún intento (X1 recién partido, o sin O0 por poner), `liberar_orden_lejana` todavía puede cancelar sus OE fuera de la sesión regular. Además, un activo que X1 parte viendo cerrado no recibe OE hasta que abra. (I:7 C:2 H:4 → 2.65)
+  - Claude: revisar la consola y `cambios_{VALOR}.jsonl`; si aún se pierden OE, sumar el horario de sesión de `market_status.py` como segundo filtro.
+  - Mauricio: en Windows, actualizar el repo, reiniciar X1 y entregar el zip después de al menos un cierre de acciones.
+  - Skills: egm: no aporta. firecrawl: horarios y retcode 10044 del bróker, si se repite.
+
 #### X4 — X4_backtester.py
 
 > Plan de implementación: [`docs/plans/x4_plan.md`](../plans/x4_plan.md)

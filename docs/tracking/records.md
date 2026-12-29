@@ -3714,3 +3714,8 @@ Claude: X3 sí (se calcula desde las velas, hasta el 2026-12-22); en el Mac X2 l
 Mauricio: pidió TO DOs para dejar X2 y X3 al día por tipo de activo, qué es el `hash` pegado y pasar ese ítem a X5_V5.
 Claude: anotó `[X5V5-O2]` (al día en el Mac), `O3` (ETHUSD), `O4` (acciones), `O5` (ANT) y `O6` (`hash` pegado).
 (Cierre: 2026-12-28 20:26)
+
+## SECCIÓN 465
+Mauricio: preguntó, como TO DO de X1, por qué todos los mercados cerrados están sin OE, y pidió revisarlo.
+Claude: en las consolas de la demo (15 y 16 de diciembre) `liberar_orden_lejana` canceló 238 OE de TSLA, ya rechazada con `session closed`, para hacer espacio bajo el límite de órdenes de la cuenta. Ahora excluye a los activos marcados como cerrados; prueba nueva y 43 pruebas de X1 OK. Cerrado en `done.md`; quedó un ítem nuevo en X1 para confirmarlo en Windows (incluye el caso sin rechazo previo).
+(Cierre: 2026-12-28 22:03)

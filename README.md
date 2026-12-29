@@ -333,6 +333,7 @@ python scripts/X2_fundamentals.py --forzar
 
 ## Changelog
 
+- **2026-12-28** — fix(x1): el límite de órdenes ya no cancela OE de activos con la sesión cerrada
 - **2026-12-28** — feat(x5-v5): leyenda de hipótesis en columna a la derecha de cada gráfico del panel
 - **2026-12-28** — docs(x5-v5): cierre de F15, factor_B se queda con tope 1
 - **2026-12-28** — feat(x5-v5): SEG_BACKTESTING medido de nuevo con el simulador de R6; caben 1.392 corridas en BTCUSD y 1.224 en ETHUSD (R7)

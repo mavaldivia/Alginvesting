@@ -438,7 +438,8 @@ def liberar_orden_lejana(dic_bloqueados: dict, distancia_nueva: float):
     es la más lejana, no se toca nada y la nueva se queda en O0 (`oe_a_liberar`).
     Marca el precio cancelado como temporalmente bloqueado.
 
-    Los activos con mercado cerrado quedan excluidos: su último precio (bid) queda
+    Los activos con mercado cerrado (sin ticks frescos, o que ya rechazaron una orden con
+    `session closed`) quedan excluidos: su último precio (bid) queda
     stale desde el cierre, así que la distancia calculada no refleja el precio real
     y puede aparentar ser la "más lejana" solo por el tiempo transcurrido sin ticks
     (ej. una acción recién cerrada) — cancelaría una OE que no debería tocarse hasta
@@ -453,7 +454,9 @@ def liberar_orden_lejana(dic_bloqueados: dict, distancia_nueva: float):
     for orden in candidatas:
         if orden.symbol not in LOTAJES:
             continue
-        if not mercado_abierto(orden.symbol):
+        # Fuera de la sesión pueden seguir llegando ticks (mercado_abierto True) y el bróker deja cancelar pero no
+        # volver a poner: sin este segundo filtro el activo amanece sin OE (demo TSLA, diciembre 2026).
+        if not mercado_abierto(orden.symbol) or _mercado_cerrado_notificado.get(orden.symbol):
             continue
         try:
             P0 = obtener_precio_actual(orden.symbol, modo='B')
