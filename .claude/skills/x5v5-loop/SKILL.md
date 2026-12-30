@@ -5,7 +5,7 @@ description: Loop autónomo de X5 v5 para un activo (por defecto BTCUSD). Cada i
 
 # x5v5-loop
 
-Una sesión por activo. Argumentos: `[ACTIVO] [N]`. `ACTIVO` por defecto `BTCUSD`; `N` es cuántas iteraciones hacer antes de parar (sin `N`, sigue hasta que Mauricio diga que pares o haya un error sin resolver). Solo simulación: no envía órdenes ni toca X0/X1.
+Una sola sesión de loops a la vez. Argumentos: `[ACTIVO] [N]`. `ACTIVO` por defecto `BTCUSD`; `N` es cuántas iteraciones hacer antes de parar (sin `N`, sigue hasta que Mauricio diga que pares o haya un error sin resolver). Solo simulación: no envía órdenes ni toca X0/X1.
 
 Diseño completo en `docs/plans/x5v5_plan.md` (apartados 5, 7, 9, 11 y 15). Esta skill es solo el procedimiento.
 
@@ -22,6 +22,10 @@ Python siempre con `/opt/anaconda3/envs/revenAI/bin/python` y `caffeinate -i` de
 - No tocar otro activo, `X0`, `X1`, `config.py` ni los scripts `X5V5_*`. Si algo del código parece mal, pararlo y avisar a Mauricio.
 - Nunca hacer push, y no hacer commit a mano. El único commit del loop lo hace `X5V5_iteracion.py` cuando hay un aviso para el celular (Mauricio lo pidió el 2026-12-20): local, solo `H*.py` y `sellos.json` del activo. Lo demás que cambie en el repo lo guarda Mauricio con `/guardar`.
 - Una pregunta de Mauricio mientras corre se responde corta y el loop sigue. Solo una instrucción explícita ("pausa", "para", "cambia a ...") lo frena o lo reorienta, y lo que se haga por eso se anota como lección o en el resumen.
+
+## Una sola sesión
+
+Antes de la primera iteración: `/opt/anaconda3/envs/revenAI/bin/python scripts/X5V5_candado.py tomar --skill x5v5-loop --activo ACTIVO`. Si sale con error, hay otra sesión de loops o un backtesting corriendo (`[X5V5-C14]`): no partas, di el motivo y termina. Al terminar o parar, por cualquier motivo: `X5V5_candado.py soltar`. Cuando lo llama `ejecutar_loops`, el candado ya está tomado y esta sección se salta.
 
 ## Una iteración
 

@@ -2036,3 +2036,8 @@ Con el orden ya fijado (primero se retiran las repetidas y después se eligen la
 - Al partir o reiniciar se recorre la historia con el motor. Se descartó guardar y restaurar el estado: varias mejores tienen memoria interna y se perdía.
 - Activos fuera de `--activos`: cancelan sus OE y se cuidan sus OA con `config.py`. Se descartó dejarlos con soportes de X0, que en `--solo-datos` no se actualizan.
 - La prueba en Windows parte con los 8 activos (Mauricio, 2026-12-29). Se descartó partir solo con BTCUSD; `--activos` queda para acotar.
+
+## 2026-12-29 — `[X5V5-C14]`: cómo se sabe que hay otra sesión de loops
+
+- El candado es del proceso `claude` de la sesión (pid y hora de inicio): si la sesión se cortó, el proceso no existe y no frena. Se descartó un latido: formular puede pasar más de una hora sin dar señal.
+- Además frena un `X5V5_iteracion.py` o `X5V5_correr.py` corriendo fuera de la sesión (cubre sesiones que partieron sin candado y corridas a mano).

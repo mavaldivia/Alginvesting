@@ -3816,3 +3816,11 @@ Claude: varias mejores guardan memoria interna, así que X1 recorre la historia 
 Mauricio: preguntó por qué `--activos BTCUSD` si lo quiere con todos; después pidió solo el md del paso a paso por correo.
 Claude: el argumento es opcional; el paso a paso parte ahora con los 8 activos.
 (Cierre: 2026-12-29 21:36)
+
+## SECCIÓN 479
+Mauricio: pidió los próximos ítems de X5_V5, preguntó qué eran C14 y C15 y mandó hacer los dos.
+Claude: C14 cerrado: candado para una sola sesión de loops (scripts/X5V5_candado.py), atado al proceso de Claude y que además frena si hay un backtesting fuera de la sesión. No se probó con dos sesiones reales usando el candado; falta la pasada de egm.
+Claude: C15: scripts/X5V5_proximo.py con la regla de qué activo sigue, usada por el PRÓXIMO del monitor. Avisó que ETHUSD H047 (otra sesión) iba lento y no cabría en las 2 horas.
+Mauricio: aprobó la regla de desempate.
+Claude: el paso 0 de ejecutar_loops ahora llama al script y C15 quedó cerrado. 41 pruebas de candado, próximo y monitor pasaron.
+(Cierre: 2026-12-29 22:32)

@@ -413,3 +413,10 @@ def test_el_servidor_se_apaga_solo_sin_cambios(rutas):
         if p.poll() is None:
             p.kill()
             p.wait()
+
+
+def test_proximo_con_activo_fijo_es_ese(rutas):
+    mon._escribir(rutas.vivo, '{"fase": "iniciando", "activo_fijo": "TSLA"}')
+    mon.anotar(rutas, T0, activo='TSLA')
+    assert mon.anotar(rutas, T0, hipotesis='H001')['proximo'] == 'TSLA'
+    assert mon.anotar(rutas, T0, fin_ciclo=True)['proximo'] == 'TSLA'

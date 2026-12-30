@@ -36,6 +36,7 @@ from pathlib import Path
 from typing import NamedTuple, Optional
 
 import config as gc
+import X5V5_proximo
 
 PAGINA = gc.BASE_DIR / 'X5' / 'v5' / 'monitor'
 PUERTO = 8765                   # provisorio (`docs/plans/x5v5_monitor.md`, decisiones abiertas)
@@ -59,6 +60,7 @@ ESPERA_ARRANQUE_S = 5.0
 class Rutas:
     def __init__(self, destino=None, pagina=None):
         self.destino = Path(destino) if destino else gc.CARPETA_X5_V5
+        self.hipotesis = self.destino / 'hipotesis' if destino else gc.CARPETA_X5_V5_HIPOTESIS   # las pruebas no leen las reales
         self.pagina = Path(pagina) if pagina else PAGINA
         self.log = self.destino / 'progreso.log'
         self.vivo = self.destino / 'loop_vivo.json'
@@ -190,6 +192,17 @@ def leer_vivo(ruta: Path):
     return d if isinstance(d, dict) else False
 
 
+def _proximo(rutas: Rutas, d: dict, en_curso=None):
+    """El activo fijo de `/ejecutar_loops ACTIVO` o el que dice la regla (`[X5V5-C15]`); None deja "por definir"."""
+    if d.get('activo_fijo'):
+        return d['activo_fijo']
+    try:
+        return X5V5_proximo.proximo(en_curso, rutas.hipotesis, rutas.destino)
+    except Exception as e:          # sin predicción el monitor sigue igual
+        print(f'monitor: no pude ver el próximo activo ({type(e).__name__}: {e})', file=sys.stderr)
+        return None
+
+
 def anotar(rutas: Rutas, ahora: datetime, activo=None, hipotesis=None, estimado_s=None, proximo=None, fin_ciclo=False,
            n_ciclos=None) -> dict:
     """Mezcla lo recibido con lo que ya había en `loop_vivo.json` (conserva las claves que no conoce).
@@ -207,10 +220,9 @@ def anotar(rutas: Rutas, ahora: datetime, activo=None, hipotesis=None, estimado_
             d.pop('estimado_s', None)
         else:
             d['estimado_s'] = int(estimado_s)
-        if proximo is not None:
-            d['proximo'] = proximo
+        d['proximo'] = proximo or _proximo(rutas, d, en_curso=d.get('activo'))
     elif fin_ciclo:
-        d.update(fase='ciclo_listo', inicio_fase=_iso(ahora))
+        d.update(fase='ciclo_listo', inicio_fase=_iso(ahora), proximo=_proximo(rutas, d))
     else:
         raise ValueError('anotar necesita --activo, --hipotesis o --fin-ciclo')
     if n_ciclos is not None:
@@ -422,13 +434,15 @@ def _es_monitor(pid: int) -> bool:
 
 
 def iniciar(rutas: Rutas, puerto: int = PUERTO, n_ciclos=None, abrir=webbrowser.open, ahora=None,
-            espera_s: float = ESPERA_ARRANQUE_S) -> str:
+            espera_s: float = ESPERA_ARRANQUE_S, activo_fijo=None) -> str:
     """Deja `loop_vivo.json` en `iniciando` (el estado de una sesión anterior ya no vale), levanta el servidor si hace falta y
     abre la página. Si ya hay uno que responde con la firma, solo abre la página."""
     ahora = ahora or _ahora()
     d = {'version': VERSION_VIVO, 'fase': 'iniciando', 'inicio_fase': _iso(ahora)}
     if n_ciclos is not None:
         d['n_ciclos'] = int(n_ciclos)
+    if activo_fijo:
+        d['activo_fijo'] = activo_fijo
     _escribir(rutas.vivo, json.dumps(d, ensure_ascii=False, indent=2) + '\n')
 
     info = _leer_pid(rutas)
@@ -494,6 +508,7 @@ def _main(argv=None) -> int:
     p = sub.add_parser('iniciar')
     comun(p, True)
     p.add_argument('--n-ciclos', type=int, default=None)
+    p.add_argument('--activo-fijo', default=None)
     p.add_argument('--puerto', type=int, default=PUERTO)
     p.add_argument('--sin-navegador', action='store_true')
     p = sub.add_parser('anotar')
@@ -523,7 +538,8 @@ def _main(argv=None) -> int:
         return servir(rutas, a.puerto, a.apagado_s)
     try:
         if a.cmd == 'iniciar':
-            print(iniciar(rutas, a.puerto, a.n_ciclos, abrir=(lambda url: None) if a.sin_navegador else webbrowser.open))
+            print(iniciar(rutas, a.puerto, a.n_ciclos, abrir=(lambda url: None) if a.sin_navegador else webbrowser.open,
+                          activo_fijo=a.activo_fijo))
         elif a.cmd == 'anotar':
             d = anotar(rutas, _ahora(), a.activo, a.hipotesis, a.estimado_s, a.proximo, a.fin_ciclo)
             print(f"loop_vivo: ciclo {d.get('ciclo')} {d.get('activo')} {d.get('fase')}")
