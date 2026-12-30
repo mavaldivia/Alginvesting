@@ -1,20 +1,20 @@
 {
   "activo": "TSLA",
-  "hipotesis": "H050",
-  "archivo": "X5/v5/hipotesis/TSLA/H050.py",
-  "huella": "a00b3aebcdec3a9d",
+  "hipotesis": "H051",
+  "archivo": "X5/v5/hipotesis/TSLA/H051.py",
+  "huella": "3b6bf4a10813f3ba",
   "combinacion": {
     "n": 250,
     "a": 27.5,
     "factor_b": 0.65,
     "perdida_max": 150.0,
     "delta_h": 24.0,
-    "d": "tb48_k80_m80_g40_p20@2022-11-08",
-    "semilla": 20
+    "d": "tb48_k80_m80_g45_p20_q65_l100_f60_a280_b270@2022-11-08",
+    "semilla": 8
   },
   "nivel_riesgo": 14,
   "inicio": "2022-01-03",
   "criterio": 4,
-  "puntaje": 30.15500684265095,
+  "puntaje": 34.066471583912,
   "datos_hasta": "2026-12-29 00:00:00"
 }
