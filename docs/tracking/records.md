@@ -3808,3 +3808,11 @@ Claude: anotó `[X5V5-W1]` (modo solo datos), `[X5V5-W2]` (exportar la mejor hip
 Mauricio: confirmó que el cilindro del monitor gira perfectamente.
 Claude: cerró `[X5V5-C17]` y lo pasó a `done.md`.
 (Cierre: 2026-12-29 20:45)
+
+## SECCIÓN 478
+Mauricio: con `/todos main` pidió trabajar W1, W2 y W3, con un md resumen y el paso a paso para Windows (`/mac-to-windows`); pidió un TO DO para la prueba en Windows con la ruta del md.
+Claude: implementó `X0 --solo-datos`, `X5V5_exportar.py` con `X5/v5/mejores/` y `X1 --hipotesis` (diseño aprobado; velas recientes desde MT5 y cambio de mejor sin reiniciar). Con MT5 simulado las 8 mejores deciden lo mismo que el backtesting; 938 pruebas pasan. Contra MT5 real no se ha probado (`[X5V5-W4]`).
+Claude: varias mejores guardan memoria interna, así que X1 recorre la historia con el motor al partir.
+Mauricio: preguntó por qué `--activos BTCUSD` si lo quiere con todos; después pidió solo el md del paso a paso por correo.
+Claude: el argumento es opcional; el paso a paso parte ahora con los 8 activos.
+(Cierre: 2026-12-29 21:36)

@@ -15,10 +15,16 @@ Por cada ciclo y activo, con el mercado abierto:
   E) Registra las OE que el bróker eliminó por su cuenta (ej. '[session closed]')
   F) Elimina las OE de activos que no están en VALORES (OE > O0), antes del loop por activo
 
+Con `--hipotesis` (`[X5V5-W3]`) los soportes, A, B, la pérdida máxima y el tope de OA de cada activo salen de su mejor
+hipótesis de X5 v5 (`X1_hipotesis.py`) y no de X0 ni de `config.py`; los datos los deja `X0 --solo-datos`. Con
+`--activos BTCUSD ...` solo esos operan así y los demás cancelan sus OE (sus OA se siguen cuidando).
+
 Uso:
     python X1_trading.py
+    python X1_trading.py --hipotesis [--activos BTCUSD]
 """
 
+import argparse
 import datetime
 import json
 import math
@@ -52,7 +58,7 @@ from config import (
     X1_ELIMINADAS_BROKER_VENTANA_H,
     soporte_de_orden as _soporte_de_orden,
 )
-from reglas_ordenes import cupo_oa, distancia_usd, oe_a_liberar
+from reglas_ordenes import cupo_oa, distancia_usd, oe_a_liberar, pausa_por_stop
 
 
 def _fmt_valor(valor: str) -> str:
@@ -639,7 +645,7 @@ def _registrar_cambio(valor: str, lista_N: list, lista_OA_antes: list, cambio: d
         def _o0(oe, oa):
             return sorted(set(lista_N) - set(oe) - set(oa))
 
-        json_x0 = CARPETA_N_PROD / f'{valor}_{n_sizes[valor]}.json'
+        json_x0 = CARPETA_N_PROD / f'{valor}_{n_sizes[valor]}.json'   # no existe en el modo `--hipotesis`
         ahora = time.time()
         evento = {
             'ts': datetime.datetime.now().isoformat(timespec='seconds'),
@@ -648,7 +654,8 @@ def _registrar_cambio(valor: str, lista_N: list, lista_OA_antes: list, cambio: d
             'spread': round(tick.ask - tick.bid, 4),
             'tick_ts_servidor': tick.time,
             'mercado_abierto': mercado_abierto(valor),
-            'x0_json_mtime': datetime.datetime.fromtimestamp(json_x0.stat().st_mtime).isoformat(timespec='seconds'),
+            'x0_json_mtime': (datetime.datetime.fromtimestamp(json_x0.stat().st_mtime).isoformat(timespec='seconds')
+                              if json_x0.exists() else None),
             'umbral': cambio['umbral'],
             'lista_N': sorted(lista_N),
             'entrantes': cambio['entrantes'],
@@ -968,7 +975,10 @@ def eliminar_oe_fuera_de_valores():
 
 def cupo_de_valor(valor: str) -> int | None:
     """Tope de OA del activo con el valor actual de la cuenta (`equity`); None si el tope está apagado."""
-    fraccion = tope_oa_fraccion(valor)
+    return cupo_de_fraccion(valor, tope_oa_fraccion(valor), PERDIDA_MAX[valor])
+
+
+def cupo_de_fraccion(valor: str, fraccion: float | None, perdida_max: float) -> int | None:
     if fraccion is None:
         return None
     cuenta = mt5.account_info()
@@ -978,7 +988,7 @@ def cupo_de_valor(valor: str) -> int | None:
     # cancelaría todas las OE. Es lectura mala, no cuenta en cero; el activo se salta este ciclo.
     if cuenta.equity <= 0:
         raise RuntimeError(f'MT5 retornó equity {cuenta.equity}: cuenta sin sincronizar')
-    return cupo_oa(fraccion, cuenta.equity, PERDIDA_MAX[valor], LOTAJES[valor], MIN_LOTAJES[valor])
+    return cupo_oa(fraccion, cuenta.equity, perdida_max, LOTAJES[valor], MIN_LOTAJES[valor])
 
 
 def imprimir_estado_tope(valores: list):
@@ -1130,7 +1140,7 @@ def controlar_perdida_max(actual_OA: list, valor: str, perdida_max: float):
             cerrar_posicion(orden, valor)
 
 
-def informacion(valores: list, n_sizes: dict, a: dict):
+def informacion(valores: list, n_sizes: dict, a: dict, listas: dict = None):
     """
     Por activo, cuánto falta que P0 se mueva para que:
     A) la OE pendiente más cercana se ejecute (pase a OA) — requiere que P0 baje.
@@ -1149,8 +1159,7 @@ def informacion(valores: list, n_sizes: dict, a: dict):
     datos = {}
     for valor in valores:
         try:
-            N = n_sizes[valor]
-            lista_N = leer_lista_N(valor, N)
+            lista_N = listas[valor] if listas is not None else leer_lista_N(valor, n_sizes[valor])
         except FileNotFoundError:
             # Mismo criterio que el loop principal: activo sin JSON de soportes
             # todavía (recién agregado o config.py desincronizado) — se omite de
@@ -1217,6 +1226,14 @@ def informacion(valores: list, n_sizes: dict, a: dict):
 # ─── Loop principal ───────────────────────────────────────────────────────────
 
 if __name__ == '__main__':
+    parser = argparse.ArgumentParser(description='X1: trading')
+    parser.add_argument('--hipotesis', action='store_true', help='operar la mejor hipótesis de X5 v5 de cada activo')
+    parser.add_argument('--activos', nargs='+', choices=VALORES, default=None,
+                        help='con --hipotesis: solo estos activos (los demás cancelan sus OE)')
+    args = parser.parse_known_args()[0]
+    if args.activos and not args.hipotesis:
+        parser.error('--activos solo se usa con --hipotesis')
+
     if not mt5.initialize():
         sys.exit(f'MT5 initialize() falló: {mt5.last_error()}')
 
@@ -1234,8 +1251,14 @@ if __name__ == '__main__':
     # Si falta, X1 igual arranca (leer_lista_N reintenta y salta el activo por
     # ciclo), pero sin este aviso el desfase (config.py desincronizado con lo que
     # X0 ya generó) queda silencioso durante horas.
+    modo = None
+    if args.hipotesis:
+        import X1_hipotesis
+        modo = X1_hipotesis.Modo(mt5, args.activos or VALORES)
+    listas_vigentes, a_vigentes = {}, {}
+
     faltantes = [f'{valor}_{n_sizes[valor]}.json' for valor in VALORES
-                 if not (CARPETA_N_PROD / f'{valor}_{n_sizes[valor]}.json').exists()]
+                 if modo is None and not (CARPETA_N_PROD / f'{valor}_{n_sizes[valor]}.json').exists()]
     if faltantes:
         print(f'\n⚠ Faltan JSONs de soportes (config.py desincronizado con X0, '
               f'se saltarán cada ciclo): {", ".join(faltantes)}')
@@ -1280,7 +1303,7 @@ if __name__ == '__main__':
                     i += 1
                     time.sleep(TS)
                     continue
-                pausar_reemplazo_global = any(
+                pausar_reemplazo_global = modo is None and any(
                     p.sl != 0 and mercado_abierto(p.symbol)
                     and (p.price_current - p.sl) > OFFSET_TRAILING[p.symbol] / 2
                     for p in posiciones_todas
@@ -1296,33 +1319,52 @@ if __name__ == '__main__':
 
                 for valor in VALORES:
                     try:
-                        N = n_sizes[valor]
-                        lista_N = leer_lista_N(valor, N)
+                        if modo is None:
+                            N = n_sizes[valor]
+                            lista_N = leer_lista_N(valor, N)
 
                         lista_OA, lista_OE, actual_OA, actual_OE, dic_seguimiento = obtener_conjuntos_actuales(valor, dic_seguimiento, pos_info, valores_inicializados)
 
+                        if modo is None:
+                            a, b, perdida_max = A[valor], B[valor], PERDIDA_MAX[valor]
+                            puede_poner, pausado = True, pausar_reemplazo_global
+                        else:
+                            v = modo.vigente(valor, lista_OA, lista_OE, obtener_precio_actual(valor, modo='B'))
+                            lista_N, N = v.niveles, v.n
+                            listas_vigentes[valor], a_vigentes[valor] = lista_N, v.a
+                            a, b, perdida_max = v.a, v.b, v.perdida_max
+                            puede_poner = v.puede_poner
+                            # Por activo, como en el backtesting: el SL de otro activo no frena a este.
+                            pausado = any(pausa_por_stop(p.price_current, p.sl, b, MIN_LOTAJES[valor], UNITS[valor])
+                                          for p in actual_OA)
+
                         # A y B: solo si el mercado permite nuevas órdenes; si está cerrado,
                         # no eliminar las OE existentes porque no se pueden reponer.
-                        # Si hay un SL activo cerca de su máximo en el sistema
-                        # (pausar_reemplazo_global), solo se pausa el reemplazo total
-                        # (a) y la poda (c) para priorizar la revisión del trailing
-                        # stop. La promoción de O0 a OE por alcance de precio (b) sigue
-                        # activa: si el precio ya cruzó el margen, no debe esperar.
+                        # Si hay un SL activo cerca de su máximo (pausado), solo se pausa
+                        # el reemplazo total (a) y la poda (c) para priorizar la revisión
+                        # del trailing stop. La promoción de O0 a OE por alcance de precio
+                        # (b) sigue activa: si el precio ya cruzó el margen, no debe esperar.
                         if mercado_abierto(valor):
                             hay_salientes = any(_soporte_de_orden(o) not in lista_N for o in actual_OE)
-                            cupo = cupo_de_valor(valor)
-                            if cupo is not None and len(actual_OA) >= cupo:
+                            cupo = (cupo_de_valor(valor) if modo is None
+                                    else cupo_de_fraccion(valor, v.fraccion_tope, perdida_max))
+                            if modo is not None and v.cancelar_oe:
+                                for o in actual_OE:
+                                    _cancelar_orden(o, valor)
+                            elif cupo is not None and len(actual_OA) >= cupo:
                                 # Tope de OA: manda sobre el reemplazo y la promoción de O0 a OE, también en pausa.
                                 cancelar_ordenes_por_tope(actual_OE, valor, len(actual_OA), cupo)
+                            elif not puede_poner:
+                                pass   # sin datos al día o fuera de sesión: las OE quedan como están
                             elif hay_salientes:
                                 # Caso (a): el conjunto de soportes cambió — reemplazo total
-                                if not pausar_reemplazo_global:
+                                if not pausado:
                                     reemplazar_ordenes_espera(actual_OE, lista_OA, lista_N, valor, LOTAJES, dic_bloqueados)
                             else:
                                 # Caso (b): promoción normal de O0 a OE por margen
-                                crear_ordenes_espera(lista_OA, lista_OE, lista_N, valor, A[valor], LOTAJES, dic_bloqueados)
+                                crear_ordenes_espera(lista_OA, lista_OE, lista_N, valor, a, LOTAJES, dic_bloqueados)
                                 # Caso (c): poda por saturación, solo sin reemplazo en curso
-                                if not pausar_reemplazo_global:
+                                if not pausado:
                                     podar_ordenes_saturacion(actual_OE, valor, N)
 
                         # C: Trailing stop en posiciones abiertas
@@ -1333,13 +1375,13 @@ if __name__ == '__main__':
                         # antes de este cambio) y reemplazarían OE de todas formas hasta
                         # el próximo ciclo, aunque este SL recién haya quedado a distancia
                         # completa de su máximo.
-                        if trailing_stop(actual_OA, valor, A[valor], B[valor], dic_seguimiento) and not pausar_reemplazo_global:
+                        if trailing_stop(actual_OA, valor, a, b, dic_seguimiento) and modo is None and not pausar_reemplazo_global:
                             print('  SL activo más cerca de P_MAX que de P_SL → pausando reemplazo y poda de buy limits (foco en trailing stop)')
                             pausar_reemplazo_global = True
                             pausar_reemplazo_global_prev = True
 
                         # D: Cierre por pérdida máxima
-                        controlar_perdida_max(actual_OA, valor, PERDIDA_MAX[valor])
+                        controlar_perdida_max(actual_OA, valor, perdida_max)
 
                     except FileNotFoundError as e:
                         # Conjunto_N aún no generado por X0 (activo nuevo o config.py
@@ -1372,8 +1414,11 @@ if __name__ == '__main__':
                         detalle = ', '.join(f'{v}:{len(p)}' for v, p in dic_bloqueados.items() if p)
                         print(f'  Buy limits bloqueados temporalmente: {total_bloqueados} ({detalle})')
                     try:
-                        imprimir_estado_tope(VALORES)
-                        informacion(VALORES, n_sizes, A)
+                        if modo is None:
+                            imprimir_estado_tope(VALORES)
+                            informacion(VALORES, n_sizes, A)
+                        else:
+                            informacion(list(listas_vigentes), n_sizes, a_vigentes, listas_vigentes)
                     except Exception as e:
                         print(f'  [X1] Error en informacion: {e}')
                         _log_traceback(f'Error en informacion (iteración {i})')

@@ -1,0 +1,20 @@
+{
+  "activo": "BTCUSD",
+  "hipotesis": "H055",
+  "archivo": "X5/v5/hipotesis/BTCUSD/H055.py",
+  "huella": "5a479b5895b891c5",
+  "combinacion": {
+    "n": 70,
+    "a": 3.0,
+    "factor_b": 0.09,
+    "perdida_max": 350.0,
+    "delta_h": 120.0,
+    "d": "sube175",
+    "semilla": 0
+  },
+  "nivel_riesgo": 14,
+  "inicio": "2022-01-01",
+  "criterio": 4,
+  "puntaje": 3.164331045664055,
+  "datos_hasta": "2026-12-22 14:00:00"
+}

@@ -1,0 +1,20 @@
+{
+  "activo": "MSFT",
+  "hipotesis": "H043",
+  "archivo": "X5/v5/hipotesis/MSFT/H043.py",
+  "huella": "7e78cf8b8802c1d3",
+  "combinacion": {
+    "n": 150,
+    "a": 38.0,
+    "factor_b": 0.5,
+    "perdida_max": 100.0,
+    "delta_h": 312.0,
+    "d": "u65_n8_w70_q76_m6000@2022-09-20",
+    "semilla": 2
+  },
+  "nivel_riesgo": 14,
+  "inicio": "2022-01-03",
+  "criterio": 4,
+  "puntaje": 10.761722161988613,
+  "datos_hasta": "2026-12-29 00:00:00"
+}

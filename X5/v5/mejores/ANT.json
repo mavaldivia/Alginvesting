@@ -1,0 +1,20 @@
+{
+  "activo": "ANT",
+  "hipotesis": "H045",
+  "archivo": "X5/v5/hipotesis/ANT/H045.py",
+  "huella": "5e9483eb2d923f16",
+  "combinacion": {
+    "n": 250,
+    "a": 1.5,
+    "factor_b": 1.0,
+    "perdida_max": 2400.0,
+    "delta_h": 72.0,
+    "d": "H96_W30_A14_S0_Q90@2026-11-24",
+    "semilla": null
+  },
+  "nivel_riesgo": 14,
+  "inicio": "2026-11-17",
+  "criterio": 4,
+  "puntaje": 1.3937160916224869,
+  "datos_hasta": "2026-12-29 00:00:00"
+}

@@ -66,7 +66,8 @@ class MT5Simulado:
 
     def account_info(self):
         flotante = sum((self.precios[p['symbol']] - p['price_open']) * p['volume'] for p in self.posiciones.values())
-        return SimpleNamespace(equity=self.balance + sum(d.profit for d in self.deals.values()) + flotante)
+        saldo = self.balance + sum(d.profit for d in self.deals.values())
+        return SimpleNamespace(equity=saldo + flotante, balance=saldo)
 
     def symbol_info(self, valor):
         return SimpleNamespace(name=valor, visible=True, trade_mode=self.SYMBOL_TRADE_MODE_FULL)

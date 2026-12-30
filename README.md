@@ -129,6 +129,8 @@ scripts/
   X1_trading.py          # Loop de trading semi-automático
   X1_prueba_f5.py        # Prueba en Windows (cuenta demo, X1 detenido) del límite de órdenes de X1 (F5): llena la cuenta de OE de prueba hasta el rechazo del bróker, fuerza los dos casos de `crear_ordenes_espera` y borra todo; deja el informe en resources/x1/logs/prueba_f5_*.json; `--diagnostico` es una prueba corta de `liberar_orden_lejana`
   X1_demo.py             # Registro y entrega de la demo de X1 en Windows: `correr` corre X1_trading.py sin cambios, guarda la consola en resources/x1/logs/ y, con un hilo, anota equity y OA/cupo de cada activo cada minuto (`equity_demo.csv`) y arma solo el zip semanal con el veredicto de P5 (SUBIR/ESPERAR/BAJAR/TECHO, mirando cada activo con su cupo); `empaquetar` deja un zip con consola, logs, estado de MT5, configuración, chequeo de las 4 pruebas de P2 y resumen de P5
+  X1_hipotesis.py        # `X1 --hipotesis`: niveles, A, factor_B, pérdida máxima y tope desde la mejor hipótesis (X5/v5/mejores/)
+  X5V5_exportar.py       # Exporta la mejor hipótesis de cada activo a X5/v5/mejores/ (en git)
   X2_fundamentals.py     # Score fundamental por activo
   X3_technical_features.py  # Features técnicas incrementales por activo
   horarios_mercado.py    # Horarios de mercado por activo: X0 lo llama en cada ciclo y guarda una foto del estado en resources/x0/horarios/{VALOR}.jsonl; `base` saca el horario real de las velas H1
@@ -275,8 +277,14 @@ python scripts/X0_data_supports.py --backfill 2015-01-01
 # Solo ticks de VALORES_TICKS (Data_ticks/), y termina
 python scripts/X0_data_supports.py --ticks
 
+# Solo datos en vueltas, con 1 hora de pausa y sin buscar soportes
+python scripts/X0_data_supports.py --solo-datos
+
 # Ejecutar loop de trading
 python scripts/X1_trading.py
+
+# Operar la mejor hipótesis de X5 v5 de cada activo (sin probar contra MT5 real; paso a paso en docs/plans/windows_w1_w3.md)
+python scripts/X1_trading.py --hipotesis
 
 # Revisar los datos de un activo para X5 v5: corte y avisos (solo lee)
 python scripts/X5V5_activos.py revisar BTCUSD
@@ -337,6 +345,7 @@ python scripts/X2_fundamentals.py --forzar
 
 ## Changelog
 
+- **2026-12-29** — feat(x5-v5): operar en X1 la mejor hipótesis de cada activo y modo solo datos de X0
 - **2026-12-29** — docs(tracking): planificar modos de Windows (W1 a W3) y cerrar C17
 - **2026-12-29** — feat(x5-v5): logos reales de los activos en el monitor de los loops y cierre de C13
 - **2026-12-29** — feat(x5-v5): monitor visual de los loops (C13), enganchado a /ejecutar_loops, con umbrales de sin señal medidos

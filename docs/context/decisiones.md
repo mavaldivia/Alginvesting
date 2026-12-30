@@ -2027,3 +2027,12 @@ Con el orden ya fijado (primero se retiran las repetidas y después se eligen la
 - X1 tendrá un modo que opera con la mejor hipótesis por activo, para los 8, partiendo las pruebas en BTCUSD. La hipótesis viaja por git (`resources/` está fuera).
 - El modo nuevo reemplaza la demo actual (`[X5V4-P5]`) cuando esté probado. Se descartó probar primero sin órdenes y usar otra cuenta demo.
 - Cada activo calcula sus reglas con el saldo real completo. Se descartó una cuenta virtual de 3.000 USD por activo y repartir el saldo.
+
+## 2026-12-29 — `[X5V5-W1]` a `W3`: cómo opera X1 la mejor hipótesis
+
+- La última vela H1 se pide a MT5; la historia sale de `Data/`. Se descartó usar solo los archivos de X0 (hasta una hora de atraso).
+- Si la mejor cambia tras un `git pull`, X1 la toma sola, sin reiniciar. Se descartó esperar al reinicio.
+- Pausa por stop por activo (como el backtesting) y no global como la demo.
+- Al partir o reiniciar se recorre la historia con el motor. Se descartó guardar y restaurar el estado: varias mejores tienen memoria interna y se perdía.
+- Activos fuera de `--activos`: cancelan sus OE y se cuidan sus OA con `config.py`. Se descartó dejarlos con soportes de X0, que en `--solo-datos` no se actualizan.
+- La prueba en Windows parte con los 8 activos (Mauricio, 2026-12-29). Se descartó partir solo con BTCUSD; `--activos` queda para acotar.

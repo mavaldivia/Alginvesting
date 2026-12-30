@@ -154,6 +154,18 @@ def _panel(activo: str, destino: Path) -> list:
                      'Después: python scripts/X5V5_panel.py publicado --version <la que devuelva>']
 
 
+def _exportar(activo: str, destino: Path) -> list:
+    """Deja la mejor en `X5/v5/mejores/` para X1 (`[X5V5-W2]`). Solo con la carpeta de corridas de verdad; una falla se
+    informa y no corta el loop."""
+    if Path(destino) != Path(gc.CARPETA_X5_V5):
+        return []
+    try:
+        import X5V5_exportar as exp
+        return [f'Exportada la nueva mejor a X5/v5/mejores/{activo}.json.'] if exp.exportar(activo, destino) else []
+    except Exception as e:   # noqa: BLE001 -- el export no es parte de la iteración
+        return [f'No se pudo exportar la mejor de {activo}: {type(e).__name__}: {e}']
+
+
 def cerrar(activo: str, destino: Path = gc.CARPETA_X5_V5, carpeta_hipotesis: Path = gc.CARPETA_X5_V5_HIPOTESIS,
            procesos: int | None = None) -> Informe:
     t0 = time.time()
@@ -197,6 +209,7 @@ def cerrar(activo: str, destino: Path = gc.CARPETA_X5_V5, carpeta_hipotesis: Pat
     elif r.siguiente == 'formular':
         lineas.append(f'{activo}: nada abierto.')
     lineas += _panel(activo, destino)
+    lineas += _exportar(activo, destino)
     res = rs.armar(activo, destino, f'{r.siguiente} {r.hipotesis}')
     lineas += [f'AVISO [{a.tipo}]: {a.texto}' for a in res.avisos] or ['Avisos: ninguno.']
     lineas.append(f'Resumen: {Path(destino) / activo / rs.NOMBRE_RESUMEN}')
@@ -208,7 +221,8 @@ def guardar_en_git(activo: str, carpeta_hipotesis: Path = gc.CARPETA_X5_V5_HIPOT
     """Commit local de las hipótesis del activo que aún no están en git (`H*.py` y `sellos.json`), sin push. Solo esos
     archivos, por nombre: no entra nada más que haya en el índice. Una falla se informa y no corta el loop."""
     carpeta = Path(carpeta_hipotesis) / activo
-    archivos = [str(p) for p in sorted(carpeta.glob('H*.py')) + [carpeta / 'sellos.json'] if p.exists()]
+    mejor = Path(repo) / 'X5' / 'v5' / 'mejores' / f'{activo}.json'   # apunta a una de estas hipótesis: viajan juntas
+    archivos = [str(p) for p in sorted(carpeta.glob('H*.py')) + [carpeta / 'sellos.json', mejor] if p.exists()]
     git = lambda *a: subprocess.run(['git', '-C', str(repo), *a], capture_output=True, text=True)   # noqa: E731
     try:
         estado = git('status', '--porcelain', '--', *archivos)

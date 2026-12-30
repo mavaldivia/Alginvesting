@@ -10,6 +10,7 @@ Uso:
     python X0_data_supports.py               # opcion=2: ambas etapas
     python X0_data_supports.py --opcion 0    # solo descarga de datos
     python X0_data_supports.py --opcion 1    # solo búsqueda de soportes
+    python X0_data_supports.py --solo-datos  # datos en vueltas con pausa, sin soportes
     python X0_data_supports.py --ticks       # solo ticks, y termina
 """
 
@@ -62,7 +63,7 @@ from config import (
     M, M_COARSE, M_AFINADO, M_SALTO, LAMBDA, MAX_ITERS, MAX_CAMBIOS,
     T_UPDATE_O0, T_UPDATE_CICLO_X0,
     GRAFICAR_EXTREMOS, GRAFICAR_FO, GRAFICAR_SOPORTES, GRAFICAR_ZOOM,
-    n_sizes, n_sizes_ejecucion, N_MAX_MODELS, reiniciar_x0,
+    n_sizes, n_sizes_ejecucion, N_MAX_MODELS, reiniciar_x0, X0_PAUSA_SOLO_DATOS_MIN,
 )
 from X3_technical_features import actualizar_features as _x3_actualizar_features
 from X2_fundamentals import _CRYPTO
@@ -1748,6 +1749,63 @@ def _bloque_valor_N(valor: str, N: int, prep: dict, ordenes_activas: list,
     return r
 
 
+def _actualizar_datos(valor: str, n_list: list, carpeta_data: Path, carpeta_data_minuto: Path,
+                       carpeta_n_prod: Path, mt5_lock, verbose: bool, avisar):
+    """Velas H1 y M1, ticks, horario y features X3 de un activo. La usan el ciclo normal y `--solo-datos`."""
+    avisar('actualizando data (hora)')
+    with mt5_lock:
+        try:
+            descargar_datos([valor], carpeta_data, verbose=verbose)
+        except Exception as e:
+            _log_error(CARPETA_LOGS, f'Descarga H1 falló para {valor}, continuando', e)
+        fecha_inicial_dt = datetime.datetime.strptime(FECHA_INICIAL, '%Y-%m-%d')
+        try:
+            if detectar_falta_historico_inicial(carpeta_data, valor, fecha_inicial_dt):
+                console.print(f'\n⚠ {valor}: sin historia desde {FECHA_INICIAL} — '
+                              f'backfill automático inicial')
+                backfill_historico([valor], carpeta_data, fecha_inicial_dt)
+        except Exception as e:
+            _log_error(CARPETA_LOGS, f'Backfill inicial falló para {valor}, continuando', e)
+        if valor in _CRYPTO:
+            try:
+                gap = detectar_gap_bt_eth(carpeta_data, fecha_inicial_dt)
+                if gap is not None:
+                    console.print(f'\n⚠ Vacío detectado en BTC/ETH desde {gap} — '
+                                  f'backfill automático para todos los activos')
+                    backfill_historico(VALORES, carpeta_data, gap)
+            except Exception as e:
+                _log_error(CARPETA_LOGS, 'Detección/backfill de vacíos falló, continuando', e)
+        avisar('actualizando data (minuto)')
+        try:
+            descargar_datos_minuto([valor], carpeta_data_minuto, verbose=verbose)
+        except Exception as e:
+            _log_error(CARPETA_LOGS, f'Descarga M1 falló para {valor}, continuando', e)
+        if valor in VALORES_TICKS:
+            avisar('actualizando data (ticks)')
+            try:
+                descargar_datos_ticks([valor], CARPETA_DATA_TICKS, verbose=verbose)
+            except Exception as e:
+                _log_error(CARPETA_LOGS, f'Descarga de ticks falló para {valor}, continuando', e)
+        try:
+            _registrar_horario(valor)
+        except Exception as e:
+            _log_error(CARPETA_LOGS, f'Registro de horarios falló para {valor}, continuando', e)
+
+    parquet_h1 = carpeta_data / f'{valor}.parquet'
+    if parquet_h1.exists():
+        try:
+            avisar('actualizando X3')
+            df_v = _leer_parquet_reintentos(parquet_h1)
+            n_prod = n_sizes_ejecucion.get(valor, 120)
+            json_path = carpeta_n_prod / f'{valor}_{n_prod}.json'
+            conjunto_n_v = (set(json.load(open(json_path)))
+                            if json_path.exists() else set())
+            _x3_actualizar_features(valor, df_v, conjunto_n_v, verbose=verbose,
+                                    console=console)
+        except Exception as e:
+            _log_error(CARPETA_LOGS, f'X3 falló para {valor}, continuando', e)
+
+
 def _ciclo_activo(valor: str, n_list: list, carpeta_data: Path, carpeta_data_minuto: Path,
                    carpeta_n_prod: Path, executor, estado_compartido, ciclos_estado,
                    mt5_lock, stop_event, opcion: int, max_ciclos: int):
@@ -1784,62 +1842,12 @@ def _ciclo_activo(valor: str, n_list: list, carpeta_data: Path, carpeta_data_min
                 console.print(f'\n── {valor}: ciclo {i} ──')
         try:
             if opcion in (0, 2):
-                for n in n_list:
-                    estado_compartido[f'{valor}_{n}'] = (0, 0, None, 'actualizando data (hora)')
-                with mt5_lock:
-                    try:
-                        descargar_datos([valor], carpeta_data, verbose=es_primera_hora)
-                    except Exception as e:
-                        _log_error(CARPETA_LOGS, f'Descarga H1 falló para {valor}, continuando', e)
-                    fecha_inicial_dt = datetime.datetime.strptime(FECHA_INICIAL, '%Y-%m-%d')
-                    try:
-                        if detectar_falta_historico_inicial(carpeta_data, valor, fecha_inicial_dt):
-                            console.print(f'\n⚠ {valor}: sin historia desde {FECHA_INICIAL} — '
-                                          f'backfill automático inicial')
-                            backfill_historico([valor], carpeta_data, fecha_inicial_dt)
-                    except Exception as e:
-                        _log_error(CARPETA_LOGS, f'Backfill inicial falló para {valor}, continuando', e)
-                    if valor in _CRYPTO:
-                        try:
-                            gap = detectar_gap_bt_eth(carpeta_data, fecha_inicial_dt)
-                            if gap is not None:
-                                console.print(f'\n⚠ Vacío detectado en BTC/ETH desde {gap} — '
-                                              f'backfill automático para todos los activos')
-                                backfill_historico(VALORES, carpeta_data, gap)
-                        except Exception as e:
-                            _log_error(CARPETA_LOGS, 'Detección/backfill de vacíos falló, continuando', e)
+                def avisar(texto):
                     for n in n_list:
-                        estado_compartido[f'{valor}_{n}'] = (0, 0, None, 'actualizando data (minuto)')
-                    try:
-                        descargar_datos_minuto([valor], carpeta_data_minuto, verbose=es_primera_hora)
-                    except Exception as e:
-                        _log_error(CARPETA_LOGS, f'Descarga M1 falló para {valor}, continuando', e)
-                    if valor in VALORES_TICKS:
-                        for n in n_list:
-                            estado_compartido[f'{valor}_{n}'] = (0, 0, None, 'actualizando data (ticks)')
-                        try:
-                            descargar_datos_ticks([valor], CARPETA_DATA_TICKS, verbose=es_primera_hora)
-                        except Exception as e:
-                            _log_error(CARPETA_LOGS, f'Descarga de ticks falló para {valor}, continuando', e)
-                    try:
-                        _registrar_horario(valor)
-                    except Exception as e:
-                        _log_error(CARPETA_LOGS, f'Registro de horarios falló para {valor}, continuando', e)
+                        estado_compartido[f'{valor}_{n}'] = (0, 0, None, texto)
 
-                parquet_h1 = carpeta_data / f'{valor}.parquet'
-                if parquet_h1.exists():
-                    try:
-                        for n in n_list:
-                            estado_compartido[f'{valor}_{n}'] = (0, 0, None, 'actualizando X3')
-                        df_v = _leer_parquet_reintentos(parquet_h1)
-                        n_prod = n_sizes_ejecucion.get(valor, 120)
-                        json_path = carpeta_n_prod / f'{valor}_{n_prod}.json'
-                        conjunto_n_v = (set(json.load(open(json_path)))
-                                        if json_path.exists() else set())
-                        _x3_actualizar_features(valor, df_v, conjunto_n_v, verbose=es_primera_hora,
-                                                console=console)
-                    except Exception as e:
-                        _log_error(CARPETA_LOGS, f'X3 falló para {valor}, continuando', e)
+                _actualizar_datos(valor, n_list, carpeta_data, carpeta_data_minuto, carpeta_n_prod, mt5_lock,
+                                  es_primera_hora, avisar)
 
             if opcion in (1, 2):
                 with mt5_lock:
@@ -1915,6 +1923,41 @@ def _ciclo_activo(valor: str, n_list: list, carpeta_data: Path, carpeta_data_min
             break
 
 
+def _correr_x2():
+    """X2 en un proceso aparte (ya se salta solo si corrió hoy)."""
+    result = subprocess.run([sys.executable, str(Path(__file__).parent / 'X2_fundamentals.py')], check=False,
+                            capture_output=True, text=True)
+    salida = ((result.stdout or '') + (result.stderr or '')).rstrip()
+    if salida:
+        console.print(salida)
+
+
+def _solo_datos(vueltas: int = 0, pausa_min: float = X0_PAUSA_SOLO_DATOS_MIN, esperar=time.sleep):
+    """`--solo-datos`: actualiza los datos de todos los activos, sin buscar soportes, y espera `pausa_min` minutos entre
+    el final de una vuelta y el comienzo de la siguiente. `vueltas` 0 = hasta Ctrl+C."""
+    mt5_lock = threading.Lock()
+    i = 0
+    while True:
+        i += 1
+        inicio = time.time()
+        console.print(f'\n── Solo datos: vuelta {i} ({datetime.datetime.now():%Y-%m-%d %H:%M}) ──')
+        for valor in VALORES:
+            try:
+                _actualizar_datos(valor, n_sizes.get(valor, []), CARPETA_DATA, CARPETA_DATA_MINUTO, CARPETA_N_PROD,
+                                  mt5_lock, i == 1, lambda texto: None)
+                console.print(f'  {valor}: listo')
+            except Exception as e:
+                _log_error(CARPETA_LOGS, f'Solo datos: {valor} falló, continuando', e)
+        try:
+            _correr_x2()
+        except Exception as e:
+            _log_error(CARPETA_LOGS, 'X2 falló (subprocess), continuando', e)
+        if vueltas and i >= vueltas:
+            return
+        console.print(f'Vuelta {i} en {(time.time() - inicio) / 60:.1f} min. Espero {pausa_min:g} min (Ctrl+C para salir)')
+        esperar(pausa_min * 60)
+
+
 def _reset_x0_state():
     """Elimina logs, soportes y plots de X0, y resetea reiniciar_x0 = False en config.py."""
     print('\n── Reinicio X0 ──────────────────────────────────────────')
@@ -1947,6 +1990,9 @@ if __name__ == '__main__':
                              'con el Parquet existente y termina. No entra al loop.')
     parser.add_argument('--ticks', action='store_true',
                         help='Descarga solo los ticks de VALORES_TICKS (Data_ticks/) y termina. No entra al loop.')
+    parser.add_argument('--solo-datos', action='store_true',
+                        help='Actualiza velas H1/M1, ticks, horarios, X2 y X3 de todos los activos, sin soportes, '
+                             f'con {X0_PAUSA_SOLO_DATOS_MIN} min de pausa entre vueltas (hasta Ctrl+C).')
     args = parser.parse_args()
 
     if T_UPDATE_CICLO_X0 % T_UPDATE_O0 != 0:
@@ -1968,6 +2014,13 @@ if __name__ == '__main__':
 
     if args.ticks:
         descargar_datos_ticks(VALORES_TICKS, CARPETA_DATA_TICKS)
+        sys.exit(0)
+
+    if args.solo_datos:   # antes del reinicio de X0: este modo no toca resources/conjuntos_N/
+        try:
+            _solo_datos(args.ciclos)
+        except KeyboardInterrupt:
+            console.print('\nDetenido por el usuario.')
         sys.exit(0)
 
     t_inicio_script = time.time()
