@@ -1,20 +1,20 @@
 {
   "activo": "AMZN",
-  "hipotesis": "H049",
-  "archivo": "X5/v5/hipotesis/AMZN/H049.py",
-  "huella": "3ebd1456a242ac79",
+  "hipotesis": "H050",
+  "archivo": "X5/v5/hipotesis/AMZN/H050.py",
+  "huella": "98760982fc9a2ca5",
   "combinacion": {
     "n": 250,
     "a": 15.25,
     "factor_b": 0.05,
     "perdida_max": 85.0,
     "delta_h": 72.0,
-    "d": "p060_u030_q110_w998_l30_h200_z95_r95@2022-12-20",
-    "semilla": 25
+    "d": "p55_u030_q105_w998_l30_h200_z95_r95_g015@2022-12-20",
+    "semilla": 21
   },
   "nivel_riesgo": 100,
   "inicio": "2022-01-03",
   "criterio": 4,
-  "puntaje": 12.34472231251477,
+  "puntaje": 13.071064396767003,
   "datos_hasta": "2026-12-29 00:00:00"
 }
