@@ -1,20 +1,20 @@
 {
   "activo": "MSFT",
-  "hipotesis": "H048",
-  "archivo": "X5/v5/hipotesis/MSFT/H048.py",
-  "huella": "83fae072a356bb26",
+  "hipotesis": "H049",
+  "archivo": "X5/v5/hipotesis/MSFT/H049.py",
+  "huella": "5413c523dd1a7714",
   "combinacion": {
     "n": 250,
     "a": 40.0,
     "factor_b": 0.45,
     "perdida_max": 100.0,
     "delta_h": 312.0,
-    "d": "u65_n8_w70_q76_m6000_h100_l100_t0_k45_a30_b56@2022-09-20",
-    "semilla": 6
+    "d": "u65_n8_w70_q76_m6000_h100_l100_t0_k45_a30_b56_p70_c25_v70@2022-09-20",
+    "semilla": 11
   },
   "nivel_riesgo": 38,
   "inicio": "2022-01-03",
   "criterio": 4,
-  "puntaje": 25.210141882254604,
+  "puntaje": 26.400285751515664,
   "datos_hasta": "2026-12-29 00:00:00"
 }
