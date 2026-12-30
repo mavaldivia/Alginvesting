@@ -33,11 +33,16 @@
 **Ejecución en Windows con la mejor hipótesis (2026-12-29, Mauricio)**: van antes que "Primero", en orden W1 → W2 → W3 (posición propuesta por Claude).
 
 
-- [ ] [NW] **[X5V5-W6] La regla del cupo en la demo de Windows** (2026-12-30, salió de X5V5-W5): `git pull --ff-only` y reiniciar `X1 --hipotesis`. Se verifica: en ningún activo las OE pasan de (cupo − OA) y `errores.log` no trae errores nuevos. (I:8 C:2 H:6 → 3.46) [dep: X5V5-W5]
-  - Claude: paso a paso y revisión del zip.
-  - Mauricio: correrlo en Windows y traer el zip.
-  - Skills: egm: no aplica. firecrawl: no aplica.
 - [ ] [NW] **[X5V5-W7] Poner al día las corridas con la regla del cupo** (2026-12-30, salió de X5V5-W5): las corridas guardadas, el criterio, el panel y `X5/v5/mejores/` son de la regla vieja y se mezclan con las nuevas. Volver a correr las mejores de cada activo y decidir si el loop busca de nuevo en ANT, ETHUSD y TSLA, los que más cambian. Se verifica: el ranking de cada activo compara solo corridas con la regla nueva. (I:9 C:3 H:8 → 2.83) [dep: X5V5-W5]
+  - **PARA CORRER (Mauricio, en el Mac, sin loop corriendo):**
+
+    ```bash
+    cd /Users/macasaez/Desktop/claude_projects_v2/Alginvesting
+    conda activate revenAI
+    caffeinate -i python X5/verificaciones_v5/W7/W7_rehacer.py
+    ```
+
+  - Estado (2026-12-30): aprobado rehacer las 8 completas de cada activo (unas 19 h o más; si se corta, el mismo comando sigue). No actualizar datos ni editar `scripts/` mientras corre. **Posición (Mauricio):** primero en X5_V5 hasta que se corra. Después: comparar con `antes.csv`, publicar el panel y ver si el loop busca de nuevo en ANT, ETHUSD y TSLA.
   - Claude: proponer cómo rehacerlas (cuántas y cuánto demora) y correrlo.
   - Mauricio: aprobar el alcance.
   - Skills: egm: no aplica. firecrawl: no aplica.
@@ -108,6 +113,10 @@
 - [ ] **[X5V5-O7] (SEMANAL, DESDE EL 2027-01-05) Actualizar los datos desde Windows** (2026-12-29, Mauricio): correr un `.py` en Windows y traer el zip. **Periódico:** al cerrarlo se anota en `done.md` con su fecha y se vuelve a crear aquí el mismo ítem, con la fecha corrida una semana desde el día en que se hizo. **Posición (2026-12-29, Mauricio):** antes de su fecha va último en X5_V5; desde su fecha, primero (se mueve al listar con `/todos`). Se verifica: `cobertura_datos.py` no marca nada. (I:6 C:1 H:5 → 5.48)
   - Mauricio: en Windows, `python scripts/windows/o2_f11.py` (`git pull --ff-only` solo si Claude avisa que cambió el script o hay un activo nuevo); dejar `windows_o2_f11.zip` en la carpeta del repo del Mac y escribir "dejé el zip".
   - Claude: sin loop corriendo, `python scripts/windows/o2_f11.py instalar`, `python scripts/X5V5_x2_historia.py BTCUSD` y `python scripts/cobertura_datos.py`; cerrar y volver a crear el ítem.
+  - Skills: egm: no aplica. firecrawl: no aplica.
+- [ ] [NW] **[X5V5-W6] La regla del cupo en la demo de Windows** (2026-12-30, salió de X5V5-W5): `git pull --ff-only` y reiniciar `X1 --hipotesis`. Se verifica: en ningún activo las OE pasan de (cupo − OA) y `errores.log` no trae errores nuevos. **En espera (2026-12-30):** X1 está corriendo con la regla. **Posición (Mauricio):** va último en X5_V5 hasta el 2026-12-31; desde esa fecha, primero, o segundo mientras `[X5V5-W7]` siga sin correr (se mueve al listar con `/todos`). (I:8 C:2 H:6 → 3.46) [dep: X5V5-W5]
+  - Claude: paso a paso y revisión del zip.
+  - Mauricio: correrlo en Windows y traer el zip.
   - Skills: egm: no aplica. firecrawl: no aplica.
 
 ### Otros

@@ -3862,3 +3862,10 @@ Claude: midió el problema (hasta 246 OA sobre el cupo si se ejecutan todas las 
 Mauricio: invocó `/guardar`.
 Claude: el loop volvió a correr (GOOGL H050, con la regla nueva) antes del cierre, así que el ranking mezcla corridas de las dos reglas hasta W7.
 (Cierre: 2026-12-30 17:43)
+
+## SECCIÓN 486
+Mauricio: Revisó el TO DO de X5_V5. Dijo que W6 ya está corriendo en Windows y que los resultados demoran; pidió dejarlo al último y subirlo cuando haya pasado tiempo suficiente.
+Claude: Agregó al chequeo de Windows (`w1_w3.py`) el cupo y las OE que sobran por activo. W6 queda en espera y vuelve arriba desde el 2026-12-31.
+Mauricio: Pasó a W7, preguntó cuál es la regla nueva, aprobó rehacer las 8 corridas completas de cada activo y pidió dejarlo como primer to do con el comando, para correrlo más rato.
+Claude: Explicó la regla del cupo (las OE no pasan de cupo − OA). Escribió `X5/verificaciones_v5/W7/W7_rehacer.py` (64 corridas, unas 19 h, retoma si se corta), lo probó con una corrida de ANT en carpeta temporal y dejó W7 primero con el comando. W7 sigue sin correr.
+(Cierre: 2026-12-30 18:44)

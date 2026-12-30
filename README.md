@@ -347,6 +347,7 @@ python scripts/X2_fundamentals.py --forzar
 
 ## Changelog
 
+- **2026-12-30** — chore(x5-v5): script para rehacer las corridas con la regla del cupo (W7) y cupo en el chequeo de Windows (W6)
 - **2026-12-30** — fix(x1,x5-v5): con tope de OA las OE no pasan de (cupo − OA), en la receta, el simulador y X1 (W5)
 - **2026-12-30** — docs(x5-v5): W4 cerrado (X1 --hipotesis en la demo) y W5 anotado, el tope de OA no frena las OE puestas
 - **2026-12-30** — feat(x5-v5): el panel explica cómo reparte los niveles cada hipótesis

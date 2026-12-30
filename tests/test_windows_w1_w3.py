@@ -25,5 +25,5 @@ def test_arma_el_zip_sin_enviar_ordenes(tmp_path, monkeypatch):
     with zipfile.ZipFile(tmp_path / 'z.zip') as z:
         chequeo = z.read('chequeo.txt').decode()
         assert 'BTCUSD H1: última vela' in z.read('info.txt').decode()
-    assert 'hipótesis H' in chequeo and 'SE CERRARÍA AL PARTIR' in chequeo and 'FALLA' not in chequeo, chequeo
+    assert 'hipótesis H' in chequeo and 'cupo' in chequeo and 'SE CERRARÍA AL PARTIR' in chequeo and 'FALLA' not in chequeo, chequeo
     assert not mt5.registro and not (tmp_path / 'estado').exists()

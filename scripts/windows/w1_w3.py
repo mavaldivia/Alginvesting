@@ -85,6 +85,14 @@ def chequear_activo(valor: str, mt5, carpeta_estado: Path, **carpetas) -> str:
                f'niveles {len(v.niveles)}; OE que pondría {min(len(listos), v.n)}'
                + (f' (entre {min(listos):.2f} y {max(listos):.2f})' if listos else ''),
                f'hoy en MT5: {len(oa)} OA, {len(oe)} OE ({len(set(oe) - set(v.niveles))} fuera de estos niveles)']
+    if v.fraccion_tope is not None:
+        cupo = reglas.cupo_oa(v.fraccion_tope, mt5.account_info().equity, v.perdida_max, gc.LOTAJES[valor],
+                              gc.MIN_LOTAJES[valor])
+        libres = max(cupo - len(oa), 0)
+        lineas.append(f'cupo {cupo}: {len(oa)} OA, {len(oe)} OE, caben {libres} OE -> '
+                      + ('OK' if len(oe) <= libres else f'SOBRAN {len(oe) - libres} OE (mercado cerrado no cancela)'))
+    else:
+        lineas.append('cupo: sin tope de OA')
     for p in posiciones:
         lotes = p.volume / gc.MIN_LOTAJES[valor]
         perdida = (p.price_open - tick.bid) * p.volume * gc.UNITS[valor]
