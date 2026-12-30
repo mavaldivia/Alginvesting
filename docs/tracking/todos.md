@@ -33,6 +33,7 @@
 **Ejecución en Windows con la mejor hipótesis (2026-12-29, Mauricio)**: van antes que "Primero", en orden W1 → W2 → W3 (posición propuesta por Claude).
 
 - [ ] [NW] **[X5V5-W4] Ejecución de prueba en Windows de la mejor hipótesis, con los 8 activos** (2026-12-29): **todas las instrucciones están en [`docs/plans/windows_w1_w3.md`](../plans/windows_w1_w3.md)** (`git pull --ff-only`, chequeo previo con `scripts/windows/w1_w3.py`, partir `X0 --solo-datos`, detener la demo y partir `X1 --hipotesis`, traer el zip). Qué se hizo y cómo funciona: [`docs/plans/x5v5_ejecucion_windows.md`](../plans/x5v5_ejecucion_windows.md). Se verifica: el zip muestra datos al día, las 8 hipótesis exportadas cargan, y con X1 corriendo las OE de cada activo son niveles de su estado guardado, sin errores en `resources/x1/logs/errores.log`. (I:9 C:2 H:9 → 4.50)
+  - Avance (2026-12-30): el chequeo previo (paso 3) salió bien: datos al día, las 8 hipótesis cargan, ninguna OA se cerraría y X1 sin errores nuevos. Falta partir `X1 --hipotesis` y revisar el segundo zip (paso 5).
   - Claude: revisar el zip y el log, y corregir lo que salga; volver a pedir solo lo que falte.
   - Mauricio: seguir el paso a paso en Windows y traer el zip.
   - Skills: egm: no aplica. firecrawl: no aplica.

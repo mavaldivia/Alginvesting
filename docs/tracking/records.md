@@ -3836,3 +3836,8 @@ Claude: listó los pendientes de X5_V5. En O6 cambió la fuente del `hash` de X2
 Mauricio: está corriendo la medición en otro terminal; F6 no se cierra hasta que termine, O6 sí se cierra. Invocó `/guardar`.
 Claude: cerró O6 en `done.md` y anotó `[X5V5-O9]` (confirmar el `hash` nuevo en Windows). F6 sigue abierto.
 (Cierre: 2026-12-29 23:04)
+
+## SECCIÓN 482
+Mauricio: pidió el ítem 1 de la sección main (X5V5-W4).
+Claude: revisó el zip del chequeo previo (commit 26097d6): datos al día, 8 hipótesis cargan, ninguna OA se cerraría, X1 sin errores nuevos y un WinError 5 de X2 en X0 a las 08:50. Dio luz verde al paso 4, avisando que las OE de la demo siguen puestas hasta que X1 las reemplace con la sesión abierta. Zip guardado en resources/windows/. W4 queda abierto hasta el segundo zip.
+(Cierre: 2026-12-30 11:38)

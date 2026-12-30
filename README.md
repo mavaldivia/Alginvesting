@@ -347,6 +347,7 @@ python scripts/X2_fundamentals.py --forzar
 
 ## Changelog
 
+- **2026-12-30** — docs(x5-v5): chequeo previo en Windows de W4 aprobado
 - **2026-12-29** — fix(x2): el hash de BTCUSD sale de CoinMetrics
 - **2026-12-29** — feat(x5-v5): el monitor muestra "definiendo hipótesis" con su tiempo (C18)
 - **2026-12-29** — feat(x5-v5): operar en X1 la mejor hipótesis de cada activo y modo solo datos de X0
