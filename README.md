@@ -347,6 +347,7 @@ python scripts/X2_fundamentals.py --forzar
 
 ## Changelog
 
+- **2026-12-30** — docs(x5-v5): W4 cerrado (X1 --hipotesis en la demo) y W5 anotado, el tope de OA no frena las OE puestas
 - **2026-12-30** — feat(x5-v5): el panel explica cómo reparte los niveles cada hipótesis
 - **2026-12-30** — docs(x5-v5): chequeo previo en Windows de W4 aprobado
 - **2026-12-29** — fix(x2): el hash de BTCUSD sale de CoinMetrics

@@ -3848,3 +3848,10 @@ Claude: explicó que no son equidistantes salvo en las primeras: cada hipótesis
 Mauricio: pidió hacerlo ahora: ver la hipótesis escrita en el panel, con detalle (uniforme entre a y b, y qué es cada término).
 Claude: `[X5V5-C19]`: bloque "Reparto de los niveles" con glosario en la ficha; las 64 del panel escritas desde su código en `repartos.json` (los `H*.py` están sellados); `reglas.d.reparto` obligatorio en las nuevas. Pruebas de X5 v5 pasan y el panel quedó actualizado en claude.ai; no se miró la página en el navegador.
 (Cierre: 2026-12-30 12:33)
+
+## SECCIÓN 484
+Mauricio: `/todos`, eligió X5_V5 y el ítem 1 (X5V5-W4); preguntó qué le faltaba hacer en Windows y dejó el segundo zip.
+Claude: le dio los pasos 4 y 5. El zip muestra datos al día, las 8 hipótesis cargadas, todas las OE en sus niveles y X1 sin errores (un WinError 5 de X2 en X0 antes de partir). ANT pasó de 15 a 24 OA con cupo 15: las OE ya puestas entran juntas antes de que X1 las cancele; también expone a TSLA y MSFT. Lo anotó como `[X5V5-W5]`.
+Mauricio: invocó `/guardar`.
+Claude: cerró W4 en `done.md`.
+(Cierre: 2026-12-30 15:44)
