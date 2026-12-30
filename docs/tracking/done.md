@@ -472,3 +472,7 @@
 ### X5V5 — reparto de niveles en el panel
 
 - [x] [NW] **[X5V5-C19] El panel explica cómo reparte los niveles cada hipótesis** (2026-12-30, Mauricio): bloque "Reparto de los niveles" en la ficha, con cuántos, modo, qué parte va en cada tramo, cuándo se rehace, un ejemplo y el glosario de los términos. Las 64 hipótesis del panel se escribieron leyendo su código (`X5/v5/hipotesis/{ACTIVO}/repartos.json`, porque sus archivos están sellados). Las nuevas traen `reglas.d.reparto` y el revisor lo exige.
+
+### X5V5 — tope de OA y OE puestas
+
+- [x] [NW] **[X5V5-W5] El tope de OA no frena las OE ya puestas** (2026-12-30): medido en las 8 mejores y decidido (Mauricio: aplicar): las OE de un activo no pasan de (cupo − OA), en `reglas_ordenes`, el simulador, el modo ticks y X1. Probado con el loop real de X1 sobre MetaTrader5 simulado. En Windows queda en `[X5V5-W6]` y las corridas viejas en `[X5V5-W7]`. Sin pasada de egm.

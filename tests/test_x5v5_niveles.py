@@ -180,6 +180,8 @@ def test_el_recuento_explica_cada_o0_con_las_reglas_de_x1():
     assert (c['niveles'], c['oa'], c['oe'], c['o0']) == (5, 1, 1, 3)
     assert c['motivos_o0'] == {'distancia_menor_a_A': 1, 'sobre_el_precio': 1, 'otro': 1}
     assert niv.contar(niveles, (), {102.0}, cupo=1, **base)['motivos_o0'] == {'tope_oa': 4}
+    lleno = niv.contar(niveles, {101.0}, {102.0}, cupo=2, **base)['motivos_o0']
+    assert lleno.get('tope_oa', 0) > 0 and 'otro' not in lleno
     assert niv.contar(niveles, (), (), pausa=True, **base)['motivos_o0'] == {'pausa_x1': 5}
 
 

@@ -32,6 +32,15 @@ def distancia_ok(soporte: float, precio: float, a: float, min_lotaje: float, uni
 
 def decidir_ordenes(soportes, oe, oa, precio: float, a: float, min_lotaje: float, units: float, max_oe: int,
                     pausa: bool = False, bloqueados=(), cupo: int | None = None, lista: frozenset | None = None) -> Decision:
+    """`_decidir` y, con tope, a lo más (cupo − OA) OE (`[X5V5-W5]`): así, aunque entren todas juntas, las OA no pasan el
+    cupo. Sobran las más lejanas del precio, también en pausa. Las OA solo quedan sobre el cupo si el cupo baja."""
+    d = _decidir(soportes, oe, oa, precio, a, min_lotaje, units, max_oe, pausa, bloqueados, cupo, lista)
+    if cupo is None or len(oa) >= cupo:
+        return d
+    return limitar_oe(d, oe, cupo - len(oa))
+
+
+def _decidir(soportes, oe, oa, precio, a, min_lotaje, units, max_oe, pausa, bloqueados, cupo, lista) -> Decision:
     """Qué OE poner y cancelar ahora.
 
     `soportes`: lista vigente ya normalizada. `oe`/`oa`: soportes que hoy son OE y OA. `max_oe`: N del activo.
@@ -79,7 +88,7 @@ def decidir_ordenes(soportes, oe, oa, precio: float, a: float, min_lotaje: float
 
 
 def limitar_oe(d: Decision, oe, limite: int) -> Decision:
-    """Límite de OE de un activo (el simulador de X5 v5, `[X5V5-F20]`): tras la decisión no quedan más de `limite` OE, y las
+    """Límite de OE de un activo (el simulador de X5 v5, `[X5V5-F20]`, y el tope de OA, `[X5V5-W5]`): tras la decisión no quedan más de `limite` OE, y las
     que sobran son las más lejanas del precio (las de soporte más bajo). Una OE puesta que sobra se cancela; una que iba a
     ponerse no se pone y el soporte sigue en O0. Es la misma regla de X1 ante el límite de órdenes de la cuenta
     (`oe_a_liberar`: sale la más lejana y, si la nueva es la más lejana, la nueva se queda en O0), vista de una vez."""

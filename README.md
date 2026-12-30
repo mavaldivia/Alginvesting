@@ -168,7 +168,7 @@ scripts/
   X5V5_ticks.py          # Motor de X5 v5 sobre ticks (`[X5V5-A3]`): la misma hipótesis (niveles que cambian, tope de la demo, pérdida máxima) con el reloj `Δ` de la hipótesis (`[X5V5-D4b]`), sobre el camino de ticks, con un atajo que salta los ticks que no cambian nada; `comparar` (una hipótesis, minutos contra ticks), `medir` (la familia de hipótesis por `A`) y `resumen` (criterio del `A` mínimo)
   X5_sampleo_config.py   # Parámetros configurables del sampleo: horizonte T (365 días), cantidades y rangos de los 8 parámetros C1; ETHUSD y TSLA tienen A y pérdida máxima propios (`POR_ACTIVO`, `de_activo`)
   X5_piloto.py           # Piloto de X5: soportes semanales guardados + grilla de A, factor_B, pérdida máxima y tope de OA sobre X4
-  reglas_ordenes.py      # Receta única de órdenes: las decisiones de X1 sin bróker, para el simulador X5 v4 (X1 solo importa `cupo_oa`, para el tope de OA; `fraccion_tope` y `REGLAS_CUENTA`, el tope según la cuenta, solo existen en la rama `x5v4-q2-tope-cuenta`)
+  reglas_ordenes.py      # Receta única de órdenes: las decisiones de X1 sin bróker, para el simulador X5 v4 (X1 solo importa `cupo_oa`, para el tope de OA, y `limitar_oe`: con tope, las OE de un activo no pasan de (cupo − OA), `[X5V5-W5]`; `fraccion_tope` y `REGLAS_CUENTA`, el tope según la cuenta, solo existen en la rama `x5v4-q2-tope-cuenta`)
   config.py              # Parámetros centralizados (rutas, VALORES, n_sizes, algoritmo, trading)
   limpiar_estructura.py  # Limpieza segura de carpetas fuera de la arquitectura vigente (útil en Windows tras reorganizar; ver --help)
   estructura_valida.json # Estructura de referencia (validas/opacas) para limpiar_estructura.py
@@ -218,7 +218,7 @@ Otros/                   # Fuera de foco hoy: docs supersedidos, Alginvesting_ba
 | `T_UPDATE_O0` | 15 (min) | Cadencia de flush del `conjunto_N` a `resources/conjuntos_N/` en producción |
 | `T_UPDATE_CICLO_X0` | 60 (min) | Cadencia de refresco de data/X2/X3/distancias en producción |
 | `N_MAX_MODELS` | `len(VALORES)` (7) | Tope de combos corriendo a la vez en el pool de procesos compartido (None/0 = sin tope) |
-| `NIVEL_RIESGO` | 10 (de 0 a 100) | Tope de Órdenes Abiertas de X1 con un solo número: `TOPE_OA_FRACCION` = 0,5 + 3,5 × nivel / 100. Zonas: verde 0–14 (sin quema simulada), amarilla 15–21, roja 22+ (con N de 160 a 180 soportes, `[X5V4-P7]`). X1 lo aplica por activo desde `[X5V4-P2]` (probado en demo, en `master`); `TOPE_OA_FRACCION = None` lo apaga |
+| `NIVEL_RIESGO` | 10 (de 0 a 100) | Tope de Órdenes Abiertas de X1 con un solo número: `TOPE_OA_FRACCION` = 0,5 + 3,5 × nivel / 100. Zonas: verde 0–14 (sin quema simulada), amarilla 15–21, roja 22+ (con N de 160 a 180 soportes, `[X5V4-P7]`). X1 lo aplica por activo desde `[X5V4-P2]` (probado en demo, en `master`) y deja a lo más (cupo − OA) OE puestas (`[X5V5-W5]`, probado solo sobre el MetaTrader5 simulado); `TOPE_OA_FRACCION = None` lo apaga |
 | `NIVEL_RIESGO_ACTIVO` | `{'ETHUSD': 0, 'TSLA': 0}` | Nivel propio de un activo (tope 0,50 con 0); los que no están usan `NIVEL_RIESGO` (BTCUSD, tope 0,85). `tope_oa_fraccion(valor)` da la fracción de cada uno y X1 y `X1_demo.py` la usan (`[X5V4-F4]`) |
 | `X5V4_FECHA_INTOCABLE` | 2026-04-01 | X5 v4: las iteraciones con `t` desde esta fecha son el examen final (se usa una sola vez); el resto se parte en `X5V4_BLOQUES_VALIDACION` = 3 bloques de tiempo |
 | `FECHA_INICIAL` | 2022-01-01 | Inicio de la ventana de precios usada para buscar soportes |
@@ -347,6 +347,7 @@ python scripts/X2_fundamentals.py --forzar
 
 ## Changelog
 
+- **2026-12-30** — fix(x1,x5-v5): con tope de OA las OE no pasan de (cupo − OA), en la receta, el simulador y X1 (W5)
 - **2026-12-30** — docs(x5-v5): W4 cerrado (X1 --hipotesis en la demo) y W5 anotado, el tope de OA no frena las OE puestas
 - **2026-12-30** — feat(x5-v5): el panel explica cómo reparte los niveles cada hipótesis
 - **2026-12-30** — docs(x5-v5): chequeo previo en Windows de W4 aprobado

@@ -2047,3 +2047,11 @@ Con el orden ya fijado (primero se retiran las repetidas y después se eligen la
 - BTCUSD toma `HashRate` (TH/s) del último día cerrado de CoinMetrics, la misma fuente de `X5V5_x2_historia.py`; el `netHashesPerSecond` de Yahoo quedó pegado. La clave cruda pasa a `hashrate` para que la tendencia no compare contra el valor viejo, en otra unidad.
 - ETHUSD queda sin `hash` (ya no se mina) y sin `supply_ratio` (no tiene emisión máxima).
 - Efecto: sin contraparte, el componente `hash` de BTCUSD y ETHUSD queda neutro (0,5); antes era fijo 1 y 0. El score de BTCUSD baja y el de ETHUSD sube cerca de 0,1 desde que Windows actualice.
+
+## 2026-12-30 — `[X5V5-W5]`: las OE no pasan de (cupo − OA)
+
+- Antes X1 cancelaba las OE recién al llegar las OA al cupo, y las ya puestas podían entrar juntas (ANT, 24 OA con cupo 15). El backtesting no lo mostraba porque cancela justo al llegar.
+- Regla: `reglas_ordenes.decidir_ordenes` (con tope) y X1 dejan a lo más (cupo − OA) OE, las más cercanas al precio. Aprobada por Mauricio.
+- Se descartaron holguras de 2 y 3 veces el cupo libre: casi no recuperaban resultado en ANT y ETHUSD y dejan de ser un límite duro.
+- Costo medido (datos hasta el 2026-12-29, `X5/verificaciones_v5/W5/`): ANT 5.374 → 3.541 USD, TSLA 63.713 → 56.788, MSFT 98.493 → 96.651; BTCUSD, AMZN, GOOGL y NVDA casi igual. ETHUSD con H048: 11.809 → 3.443; con H051, que quedó de mejor durante la sesión: 12.719 → 10.668.
+- Las corridas guardadas antes del cambio son de la regla vieja (`[X5V5-W7]`).

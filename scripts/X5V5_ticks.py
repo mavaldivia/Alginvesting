@@ -76,21 +76,36 @@ class MotorSobreTicks(Motor):
 
         lista = set(self.soportes)
         libres = [s for s in self.soportes if s not in self.oe and s not in self.oa]
-        if libres:
-            subida.append(libres[0] + paso_a)  # el libre más bajo es el primero en quedar a distancia A
+        cupo, por_cupo, ponibles = None, 0.0, libres
+        if p.tope is not None:
+            cupo = self._cupo(self.valor_cuenta(precio))
+            if len(self.oa) + len(self.oe) >= cupo:   # sin puesto: solo entra un libre que desplace a la OE más lejana
+                base = min(self.oe, default=np.inf)
+                ponibles = [s for s in libres if s > base]
+        if ponibles:
+            subida.append(ponibles[0] + paso_a)  # el libre más bajo es el primero en quedar a distancia A
         bajada.extend(self.oe)
         for pos in self.oa.values():
             subida.append(pos.stop + paso_b if pos.stop else pos.precio + paso_a)
             bajada.append(pos.stop if pos.stop else pos.precio - perdida)
 
         # Tope de OA: `cupo_oa` crece o cae con el valor de la cuenta, que es lineal en el precio. Con n OA el tope
-        # manda (cupo <= n) mientras valor < (n + 1) * pérdida_max_del_lote / tope.
+        # manda (cupo <= n) mientras valor < (n + 1) * pérdida_max_del_lote / tope. Además las OE no pasan de cupo − n
+        # (`[X5V5-W5]`): al bajar de n + OE sobra una y al subir a n + OE + 1 cabe otra.
         if p.tope is not None and self.oa:
             n = len(self.oa)
             k = p.perdida_max * (p.lote / p.min_lotaje)
-            critico = ((n + 1) * k / p.tope - self.balance) / (n * self.L) \
-                + sum(pos.precio for pos in self.oa.values()) / n
+            apertura = sum(pos.precio for pos in self.oa.values()) / n
+
+            def cruce(c):   # precio en que el cupo llega a `c`
+                return (c * k / p.tope - self.balance) / (n * self.L) + apertura
+
+            critico = cruce(n + 1)
             (subida if precio < critico else bajada).append(critico)
+            if self.oe:
+                bajada.append(cruce(n + len(self.oe)))
+            if libres:
+                subida.append(cruce(max(cupo, n + len(self.oe)) + 1))
 
         # Reemplazo de niveles pendiente (OE que ya no están en la lista): `decidir_ordenes` lo frena con la pausa de
         # X1 o si ningún libre queda bajo el umbral (precio + saliente) / 2.

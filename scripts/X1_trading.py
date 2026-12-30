@@ -58,7 +58,7 @@ from config import (
     X1_ELIMINADAS_BROKER_VENTANA_H,
     soporte_de_orden as _soporte_de_orden,
 )
-from reglas_ordenes import cupo_oa, distancia_usd, oe_a_liberar, pausa_por_stop
+from reglas_ordenes import Decision, cupo_oa, distancia_usd, limitar_oe, oe_a_liberar, pausa_por_stop
 
 
 def _fmt_valor(valor: str) -> str:
@@ -795,7 +795,7 @@ def _registrar_eliminadas_broker() -> None:
 
 def reemplazar_ordenes_espera(actual_OE: list, lista_OA: list, lista_N: list, valor: str,
                                lotajes: dict, dic_bloqueados: dict,
-                               fraccion_inicial: float = X1_REEMPLAZO_FRACCION_INICIAL):
+                               fraccion_inicial: float = X1_REEMPLAZO_FRACCION_INICIAL, libres: int | None = None):
     """Caso (a): reemplazo total — el conjunto de soportes cambió y hay OE cuyo precio
     ya no está en lista_N. El caller (loop principal) solo llama esto con el mercado
     abierto: eliminar OE sin poder reponerlas dejaría el activo desprotegido.
@@ -831,6 +831,10 @@ def reemplazar_ordenes_espera(actual_OE: list, lista_OA: list, lista_N: list, va
          de mayor a menor.
       4. Coloca el resto (80%) de las colocables, de mayor a menor.
 
+    `libres` (cupo − OA, `[X5V5-W5]`; None sin tope): las OE del activo nunca pasan de ese número. Se colocan solo las
+    entrantes que caben, contando las que se quedan, y si salientes y entrantes no caben juntas se elimina antes de
+    colocar en vez de después.
+
     Cualquier fallo de colocación en los pasos 2/4 se reporta explícito con
     retcode: para entonces el mercado ya demostró aceptar órdenes (paso 1), así
     que un fallo puntual ahí es una señal real de anomalía, no ruido esperable.
@@ -846,8 +850,12 @@ def reemplazar_ordenes_espera(actual_OE: list, lista_OA: list, lista_N: list, va
         'entrantes': [], 'umbral': None, 'colocadas': [], 'eliminadas': [], 'fallas': [],
     }
 
+    canceladas = []   # salientes eliminadas antes de colocar, por el tope
+
     def _fila_eliminar_salientes():
-        eliminadas = [(_soporte_de_orden(o), o.volume_initial) for o in salientes if _cancelar_orden(o, valor)]
+        pendientes = [o for o in salientes if o not in canceladas]
+        eliminadas = [(_soporte_de_orden(o), o.volume_initial) for o in canceladas]
+        eliminadas += [(_soporte_de_orden(o), o.volume_initial) for o in pendientes if _cancelar_orden(o, valor)]
         if eliminadas:
             precios = [p for p, _ in eliminadas]
             cambio['eliminadas'] = precios
@@ -890,7 +898,33 @@ def reemplazar_ordenes_espera(actual_OE: list, lista_OA: list, lista_N: list, va
                           f'({min(entrantes):.2f}–{max(entrantes):.2f}) es colocable: {len(sobre_umbral)} sobre el umbral '
                           f'{umbral:.2f} y {len(entrantes) - len(sobre_umbral)} bloqueadas  '
                           f'(P0={P0:.2f}, saliente más alta={_soporte_de_orden(salientes[0]):.2f}, {len(salientes)} salientes sin eliminar)')
+        recortar_oe(actual_OE, valor, libres)
         return  # nada colocable este ciclo (todo bloqueado o sobre el umbral) — no tocar OE
+
+    if libres is not None:
+        quedan = [o for o in actual_OE if _soporte_de_orden(o) in lista_N]
+        d = limitar_oe(Decision(tuple(sorted(colocables, reverse=True))),
+                       [_soporte_de_orden(o) for o in quedan], libres)
+        for o in quedan:
+            if _soporte_de_orden(o) in d.cancelar:
+                _cancelar_orden(o, valor)
+        colocables = sorted(d.poner)
+        if not colocables:   # las que se quedan llenan el cupo: solo salen las salientes
+            _fila_eliminar_salientes()
+            if filas:
+                _imprimir_tabla_reemplazo(valor, filas)
+                _registrar_cambio(valor, lista_N, lista_OA, cambio, dic_bloqueados)
+            return
+        vivas = len(quedan) - len(d.cancelar) + len(salientes)
+        # El probe necesita un puesto: se libera sacando la saliente más lejana.
+        for o in reversed(salientes):
+            if vivas < libres:
+                break
+            if _cancelar_orden(o, valor):
+                canceladas.append(o)
+                vivas -= 1
+        if vivas + len(colocables) > libres:
+            fraccion_inicial = 0   # no caben juntas: primero salen las salientes
 
     # Paso 1: probe real, de menor a mayor precio.
     probada = None
@@ -941,19 +975,20 @@ def reemplazar_ordenes_espera(actual_OE: list, lista_OA: list, lista_N: list, va
         _registrar_cambio(valor, lista_N, lista_OA, cambio, dic_bloqueados)
 
 
-def podar_ordenes_saturacion(actual_OE: list, valor: str, max_ordenes: int):
+def podar_ordenes_saturacion(actual_OE: list, valor: str, max_ordenes: int) -> list:
     """Caso (c): sin reemplazo (caso a) en curso, si hay más OE activas que
     `max_ordenes` elimina las de precio más bajo (las más lejanas del precio
-    actual) hasta volver al máximo — evita que el sistema de OE crezca sin límite."""
+    actual) hasta volver al máximo — evita que el sistema de OE crezca sin límite. Retorna las eliminadas."""
     exceso = len(actual_OE) - max_ordenes
     if exceso <= 0:
-        return
+        return []
     a_podar = sorted(actual_OE, key=lambda o: o.price_open)[:exceso]
-    podadas = [(round(o.price_open, 2), o.volume_initial) for o in a_podar if _cancelar_orden(o, valor)]
-    if podadas:
-        precios = [p for p, _ in podadas]
-        lotaje_total = sum(v for _, v in podadas)
-        print(f'\n\n  {_fmt_valor(valor)}: poda por saturación — {len(podadas)} OE eliminadas desde {min(precios)} hasta {max(precios)}  lotaje_total={lotaje_total}')
+    eliminadas = [o for o in a_podar if _cancelar_orden(o, valor)]
+    if eliminadas:
+        precios = [round(o.price_open, 2) for o in eliminadas]
+        lotaje_total = sum(o.volume_initial for o in eliminadas)
+        print(f'\n\n  {_fmt_valor(valor)}: poda por saturación — {len(eliminadas)} OE eliminadas desde {min(precios)} hasta {max(precios)}  lotaje_total={lotaje_total}')
+    return eliminadas
 
 
 def eliminar_oe_fuera_de_valores():
@@ -971,6 +1006,47 @@ def eliminar_oe_fuera_de_valores():
             lotaje_total = sum(o.volume_initial for o in eliminadas)
             print(f'\n\n  [OE > O0] {_fmt_valor(valor)}: {len(eliminadas)} OE eliminadas por no estar en VALORES '
                   f'desde {min(precios)} hasta {max(precios)}  lotaje_total={lotaje_total}')
+
+
+def recortar_oe(actual_OE: list, valor: str, libres: int | None) -> list:
+    """Deja a lo más `libres` OE (cupo − OA, `[X5V5-W5]`), las más cercanas al precio. Retorna las que quedan."""
+    if libres is None or len(actual_OE) <= libres:
+        return actual_OE
+    orden = sorted(actual_OE, key=_soporte_de_orden)
+    sobran, quedan = orden[:len(orden) - libres], orden[len(orden) - libres:]
+    _cancelar_por_cupo(sobran, valor, libres)
+    return quedan
+
+
+def _cancelar_por_cupo(sobran: list, valor: str, libres: int):
+    canceladas = [o for o in sobran if _cancelar_orden(o, valor)]
+    if canceladas:
+        _print_throttled(valor, 'tope_oe', f'\n\n  {_fmt_valor(valor)}: tope de OA (caben {libres} más) — '
+                                           f'{len(canceladas)} OE eliminadas')
+
+
+def promover_o0(actual_OE: list, lista_OA: list, lista_N: list, valor: str, a: float, lotajes: dict,
+                dic_bloqueados: dict, libres: int | None, podadas: list = ()):
+    """Caso (b): O0 → OE sin que las OE pasen de `libres` (`[X5V5-W5]`): quedan las más cercanas al precio, así que una
+    nueva desplaza a una puesta más lejana. Las `podadas` en este ciclo no cuentan para el cupo ni se reponen."""
+    ocupados = [_soporte_de_orden(o) for o in actual_OE]
+    if libres is None:
+        crear_ordenes_espera(lista_OA, ocupados, lista_N, valor, a, lotajes, dic_bloqueados)
+        return
+    vivas = [o for o in actual_OE if o not in podadas]
+    lista_OE = [_soporte_de_orden(o) for o in vivas]
+    P0 = obtener_precio_actual(valor, modo='B')
+    bloqueados = dic_bloqueados.get(valor, {})
+    candidatas = tuple(sorted(
+        (Pi for Pi in set(lista_N) - set(lista_OA) - set(ocupados)
+         if _distancia_ok(Pi, P0, valor, a)
+         and (bloqueados.get(Pi) is None or time.time() - bloqueados[Pi] >= X1_RETRY_BLOQUEADOS_S)),
+        reverse=True))
+    d = limitar_oe(Decision(candidatas), lista_OE, libres)
+    if d.cancelar:
+        _cancelar_por_cupo([o for o in vivas if _soporte_de_orden(o) in d.cancelar], valor, libres)
+    if d.poner:
+        crear_ordenes_espera(lista_OA, ocupados, list(d.poner), valor, a, lotajes, dic_bloqueados)
 
 
 def cupo_de_valor(valor: str) -> int | None:
@@ -1348,24 +1424,27 @@ if __name__ == '__main__':
                             hay_salientes = any(_soporte_de_orden(o) not in lista_N for o in actual_OE)
                             cupo = (cupo_de_valor(valor) if modo is None
                                     else cupo_de_fraccion(valor, v.fraccion_tope, perdida_max))
+                            libres = None if cupo is None else cupo - len(actual_OA)
                             if modo is not None and v.cancelar_oe:
                                 for o in actual_OE:
                                     _cancelar_orden(o, valor)
                             elif cupo is not None and len(actual_OA) >= cupo:
                                 # Tope de OA: manda sobre el reemplazo y la promoción de O0 a OE, también en pausa.
                                 cancelar_ordenes_por_tope(actual_OE, valor, len(actual_OA), cupo)
-                            elif not puede_poner:
-                                pass   # sin datos al día o fuera de sesión: las OE quedan como están
+                            elif not puede_poner or (hay_salientes and pausado):
+                                # Sin datos al día, fuera de sesión o en pausa: las OE quedan, salvo las que pasan del cupo
+                                recortar_oe(actual_OE, valor, libres)
                             elif hay_salientes:
                                 # Caso (a): el conjunto de soportes cambió — reemplazo total
-                                if not pausado:
-                                    reemplazar_ordenes_espera(actual_OE, lista_OA, lista_N, valor, LOTAJES, dic_bloqueados)
+                                reemplazar_ordenes_espera(actual_OE, lista_OA, lista_N, valor, LOTAJES, dic_bloqueados,
+                                                          libres=libres)
                             else:
+                                # Caso (c): poda por saturación, solo sin reemplazo en curso. Va primero para que
+                                # las podadas no ocupen cupo.
+                                podadas = [] if pausado else podar_ordenes_saturacion(actual_OE, valor, N)
                                 # Caso (b): promoción normal de O0 a OE por margen
-                                crear_ordenes_espera(lista_OA, lista_OE, lista_N, valor, a, LOTAJES, dic_bloqueados)
-                                # Caso (c): poda por saturación, solo sin reemplazo en curso
-                                if not pausado:
-                                    podar_ordenes_saturacion(actual_OE, valor, N)
+                                promover_o0(actual_OE, lista_OA, lista_N, valor, a, LOTAJES, dic_bloqueados, libres,
+                                            podadas)
 
                         # C: Trailing stop en posiciones abiertas
                         # Si activa o mueve el SL de una posición recién ahora, propaga

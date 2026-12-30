@@ -47,7 +47,11 @@ el bróker la elimina.
 ## Tope de posiciones — aprobado; X1 lo aplica desde `[X5V4-P2]` (rama `x5v4-p2-tope-oa`, unida a `master` el 2026-12-07)
 
 Definición: cupo = parte entera de (fracción × valor de la cuenta / pérdida máxima, escalada por lote). Con las OA en
-el cupo se cancelan todas las OE y ningún O0 pasa a OE; no cierra OA. Un salto puede dejar más OA que el cupo.
+el cupo se cancelan todas las OE y ningún O0 pasa a OE; no cierra OA.
+
+Desde `[X5V5-W5]` (2026-12-30) las OE del activo no pasan de (cupo − OA): quedan las más cercanas al precio y una más
+cercana desplaza a la más lejana, también en pausa. Así, aunque entren todas juntas, las OA no superan el cupo. Solo
+quedan sobre el cupo si el cupo baja (cae el valor de la cuenta o sube `PERDIDA_MAX`).
 
 En X1: `cupo_de_valor` (`scripts/X1_trading.py`) usa `cupo_oa`, `TOPE_OA_FRACCION` de `config.py` (`None` lo apaga), el
 `equity` de la cuenta y `PERDIDA_MAX`/`LOTAJES` del activo. Se mira por activo, antes que el reemplazo y la promoción de O0 a

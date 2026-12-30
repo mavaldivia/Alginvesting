@@ -113,6 +113,13 @@ def test_limitar_oe_cuenta_lo_que_ya_se_cancela_y_no_toca_lo_que_cabe():
     assert reglas.limitar_oe(d, {90.0, 100.0, 101.0}, 4) == d      # quedan 4: 100, 101, 103 y 104
 
 
+def test_tope_no_deja_mas_oe_que_el_cupo_libre():
+    niveles = [59000.0, 58000.0, 57000.0]
+    assert decidir(niveles, [], [], 61000, cupo=2).poner == (59000.0, 58000.0)
+    assert decidir(niveles, [], [60000.0], 61000, cupo=2).poner == (59000.0,)
+    assert decidir(niveles, [57000.0], [], 61000, cupo=1) == reglas.Decision((59000.0,), (57000.0,))
+
+
 # ─── Receta contra el loop real de X1 ────────────────────────────────────────────────────────────
 
 def crear_escenario(semilla: int) -> dict:
@@ -183,7 +190,7 @@ def correr_x1(esc: dict, carpeta: Path, monkeypatch, tope: float | None = None, 
     return broker
 
 
-def correr_receta(esc: dict, cobertura: Counter) -> MT5Simulado:
+def correr_receta(esc: dict, cobertura: Counter, tope: float | None = None) -> MT5Simulado:
     valores, params, ciclos = esc['valores'], esc['params'], esc['ciclos']
     broker = MT5Simulado()
     for i in range(CICLOS):
@@ -201,8 +208,18 @@ def correr_receta(esc: dict, cobertura: Counter) -> MT5Simulado:
             soportes = reglas.normalizar_soportes(lista)
             oa = broker.positions_get(symbol=v)
             oe = {soporte_de_orden(o): o for o in broker.orders_get(symbol=v)}
+            cupo = None if tope is None else reglas.cupo_oa(tope, broker.account_info().equity, p['PM'], p['LOTE'],
+                                                             p['MIN'])
             d = reglas.decidir_ordenes(soportes, list(oe), [soporte_de_orden(x) for x in oa], precio, p['A'],
-                                       p['MIN'], p['UNITS'], p['N'], pausa)
+                                       p['MIN'], p['UNITS'], p['N'], pausa, cupo=cupo)
+            if cupo is not None and len(oa) < cupo:
+                quedan = len(set(oe) - set(d.cancelar)) + len(d.poner)
+                if d != reglas.Decision():
+                    assert quedan <= cupo - len(oa)
+                sin_tope = reglas.decidir_ordenes(soportes, list(oe), [soporte_de_orden(x) for x in oa], precio,
+                                                  p['A'], p['MIN'], p['UNITS'], p['N'], pausa)
+                if d != sin_tope:
+                    cobertura['tope recorta en reemplazo' if set(oe) - set(soportes) else 'tope recorta'] += 1
             if set(oe) - set(soportes):
                 cobertura['pausa con OE salientes' if pausa else
                           'reemplazo' if d != reglas.Decision() else 'reemplazo sin cambios'] += 1
@@ -246,4 +263,23 @@ def test_la_receta_envia_lo_mismo_que_x1(tmp_path, monkeypatch):
     # Sin esto la igualdad podría cumplirse sin haber pasado por alguna regla.
     for caso in ('poner', 'cancelar', 'compra', 'compra a otro precio que el soporte', 'stop', 'stop_tocado', 'cerrar', 'reemplazo',
                  'reemplazo sin cambios', 'pausa con OE salientes', 'poda'):
+        assert cobertura[caso] > 0, f'ningún escenario pasó por: {caso}'
+
+
+def test_la_receta_envia_lo_mismo_que_x1_con_tope(tmp_path, monkeypatch):
+    cobertura = Counter()
+    for semilla in SEMILLAS:
+        esc = crear_escenario(semilla)
+        carpeta = tmp_path / str(semilla)
+        carpeta.mkdir()
+        tope = (0.03, 0.06, 0.12)[semilla % 3]
+        with monkeypatch.context() as m:
+            x1 = correr_x1(esc, carpeta, m, tope=tope)
+        receta = correr_receta(esc, cobertura, tope=tope)
+        en_x1, en_receta = sorted(x1.registro), sorted(receta.registro)
+        distintos = sorted((Counter(en_x1) - Counter(en_receta)).items())[:3]
+        sobrantes = sorted((Counter(en_receta) - Counter(en_x1)).items())[:3]
+        assert en_x1 == en_receta, f'semilla {semilla}: solo X1 {distintos} | solo receta {sobrantes}'
+
+    for caso in ('tope recorta', 'tope recorta en reemplazo', 'compra'):
         assert cobertura[caso] > 0, f'ningún escenario pasó por: {caso}'

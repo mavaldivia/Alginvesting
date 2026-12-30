@@ -3855,3 +3855,10 @@ Claude: le dio los pasos 4 y 5. El zip muestra datos al día, las 8 hipótesis c
 Mauricio: invocó `/guardar`.
 Claude: cerró W4 en `done.md`.
 (Cierre: 2026-12-30 15:44)
+
+## SECCIÓN 485
+Mauricio: `/todos main`, eligió el ítem 1 (`[X5V5-W5]`, el tope de OA no frenaba las OE ya puestas) y aprobó con "aplica" la regla propuesta.
+Claude: midió el problema (hasta 246 OA sobre el cupo si se ejecutan todas las OE puestas) y aplicó «a lo más (cupo − OA) OE» en `reglas_ordenes`, el simulador, el modo ticks y X1. Pasan 955 pruebas y falla 1 que ya fallaba (`X1 --hipotesis` con ETHUSD, `[X5V5-W8]`); con H051, la mejor nueva de ETHUSD, la regla pasa el valor final de 12.719 a 10.668 USD y la peor caída de 21 % a 19 %. X1 solo probado sobre el MetaTrader5 simulado. Quedan W6 (llevarlo a la demo) y W7 (rehacer corridas y ranking).
+Mauricio: invocó `/guardar`.
+Claude: el loop volvió a correr (GOOGL H050, con la regla nueva) antes del cierre, así que el ranking mezcla corridas de las dos reglas hasta W7.
+(Cierre: 2026-12-30 17:43)

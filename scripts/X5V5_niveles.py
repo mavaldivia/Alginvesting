@@ -187,7 +187,7 @@ def generar(n: int, minimo: float, maximo: float, *, forma: Forma = uniforme, mo
 def contar(niveles: Sequence[float], oe, oa, precio: float, a: float, min_lotaje: float, units: float,
            cupo: int | None = None, pausa: bool = False) -> dict:
     """Cuántos niveles hay en O0, OE y OA, con el estado que dejó el motor, y por qué cada O0 no es OE:
-    `tope_oa` (las OA llenaron el cupo), `pausa_x1`, `sobre_el_precio` (el nivel no está bajo el precio),
+    `tope_oa` (las OA, o las OA más las OE, llenan el cupo), `pausa_x1`, `sobre_el_precio` (el nivel no está bajo el precio),
     `distancia_menor_a_A` (bajo el precio pero a menos de A) u `otro` (no debería pasar)."""
     oe, oa = set(oe), set(oa)
     libres = [s for s in set(niveles) if s not in oe and s not in oa]
@@ -201,6 +201,8 @@ def contar(niveles: Sequence[float], oe, oa, precio: float, a: float, min_lotaje
             motivos['sobre_el_precio'] += 1
         elif not reglas.distancia_ok(s, precio, a, min_lotaje, units):
             motivos['distancia_menor_a_A'] += 1
+        elif cupo is not None and len(oa) + len(oe) >= cupo:
+            motivos['tope_oa'] += 1   # no cabe: las OE llenan el cupo que dejan las OA (`[X5V5-W5]`)
         else:
             motivos['otro'] += 1
     return {'niveles': len(set(niveles)), 'oa': len(oa), 'oe': len(oe), 'o0': len(libres), 'motivos_o0': dict(motivos)}

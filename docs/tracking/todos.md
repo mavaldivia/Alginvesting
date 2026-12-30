@@ -33,9 +33,17 @@
 **Ejecución en Windows con la mejor hipótesis (2026-12-29, Mauricio)**: van antes que "Primero", en orden W1 → W2 → W3 (posición propuesta por Claude).
 
 
-- [ ] [NW] **[X5V5-W5] El tope de OA no frena las OE ya puestas** (2026-12-30, salió de X5V5-W4): X1 cancela las OE recién cuando las OA llegan al cupo, y las ya puestas pueden entrar todas juntas. En la ejecución del 2026-12-30, ANT pasó a 24 OA con cupo 15 (H048 deja niveles a 0,02 USD entre sí), y TSLA tiene 234 OE y MSFT 159 puestas, muy sobre su cupo. Se verifica: queda medido cuánto se pasa el cupo en el simulador y en la demo ante una caída brusca o un gap, y decidido si X1 pone a lo más (cupo − OA) OE. (I:9 C:4 H:7 → 1.98)
-  - Claude: medirlo y proponer las alternativas; si cambia la regla, va en X1, `reglas_ordenes` y el simulador.
-  - Mauricio: decidir la regla.
+- [ ] [NW] **[X5V5-W6] La regla del cupo en la demo de Windows** (2026-12-30, salió de X5V5-W5): `git pull --ff-only` y reiniciar `X1 --hipotesis`. Se verifica: en ningún activo las OE pasan de (cupo − OA) y `errores.log` no trae errores nuevos. (I:8 C:2 H:6 → 3.46) [dep: X5V5-W5]
+  - Claude: paso a paso y revisión del zip.
+  - Mauricio: correrlo en Windows y traer el zip.
+  - Skills: egm: no aplica. firecrawl: no aplica.
+- [ ] [NW] **[X5V5-W7] Poner al día las corridas con la regla del cupo** (2026-12-30, salió de X5V5-W5): las corridas guardadas, el criterio, el panel y `X5/v5/mejores/` son de la regla vieja y se mezclan con las nuevas. Volver a correr las mejores de cada activo y decidir si el loop busca de nuevo en ANT, ETHUSD y TSLA, los que más cambian. Se verifica: el ranking de cada activo compara solo corridas con la regla nueva. (I:9 C:3 H:8 → 2.83) [dep: X5V5-W5]
+  - Claude: proponer cómo rehacerlas (cuántas y cuánto demora) y correrlo.
+  - Mauricio: aprobar el alcance.
+  - Skills: egm: no aplica. firecrawl: no aplica.
+- [ ] [NW] **[X5V5-W8] Falla la prueba de `X1 --hipotesis` con ETHUSD** (2026-12-30, salió de X5V5-W5): `test_el_loop_de_x1_pone_las_oe_de_la_hipotesis[ETHUSD]` no pone OE; ya fallaba en `bc6f79a`, antes de la regla. Se verifica: se sabe si es la prueba o X1, y queda pasando. (I:5 C:2 H:4 → 2.24)
+  - Claude: diagnosticar y corregir.
+  - Mauricio: nada.
   - Skills: egm: no aplica. firecrawl: no aplica.
 
 **Al final de la Etapa 1 — celular y Orca (2026-12-21, Mauricio: "olvida los reportes al celular, déjalo para el final")**
