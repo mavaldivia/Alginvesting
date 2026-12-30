@@ -1,20 +1,20 @@
 {
   "activo": "NVDA",
-  "hipotesis": "H049",
-  "archivo": "X5/v5/hipotesis/NVDA/H049.py",
-  "huella": "a0ceb42b34c764cc",
+  "hipotesis": "H050",
+  "archivo": "X5/v5/hipotesis/NVDA/H050.py",
+  "huella": "f94c23c662daed3f",
   "combinacion": {
     "n": 250,
     "a": 7.5,
     "factor_b": 0.7,
     "perdida_max": 65.0,
     "delta_h": 48.0,
-    "d": "z30_p40_e35_w65_f92",
-    "semilla": 88
+    "d": "z30_p40_e35_w65_f92_s10_m100",
+    "semilla": 110
   },
   "nivel_riesgo": 40,
   "inicio": "2022-01-03",
   "criterio": 4,
-  "puntaje": 4.140135665235051,
+  "puntaje": 4.301642549838785,
   "datos_hasta": "2026-12-29 00:00:00"
 }
