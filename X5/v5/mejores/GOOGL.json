@@ -1,20 +1,20 @@
 {
   "activo": "GOOGL",
-  "hipotesis": "H049",
-  "archivo": "X5/v5/hipotesis/GOOGL/H049.py",
-  "huella": "5ad4c4b797f45efd",
+  "hipotesis": "H050",
+  "archivo": "X5/v5/hipotesis/GOOGL/H050.py",
+  "huella": "0e69380e6aeb881f",
   "combinacion": {
     "n": 250,
     "a": 21.0,
     "factor_b": 1.0,
     "perdida_max": 62.0,
     "delta_h": 72.0,
-    "d": "b15_w99_q85_s6_h62_l48_u4000_k50_a210_c210@2022-05-23",
-    "semilla": 25
+    "d": "b10_w99_q85_s6_h62_l48_u4000_k50_a210_c210_g50@2022-05-23",
+    "semilla": 12
   },
   "nivel_riesgo": 75,
   "inicio": "2022-01-03",
   "criterio": 4,
-  "puntaje": 10.895778909209968,
+  "puntaje": 12.119233488055768,
   "datos_hasta": "2026-12-29 00:00:00"
 }
