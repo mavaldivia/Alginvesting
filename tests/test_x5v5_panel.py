@@ -950,3 +950,11 @@ def test_la_pagina_pinta_el_bloque_de_parametros_al_final_de_la_ficha():
     js = (pn.PAGINA / 'panel.js').read_text(encoding='utf-8')
     assert 'wrap.appendChild(bloqueConfiabilidad(h)); wrap.appendChild(bloqueParametros(h));' in js
     assert "tit.textContent = 'Parámetros C1'" in js
+
+
+def test_el_reparto_escrito_de_una_hipotesis_sellada_sale_de_repartos_json(tmp_path, monkeypatch):
+    (tmp_path / 'BTCUSD').mkdir()
+    (tmp_path / 'BTCUSD' / 'repartos.json').write_text('{"H000": "uniforme"}', encoding='utf-8')
+    monkeypatch.setattr(pn, 'CARPETA_REPARTOS', tmp_path)
+    assert pn._repartos('BTCUSD') == {'H000': 'uniforme'}
+    assert pn._repartos('ETHUSD') == {}

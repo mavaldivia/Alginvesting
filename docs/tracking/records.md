@@ -3841,3 +3841,10 @@ Claude: cerró O6 en `done.md` y anotó `[X5V5-O9]` (confirmar el `hash` nuevo e
 Mauricio: pidió el ítem 1 de la sección main (X5V5-W4).
 Claude: revisó el zip del chequeo previo (commit 26097d6): datos al día, 8 hipótesis cargan, ninguna OA se cerraría, X1 sin errores nuevos y un WinError 5 de X2 en X0 a las 08:50. Dio luz verde al paso 4, avisando que las OE de la demo siguen puestas hasta que X1 las reemplace con la sesión abierta. Zip guardado en resources/windows/. W4 queda abierto hasta el segundo zip.
 (Cierre: 2026-12-30 11:38)
+
+## SECCIÓN 483
+Mauricio: preguntó cómo se distribuyen los N soportes y resistencias en las hipótesis de X5 v5, que no se le había comentado, y qué es el modo "regular".
+Claude: explicó que no son equidistantes salvo en las primeras: cada hipótesis define forma (tramos, bandas, mezcla) y modo (regular, al azar o grilla con desorden), con el reparto de la mejor de cada activo.
+Mauricio: pidió hacerlo ahora: ver la hipótesis escrita en el panel, con detalle (uniforme entre a y b, y qué es cada término).
+Claude: `[X5V5-C19]`: bloque "Reparto de los niveles" con glosario en la ficha; las 64 del panel escritas desde su código en `repartos.json` (los `H*.py` están sellados); `reglas.d.reparto` obligatorio en las nuevas. Pruebas de X5 v5 pasan y el panel quedó actualizado en claude.ai; no se miró la página en el navegador.
+(Cierre: 2026-12-30 12:33)

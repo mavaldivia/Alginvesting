@@ -725,3 +725,10 @@ def test_la_politica_de_un_argumento_se_llama_solo_con_el_estado(carpeta):
     c = h.cargar('BTCUSD', 'H000', carpeta)
     assert not c.recibe_combinacion
     assert h.politica_de(c, h.plan_de(c.declaracion)[0].valores) is c.politica
+
+
+def test_una_hipotesis_nueva_exige_el_reparto_escrito(monkeypatch):
+    problemas = []
+    h._revisar_reparto(None, problemas)
+    h._revisar_reparto('x' * h.MIN_REPARTO, problemas)
+    assert len(problemas) == 1 and 'reglas.d.reparto' in problemas[0]

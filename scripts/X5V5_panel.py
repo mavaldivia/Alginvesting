@@ -81,6 +81,7 @@ def _regla_validez() -> str:
 
 PARAMETROS = ('a', 'factor_b', 'perdida_max', 'tope', 'cupo_oa', 'n')   # `[X5V5-C8]`; la página pone sus etiquetas
 PUESTOS_COLOR = 8   # las mejores que van en color; el resto, gris (`[X5V5-C5]`)
+CARPETA_REPARTOS = gc.CARPETA_X5_V5_HIPOTESIS   # {activo}/repartos.json: el reparto escrito de las que se sellaron sin `d.reparto`
 ARCHIVO_COLORES = 'colores.json'   # {activo: {hipótesis: color}} de la última vez; solo lo lee este script
 
 
@@ -266,6 +267,12 @@ def _memoria(activo: str, origen: Path) -> dict:
     return json.loads(ruta.read_text(encoding='utf-8')) if ruta.exists() else {}
 
 
+def _repartos(activo: str) -> dict:
+    """{hipótesis: texto} de las hipótesis selladas antes de que `d.reparto` fuera obligatorio: su archivo no se puede tocar."""
+    ruta = Path(CARPETA_REPARTOS) / activo / 'repartos.json'
+    return json.loads(ruta.read_text(encoding='utf-8')) if ruta.exists() else {}
+
+
 def _analisis(carpeta: Path) -> dict | None:
     ruta = carpeta / 'analisis.json'
     return json.loads(ruta.read_text(encoding='utf-8')) if ruta.exists() else None
@@ -327,6 +334,7 @@ def armar_activo(activo: str, origen: Path = gc.CARPETA_X5_V5, colores_previos: 
     ev = mt.evaluar(metricas, version)
     colores = asignar_colores(orden[:PUESTOS_COLOR], colores_previos or {})
     hipotesis, curvas, parametros, previas = [], [], [], []
+    repartos = _repartos(activo)
     capital = None
     for c, m, corrida, curva in legibles:
         h = c.name
@@ -347,6 +355,7 @@ def armar_activo(activo: str, origen: Path = gc.CARPETA_X5_V5, colores_previos: 
                 'que_paso': analisis.get('que_paso'), 'aprendizaje': analisis.get('aprendizaje'), 'sigue': analisis.get('sigue'),
                 'confiabilidad': _confiabilidad(analisis_corrida, previas, combinacion),
                 'parametros_c1': _parametros_c1(corrida, fila_parametros),
+                'reparto': declarado.get('reglas', {}).get('d', {}).get('reparto') or repartos.get(h),
             })
             series = {clave: _serie_diaria(k, curva, capital) for clave, k in mt.COMPONENTES.items() if k.serie is not None}
             inicio = min(s.index[0] for s in series.values())

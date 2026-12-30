@@ -99,6 +99,10 @@ MIN_CORRIDAS = 2000
 HORAS_MAX = 2.0
 PROCESOS = 8              # con los que se midió `seg_backtesting` (los núcleos de este Mac)
 EXIGIR_RANGO_CORRIDAS = True   # las pruebas lo apagan: sus hipótesis son de pocas corridas
+# Toda hipótesis nueva explica en `d.reparto` cómo reparte los niveles; el panel lo muestra en la ficha. Las selladas antes
+# no lo traen (su texto está en `{activo}/repartos.json`). Las pruebas lo apagan.
+EXIGIR_REPARTO = True
+MIN_REPARTO = 200
 
 
 class HipotesisInvalida(ValueError):
@@ -376,7 +380,7 @@ def _revisar_d(r, problemas: list):
     if not isinstance(r, dict):
         problemas.append('reglas.d: debe ser un diccionario')
         return
-    _claves(r, CLAVES_D, 'reglas.d', problemas, opcionales=('opciones', 'semillas'))
+    _claves(r, CLAVES_D, 'reglas.d', problemas, opcionales=('opciones', 'semillas', 'reparto'))
     if 'regla' in r:
         _texto(r['regla'], 'reglas.d.regla', problemas)
     if 'opciones' in r:
@@ -401,6 +405,13 @@ def _revisar_d(r, problemas: list):
         problemas.append('reglas.d.semillas: debe ser un entero desde 1')
     elif 'semillas' in r and azar is not True and semillas != 1:
         problemas.append('reglas.d.semillas: sin `azar` la semilla no cambia nada y la corrida es una sola; quita `semillas`')
+
+
+def _revisar_reparto(texto, problemas: list):
+    if not isinstance(texto, str) or len(texto.strip()) < MIN_REPARTO:
+        problemas.append(f'reglas.d.reparto: explica en al menos {MIN_REPARTO} caracteres cómo se reparten los niveles: '
+                         'cuántos, modo (regular, al azar o grilla con desorden), qué parte va en cada tramo y entre qué '
+                         'precios, cuándo se rehace y un ejemplo con precio 100')
 
 
 def _revisar_corridas(d: dict, activo: str, nueva: bool, problemas: list):
@@ -453,6 +464,8 @@ def _revisar_declaracion(d, activo: str, id_: str, carpeta: Path, nueva: bool = 
                     _revisar_numerica(k, reglas[k], getattr(limites, k), problemas)
             if 'd' in reglas:
                 _revisar_d(reglas['d'], problemas)
+                if nueva and EXIGIR_REPARTO and isinstance(reglas['d'], dict):
+                    _revisar_reparto(reglas['d'].get('reparto'), problemas)
             if not problemas:
                 _revisar_corridas(d, activo, nueva, problemas)
     return problemas

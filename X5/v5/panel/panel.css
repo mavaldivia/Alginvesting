@@ -236,3 +236,8 @@ th[aria-sort="descending"] button::after { content: ' ▼'; font-size: 10px; }
   .chip { transition: background-color 0.12s ease; }
 }
 
+
+/* Reparto de los niveles: el texto trae sus saltos de línea */
+.reparto { white-space: pre-line; max-width: 72ch; margin: 8px 0; }
+.kpi details summary { cursor: pointer; color: var(--fg2); }
+.kpi details dl { margin-top: 10px; }

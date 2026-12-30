@@ -466,3 +466,7 @@
 
 - [x] [NW] **[X5V5-C14] Una sola sesión de loops a la vez** (2026-12-29): `scripts/X5V5_candado.py`; `ejecutar_loops` y `x5v5-loop` toman el candado antes de partir y lo sueltan al terminar. El candado es del proceso `claude` de la sesión, y además frena si hay un backtesting corriendo fuera de ella. Probado con una tabla de procesos simulada (`tests/test_x5v5_candado.py`) y contra el loop real de ETHUSD, que se detectó por el backtesting; no se probó con dos sesiones reales que usen el candado. Sin pasada de egm (la invoca Mauricio).
 - [x] [NW] **[X5V5-C15] Elegir el próximo activo en código** (2026-12-29): `scripts/X5V5_proximo.py`, con la regla aprobada por Mauricio (menos hipótesis; después el que está subiendo; después el más antiguo sin análisis; después alfabético). El paso 0 de `ejecutar_loops` lo llama y el `PRÓXIMO` del monitor lo usa. `tests/test_x5v5_proximo.py`. Sin pasada de egm (la invoca Mauricio).
+
+### X5V5 — reparto de niveles en el panel
+
+- [x] [NW] **[X5V5-C19] El panel explica cómo reparte los niveles cada hipótesis** (2026-12-30, Mauricio): bloque "Reparto de los niveles" en la ficha, con cuántos, modo, qué parte va en cada tramo, cuándo se rehace, un ejemplo y el glosario de los términos. Las 64 hipótesis del panel se escribieron leyendo su código (`X5/v5/hipotesis/{ACTIVO}/repartos.json`, porque sus archivos están sellados). Las nuevas traen `reglas.d.reparto` y el revisor lo exige.

@@ -675,6 +675,7 @@
     insignias(h).forEach(x => cab.appendChild(x));
     if (h.compara_con) { const p = document.createElement('span'); p.className = 'nota'; p.textContent = 'Se compara con ' + h.compara_con; cab.appendChild(p); }
     wrap.appendChild(cab);
+    wrap.appendChild(bloqueReparto(h));
     const dl = document.createElement('dl');
     [
       ['Qué cambió', h.cambio], ['Por qué debería servir', h.mecanismo], ['Cómo se comprueba', h.comprobacion],
@@ -689,6 +690,39 @@
     wrap.appendChild(dl); wrap.appendChild(bloquePuntaje(h)); wrap.appendChild(bloqueConfiabilidad(h)); wrap.appendChild(bloqueParametros(h));
     caja.appendChild(wrap);
   }
+  // Cómo reparte los niveles la hipótesis, escrito, y qué quiere decir cada término.
+  const GLOSARIO = [
+    ['Nivel', 'Un precio donde la hipótesis quiere comprar. Si está bajo el precio de hoy puede ser una OE; si no, espera como O0.'],
+    ['Mínimo, máximo y rango visto', 'El precio más bajo y más alto que se conocían en ese momento de la simulación (nunca el futuro). Si el mínimo es 100 y el máximo 500, un precio de 200 está en el 25 % del rango visto. Ningún nivel sale de ahí.'],
+    ['Uniforme entre a y b', 'Todos los precios entre a y b tienen la misma posibilidad de tener un nivel. No se concentra en ninguna parte.'],
+    ['Regular', 'Sin sorteo. Los niveles se ponen de modo que entre dos seguidos quede la misma parte del reparto. Con 5 niveles uniformes entre 100 y 200 salen 100, 125, 150, 175 y 200, siempre.'],
+    ['Al azar', 'Los niveles se sortean con el reparto como probabilidad. Con 5 niveles uniformes entre 100 y 200 puede salir 103, 118, 121, 164 y 197: quedan huecos y grupos.'],
+    ['Semilla', 'El número que fija un sorteo: la misma semilla da los mismos niveles. Se corren varias para ver cuánto del resultado es suerte.'],
+    ['Grilla con desorden', 'Primero la grilla regular y después cada nivel se corre un poco al azar. Con un nivel cada 10 USD y desorden de 5 %, cada uno se mueve hasta 0,5 USD.'],
+    ['Banda o tramo', 'Una franja de precios que se lleva una parte de los niveles. La banda del precio − 6 % al precio, con el precio en 100, va de 94 a 100.'],
+    ['Parte pareja', 'El porcentaje que se reparte uniforme en todo el rango visto, aparte de las bandas. Puede caer también dentro de ellas.'],
+    ['Con las OA', 'Cada OA ocupa el lugar del nivel que le queda más cerca, para no comprar dos veces al mismo precio. En las hipótesis que dicen "más las OA abiertas", si pasan de 250 quedan solo los 250 más cercanos al precio.'],
+    ['Cuándo se rehace', 'Los niveles quedan fijos hasta que la hipótesis los vuelve a generar con el precio, mínimo y máximo de ese momento.'],
+  ];
+  function bloqueReparto(h) {
+    const caja = document.createElement('div'); caja.className = 'kpi';
+    const tit = document.createElement('h3'); tit.textContent = 'Reparto de los niveles'; caja.appendChild(tit);
+    const p = document.createElement('p'); p.className = 'reparto';
+    p.textContent = h.reparto || 'Sin escribir todavía para esta hipótesis.';
+    caja.appendChild(p);
+    const det = document.createElement('details'), res = document.createElement('summary');
+    res.textContent = 'Qué quiere decir cada término'; det.appendChild(res);
+    const dl = document.createElement('dl');
+    GLOSARIO.forEach(par => {
+      const g = document.createElement('div');
+      const dt = document.createElement('dt'); dt.textContent = par[0];
+      const dd = document.createElement('dd'); dd.textContent = par[1];
+      g.append(dt, dd); dl.appendChild(g);
+    });
+    det.appendChild(dl); caja.appendChild(det);
+    return caja;
+  }
+
   // La cuenta del puntaje de la hipótesis ([X5V5-C6]): cada término con su peso y su F, y la suma.
   function bloquePuntaje(h) {
     const c = info().criterio, obj = c.objetivos || [];
