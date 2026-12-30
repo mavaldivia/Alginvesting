@@ -2041,3 +2041,9 @@ Con el orden ya fijado (primero se retiran las repetidas y después se eligen la
 
 - El candado es del proceso `claude` de la sesión (pid y hora de inicio): si la sesión se cortó, el proceso no existe y no frena. Se descartó un latido: formular puede pasar más de una hora sin dar señal.
 - Además frena un `X5V5_iteracion.py` o `X5V5_correr.py` corriendo fuera de la sesión (cubre sesiones que partieron sin candado y corridas a mano).
+
+## 2026-12-29 — `[X5V5-O6]`: el `hash` de X2 sale de CoinMetrics
+
+- BTCUSD toma `HashRate` (TH/s) del último día cerrado de CoinMetrics, la misma fuente de `X5V5_x2_historia.py`; el `netHashesPerSecond` de Yahoo quedó pegado. La clave cruda pasa a `hashrate` para que la tendencia no compare contra el valor viejo, en otra unidad.
+- ETHUSD queda sin `hash` (ya no se mina) y sin `supply_ratio` (no tiene emisión máxima).
+- Efecto: sin contraparte, el componente `hash` de BTCUSD y ETHUSD queda neutro (0,5); antes era fijo 1 y 0. El score de BTCUSD baja y el de ETHUSD sube cerca de 0,1 desde que Windows actualice.

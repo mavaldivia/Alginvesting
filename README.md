@@ -110,7 +110,7 @@ El optimizador (`nuevo_optimizador_2`) usa búsqueda local iterativa con ajuste 
 
 `X2_fundamentals.py` genera un score `[0,1]` por activo con dos componentes:
 
-- **score_cross** (corte transversal): normaliza métricas dentro del universo de activos del día. Acciones vía yfinance (ROE, márgenes, FCF, crecimiento, P/E, deuda, analistas). Crypto vía yfinance + CoinGecko + Fear & Greed.
+- **score_cross** (corte transversal): normaliza métricas dentro del universo de activos del día. Acciones vía yfinance (ROE, márgenes, FCF, crecimiento, P/E, deuda, analistas). Crypto vía yfinance + CoinGecko + Fear & Greed, y CoinMetrics para el hash rate de BTCUSD.
 - **score_tendencia**: compara valores crudos de hoy vs. hace `DIAS_TENDENCIA=30` días desde `x2_history.json`. Delta por campo, normalizado y ponderado.
 
 Score final = `(1 - W_TENDENCIA) × score_cross + W_TENDENCIA × score_tendencia` (0.5 neutral si < 7 días de historia).
@@ -347,6 +347,7 @@ python scripts/X2_fundamentals.py --forzar
 
 ## Changelog
 
+- **2026-12-29** — fix(x2): el hash de BTCUSD sale de CoinMetrics
 - **2026-12-29** — feat(x5-v5): el monitor muestra "definiendo hipótesis" con su tiempo (C18)
 - **2026-12-29** — feat(x5-v5): operar en X1 la mejor hipótesis de cada activo y modo solo datos de X0
 - **2026-12-29** — docs(tracking): planificar modos de Windows (W1 a W3) y cerrar C17

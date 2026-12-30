@@ -3829,3 +3829,10 @@ Claude: el paso 0 de ejecutar_loops ahora llama al script y C15 quedó cerrado. 
 Mauricio: pidió `/todos main` y eligió X5V5-C18 (que el monitor muestre que se está definiendo la hipótesis), con texto y tiempo; después `/guardar`.
 Claude: en `formulando` la cabecera dice "definiendo hipótesis" y bajo la barra aparece el activo, el texto y el tiempo (`monitor.js`, `monitor.css`). Revisado con una captura de estado de prueba y 28 pruebas; falta verlo en un ciclo real. C18 cerrado en `done.md`; no se tocaron los archivos del loop en curso.
 (Cierre: 2026-12-29 22:42)
+
+## SECCIÓN 481
+Mauricio: `/todos main`, pidió los 14 títulos, preguntó por M1 y las dependencias de F6 y O6, y eligió trabajar ambos.
+Claude: listó los pendientes de X5_V5. En O6 cambió la fuente del `hash` de X2 a CoinMetrics (clave `hashrate`; ETHUSD queda sin `hash` ni `supply_ratio`); el componente `hash` queda neutro y el score de BTCUSD baja cerca de 0,1. En F6 probó junio de ETHUSD (minutos y ticks iguales, -152 USD) y dejó el comando de la medición completa.
+Mauricio: está corriendo la medición en otro terminal; F6 no se cierra hasta que termine, O6 sí se cierra. Invocó `/guardar`.
+Claude: cerró O6 en `done.md` y anotó `[X5V5-O9]` (confirmar el `hash` nuevo en Windows). F6 sigue abierto.
+(Cierre: 2026-12-29 23:04)

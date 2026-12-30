@@ -19,7 +19,7 @@ import json
 import math
 import sys
 import time
-from datetime import date, datetime, timedelta
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
 import requests
@@ -54,9 +54,11 @@ _CG_ID = {
     'ETHUSD': 'ethereum',
 }
 
+_CM_HASH = {'BTCUSD': 'btc'}
+
 _CAMPOS_STOCK  = ['roe', 'margins', 'fcf_yield', 'rev_growth', 'earn_growth',
                   'forward_pe', 'ev_ebitda', 'debt_eq', 'short_pct', 'analyst']
-_CAMPOS_CRYPTO = ['hash', 'vol_mcap', 'supply_ratio', 'mcap',
+_CAMPOS_CRYPTO = ['hashrate', 'vol_mcap', 'supply_ratio', 'mcap',
                   'momentum_7d', 'momentum_30d', 'fear_greed']
 
 # Campos donde un valor más bajo es mejor (se invierten en score cross y en delta de tendencia)
@@ -180,6 +182,24 @@ def _get_fear_greed() -> float | None:
     return None
 
 
+def _get_hashrate(valor: str) -> float | None:
+    """Hash rate (TH/s) del último día cerrado, de CoinMetrics: el `netHashesPerSecond` de Yahoo quedó pegado.
+    Solo para los activos que se minan; la clave es `hashrate` para que la tendencia no lo compare con el de Yahoo."""
+    codigo = _CM_HASH.get(valor)
+    if not codigo:
+        return None
+    try:
+        desde = datetime.now(timezone.utc).date() - timedelta(days=7)
+        r = requests.get('https://community-api.coinmetrics.io/v4/timeseries/asset-metrics',
+                         params={'assets': codigo, 'metrics': 'HashRate', 'start_time': desde.isoformat()}, timeout=10)
+        r.raise_for_status()
+        hoy = datetime.now(timezone.utc).date().isoformat()
+        cerrados = [d for d in r.json()['data'] if d['time'][:10] < hoy]
+        return _to_float(cerrados[-1]['HashRate'])
+    except Exception:
+        return None
+
+
 def _get_crypto_data(valor: str, fear_greed: float | None) -> dict:
     t    = yf.Ticker(_YF_TICKER[valor])
     info = t.info
@@ -212,7 +232,7 @@ def _get_crypto_data(valor: str, fear_greed: float | None) -> dict:
 
     return {
         '_id':          valor,
-        'hash':         info.get('netHashesPerSecond'),
+        'hashrate':     _get_hashrate(valor),
         'vol_mcap':     vol_mcap,
         'supply_ratio': supply_ratio,
         'mcap':         mcap,
@@ -255,7 +275,7 @@ def _score_crypto(data: dict, universe: list, pesos: dict) -> dict:
 
     fg = data.get('fear_greed')
     components = {
-        'hash':         n('hash'),
+        'hash':         n('hashrate'),
         'vol_mcap':     n('vol_mcap'),
         'supply':       n('supply_ratio', invert=True),
         'mcap':         n('mcap'),

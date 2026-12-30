@@ -421,6 +421,7 @@
 ### X5V5 — X5V5_x2_historia.py
 
 - [x] **[X5V5-O1] Reconstruir la historia de X2 para BTCUSD, métrica por métrica** (2026-12-28): las 7 métricas desde 2022 en `S_t`, cada una con su antigüedad; calzan con el X2 real salvo `hash`, que no se puede contrastar. Falta solo la revisión `/egm lite`, opcional.
+- [x] **[X5V5-O6] X2: `hash` pegado y `supply_ratio` vacío en ETHUSD** (2026-12-29): el `hash` de BTCUSD sale de CoinMetrics (clave `hashrate`); ETHUSD queda sin `hash` ni `supply_ratio` porque no existen. Probado en el Mac; falta verlo en Windows (`[X5V5-O9]`).
 
 ### X5V5 — cobertura_datos.py
 
