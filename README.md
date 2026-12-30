@@ -347,6 +347,7 @@ python scripts/X2_fundamentals.py --forzar
 
 ## Changelog
 
+- **2026-12-29** — feat(x5-v5): el monitor muestra "definiendo hipótesis" con su tiempo (C18)
 - **2026-12-29** — feat(x5-v5): operar en X1 la mejor hipótesis de cada activo y modo solo datos de X0
 - **2026-12-29** — docs(tracking): planificar modos de Windows (W1 a W3) y cerrar C17
 - **2026-12-29** — feat(x5-v5): logos reales de los activos en el monitor de los loops y cierre de C13

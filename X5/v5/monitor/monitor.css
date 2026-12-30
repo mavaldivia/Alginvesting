@@ -55,4 +55,5 @@ body { margin: 0; background: var(--bg); color: var(--fg); font-family: var(--f-
 @keyframes pasar { from { left: 0; } to { left: 70%; } }
 .barra .pct { font-family: var(--f-num); font-size: 22px; width: 84px; text-align: right; white-space: nowrap; }
 .detalle { grid-column: 2; margin-top: -8px; color: var(--fg2); font-size: 14px; min-height: 20px; }
+.detalle.definiendo { color: var(--fg); font-size: 20px; }
 .detalle b { color: var(--fg); font-weight: 500; font-family: var(--f-num); }

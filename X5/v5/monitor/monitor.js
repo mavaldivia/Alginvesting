@@ -19,7 +19,7 @@ const ANILLO = [
 ];
 
 const FASES = {
-  iniciando: 'iniciando', formulando: 'formulando la hipótesis', corriendo: 'corriendo el backtesting',
+  iniciando: 'iniciando', formulando: 'definiendo hipótesis', corriendo: 'corriendo el backtesting',
   cerrando: 'análisis, panel y resumen', ciclo_listo: 'ciclo terminado, eligiendo el siguiente', terminado: 'loops detenidos',
 };
 
@@ -169,6 +169,10 @@ function dibujar() {
   const trozos = [];
   if (e.activo) trozos.push(`<b>${e.activo}${e.hipotesis ? ' ' + e.hipotesis : ''}</b>`);
   if (conAvance) trozos.push(`corridas <b>${num(e.hechas)}</b> de <b>${num(e.total)}</b>`, `transcurrido <b>${dur(e.transcurrido_s)}</b>`);
+  // En esta fase no hay log que mostrar: el texto y el tiempo (la edad del dato es desde que partió la fase) dicen que sigue vivo
+  const definiendo = fase === 'formulando';
+  if (definiendo) trozos.push(FASES[fase], `<b>${dur(e.edad_dato_s)}</b>`);
+  $('detalle').classList.toggle('definiendo', definiendo);
   if (e.aviso && e.estado !== 'sin_datos') trozos.push(e.aviso);
   $('detalle').innerHTML = trozos.join(' · ');
 

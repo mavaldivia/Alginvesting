@@ -86,7 +86,7 @@ Lo que se guarda en `loop_vivo.json` y lo que muestra la página:
 | Fase | Quién la anota | Qué muestra la página |
 |---|---|---|
 | `iniciando` | `iniciar`, al partir la skill (borra el estado de una sesión anterior) | "iniciando", barra sin porcentaje |
-| `formulando` | `anotar --activo`, junto al primer comando que corre con el activo elegido (el estado de la memoria, paso 1), porque recién ahí se sabe cuál es | barra sin porcentaje, "formulando la hipótesis" |
+| `formulando` | `anotar --activo`, junto al primer comando que corre con el activo elegido (el estado de la memoria, paso 1), porque recién ahí se sabe cuál es | barra sin porcentaje, "definiendo hipótesis" en la cabecera y, destacado bajo la barra, con el tiempo que lleva (`[X5V5-C18]`) |
 | `corriendo` | `anotar` en el paso 2, junto al `date` de la línea del ciclo | barra con n / total, restante y término |
 | `cerrando` | nadie: se infiere (`n ≥ total`, o la carpeta `.H###.corriendo` ya no existe y está `H###/corrida.json`) | barra llena, "análisis, panel y resumen", sin aviso ámbar con el umbral de `corriendo` |
 | `ciclo_listo` | `anotar` después del comando del paso 3 | "ciclo terminado, eligiendo el siguiente" |

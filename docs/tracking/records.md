@@ -3824,3 +3824,8 @@ Claude: C15: scripts/X5V5_proximo.py con la regla de qué activo sigue, usada po
 Mauricio: aprobó la regla de desempate.
 Claude: el paso 0 de ejecutar_loops ahora llama al script y C15 quedó cerrado. 41 pruebas de candado, próximo y monitor pasaron.
 (Cierre: 2026-12-29 22:32)
+
+## SECCIÓN 480
+Mauricio: pidió `/todos main` y eligió X5V5-C18 (que el monitor muestre que se está definiendo la hipótesis), con texto y tiempo; después `/guardar`.
+Claude: en `formulando` la cabecera dice "definiendo hipótesis" y bajo la barra aparece el activo, el texto y el tiempo (`monitor.js`, `monitor.css`). Revisado con una captura de estado de prueba y 28 pruebas; falta verlo en un ciclo real. C18 cerrado en `done.md`; no se tocaron los archivos del loop en curso.
+(Cierre: 2026-12-29 22:42)
