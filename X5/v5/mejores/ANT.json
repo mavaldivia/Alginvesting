@@ -1,20 +1,20 @@
 {
   "activo": "ANT",
-  "hipotesis": "H047",
-  "archivo": "X5/v5/hipotesis/ANT/H047.py",
-  "huella": "4e424e4fe245710f",
+  "hipotesis": "H048",
+  "archivo": "X5/v5/hipotesis/ANT/H048.py",
+  "huella": "9e558d6bfd32f6ef",
   "combinacion": {
     "n": 250,
     "a": 1.5,
     "factor_b": 1.0,
     "perdida_max": 1500.0,
     "delta_h": 72.0,
-    "d": "H96_W30_A14_F999_S0_Q90@2026-11-20",
+    "d": "H96_W30_A14_F999_U80_R40_S0_Q90@2026-11-20",
     "semilla": null
   },
   "nivel_riesgo": 30,
   "inicio": "2026-11-17",
   "criterio": 4,
-  "puntaje": 1.417504803902352,
+  "puntaje": 1.4427940315500933,
   "datos_hasta": "2026-12-29 00:00:00"
 }
