@@ -1,20 +1,20 @@
 {
   "activo": "ETHUSD",
-  "hipotesis": "H046",
-  "archivo": "X5/v5/hipotesis/ETHUSD/H046.py",
-  "huella": "b153ed12ea5c8921",
+  "hipotesis": "H048",
+  "archivo": "X5/v5/hipotesis/ETHUSD/H048.py",
+  "huella": "a09b85eea64b35bc",
   "combinacion": {
-    "n": 230,
+    "n": 244,
     "a": 12.0,
     "factor_b": 0.3,
     "perdida_max": 1000.0,
-    "delta_h": 1.0,
+    "delta_h": 6.0,
     "d": "j5k3a9u4800",
-    "semilla": 3
+    "semilla": 19
   },
   "nivel_riesgo": 0,
   "inicio": "2022-01-01",
   "criterio": 4,
-  "puntaje": 2.6293822315304007,
+  "puntaje": 2.6820450967613993,
   "datos_hasta": "2026-12-29 00:00:00"
 }
