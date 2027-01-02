@@ -52,7 +52,7 @@
   - Claude: dejar el script de chequeo y el paso a paso (skill `mac-to-windows`).
   - Mauricio: correrlo en Windows y traer el zip.
   - Skills: egm: no aplica. firecrawl: no aplica.
-- [ ] [NW] **[X5V5-F25] Loops hasta tener una hipótesis válida en cada activo** (2027-01-01): BTCUSD, ETHUSD, TSLA, GOOGL, NVDA, AMZN y MSFT no tenían ninguna válida entre sus 8 mejores. Se corre `/ejecutar_loops` con la regla puesta, partiendo por esos 7; cada activo que consiga una pasa por F24 y W8. Reemplaza la pregunta de W7 sobre buscar de nuevo en ANT, ETHUSD y TSLA. Se verifica: los 8 activos con una válida exportada. (I:9 C:3 H:8 → 2.83) [dep: X5V5-F21, X5V5-F23]
+- [ ] [NW] **[X5V5-F25] Loops hasta tener una hipótesis válida en cada activo** (2027-01-01): BTCUSD, ETHUSD, TSLA, GOOGL, NVDA, AMZN y MSFT no tenían ninguna válida entre sus 8 mejores. Se corre `/ejecutar_loops` con la regla puesta, partiendo por esos 7; cada activo que consiga una pasa por F24 y W9. Reemplaza la pregunta de W7 sobre buscar de nuevo en ANT, ETHUSD y TSLA. Se verifica: los 8 activos con una válida exportada. (I:9 C:3 H:8 → 2.83) [dep: X5V5-F21, X5V5-F23]
   - Claude: dirigir el loop y avisar cada activo que consiga una válida.
   - Mauricio: lanzar `/ejecutar_loops`.
   - Skills: egm: no aplica. firecrawl: no aplica.
