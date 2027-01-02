@@ -48,7 +48,7 @@
 - [ ] [NW] **[X5V5-F22] Reiniciar en X1 un activo cuya hipótesis no cumple** (2027-01-01, Mauricio): si la hipótesis que opera no cumple F21 y hay una válida que la reemplace, X1 cierra todas las OA del activo aunque sea con pérdida, cancela sus OE y parte de cero. Sin reemplazo válido no cierra nada. Vale para los casos futuros. En demo está autorizado sin preguntar; antes de una cuenta real se vuelve a decidir. Se verifica: con el MetaTrader5 simulado, no quedan OA ni OE anteriores antes de poner las nuevas. (I:9 C:3 H:7 → 2.65) [dep: X5V5-F21]
   - Claude: implementarlo en X1 con pruebas.
   - Skills: egm: no aplica. firecrawl: no aplica.
-- [ ] **[X5V5-W8] Reinicio en la demo de Windows** (2027-01-01): `git pull --ff-only` y reiniciar `X1 --hipotesis`. El primero es ANT (opera H048, no válida; 24 OA al 2027-01-01). Se repite por cada activo que consiga una válida. Se verifica: el zip muestra que el activo reiniciado quedó solo con OE y OA de la hipótesis nueva y `errores.log` no trae errores. (I:9 C:2 H:7 → 3.97) [dep: X5V5-F22, X5V5-F24]
+- [ ] **[X5V5-W9] Reinicio en la demo de Windows** (2027-01-01): `git pull --ff-only` y reiniciar `X1 --hipotesis`. El primero es ANT (opera H048, no válida; 24 OA al 2027-01-01). Se repite por cada activo que consiga una válida. Se verifica: el zip muestra que el activo reiniciado quedó solo con OE y OA de la hipótesis nueva y `errores.log` no trae errores. (I:9 C:2 H:7 → 3.97) [dep: X5V5-F22, X5V5-F24]
   - Claude: dejar el script de chequeo y el paso a paso (skill `mac-to-windows`).
   - Mauricio: correrlo en Windows y traer el zip.
   - Skills: egm: no aplica. firecrawl: no aplica.

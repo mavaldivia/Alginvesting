@@ -274,7 +274,7 @@ Van en el TO DO como `[X5V5-C8]` y `[X5V5-F13]`, después de `[X5V5-R1]`. C8 ya 
 
 **Medición** (`X5/verificaciones_v5/F21/`, con `[X5V5-W7]` aún corriendo, faltaban 3 corridas de AMZN): de las 8 mejores de cada activo cumplen 2 de 64, ANT H023 (0,15; la mejor) y H024 (0,11). El resto va de 3,5 (BTCUSD) a 15,2 (ETHUSD). El resultado no cambia con umbrales de 0,5 a 3.
 
-**Reinicio.** Si la hipótesis que opera un activo no cumple y hay una válida que la reemplace, se cierran todas sus OA aunque sea con pérdida y se parte de cero (`[X5V5-F22]`, `[X5V5-W8]`). Sin reemplazo no se cierra nada. Autorizado sin preguntar mientras la cuenta sea demo.
+**Reinicio.** Si la hipótesis que opera un activo no cumple y hay una válida que la reemplace, se cierran todas sus OA aunque sea con pérdida y se parte de cero (`[X5V5-F22]`, `[X5V5-W9]`). Sin reemplazo no se cierra nada. Autorizado sin preguntar mientras la cuenta sea demo.
 
 **Estado al cerrar la sesión.** Sin código cambiado en `scripts/`. `X5/v5/mejores/` tiene cambios sin commit hechos por W7 (ANT ya apunta a H023); solo ANT de esos es válida, así que no subirlos sin pasar por `[X5V5-F24]`.
 
