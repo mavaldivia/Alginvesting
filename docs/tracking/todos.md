@@ -46,10 +46,6 @@
   - Claude: proponer cómo rehacerlas (cuántas y cuánto demora) y correrlo.
   - Mauricio: aprobar el alcance.
   - Skills: egm: no aplica. firecrawl: no aplica.
-- [ ] [NW] **[X5V5-W8] Falla la prueba de `X1 --hipotesis` con ETHUSD** (2026-12-30, salió de X5V5-W5): `test_el_loop_de_x1_pone_las_oe_de_la_hipotesis[ETHUSD]` no pone OE; ya fallaba en `bc6f79a`, antes de la regla. Se verifica: se sabe si es la prueba o X1, y queda pasando. (I:5 C:2 H:4 → 2.24)
-  - Claude: diagnosticar y corregir.
-  - Mauricio: nada.
-  - Skills: egm: no aplica. firecrawl: no aplica.
 
 **Al final de la Etapa 1 — celular y Orca (2026-12-21, Mauricio: "olvida los reportes al celular, déjalo para el final")**
 

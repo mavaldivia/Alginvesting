@@ -347,6 +347,7 @@ python scripts/X2_fundamentals.py --forzar
 
 ## Changelog
 
+- **2027-01-01** — test(x1): la prueba de --hipotesis ya no depende de la hipótesis ganadora (W8)
 - **2026-12-30** — feat(x5-v5): hipótesis ANT H049, TSLA H052 y MSFT H050 (cortada) del loop, y registro de la sesión
 - **2026-12-30** — chore(x5-v5): script para rehacer las corridas con la regla del cupo (W7) y cupo en el chequeo de Windows (W6)
 - **2026-12-30** — fix(x1,x5-v5): con tope de OA las OE no pasan de (cupo − OA), en la receta, el simulador y X1 (W5)

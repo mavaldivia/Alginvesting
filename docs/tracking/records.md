@@ -3876,3 +3876,9 @@ Claude: Corrió los ciclos 38 a 53 sin errores sin resolver, con prueba previa d
 Claude: Lo nuevo que dejaron las pruebas previas: sacar niveles pegados al precio (hueco o menos peso en el tercio de arriba de la banda) subió el puntaje de 3 a 8 % en AMZN, NVDA y MSFT; ETHUSD tiene picos aislados en A. GOOGL H050 y NVDA H053 corrieron con la regla nueva del cupo de OE (`[X5V5-W5]`), el resto con la anterior, así que el ranking mezcla reglas hasta `[X5V5-W7]`. Quedó abierto si las hipótesis con nivel de riesgo sobre 14 cuentan como mejor.
 Claude: Cortó MSFT H050 (formulada y sellada, sin correr; la memoria dice "correr"), paró el monitor y el `caffeinate`. Sin commit quedaron ANT H049, TSLA H052 y MSFT H050.
 (Cierre: 2026-12-30 18:49)
+
+## SECCIÓN 488
+Mauricio: revisó los pendientes de X5_V5, preguntó si W6 depende de W7 y cómo se verifica; dejó W6 pendiente y pidió avanzar en W8.
+Claude: W6 no depende de W7 (se verifica con `scripts/windows/w1_w3.py`), pero W7 corre en el Mac y cambia las mejores de algunos activos, así que habrá que hacer un segundo `git pull` en Windows. Las acciones se validan el 2027-01-04.
+Claude: W8 era la prueba y no X1: con 3.000 velas los niveles de ETHUSD quedaban sobre el precio (todos O0). La prueba fija el precio sobre todos los niveles; 11 pruebas pasan. W8 pasó a done.md.
+(Cierre: 2027-01-01 22:08)

@@ -476,3 +476,4 @@
 ### X5V5 — tope de OA y OE puestas
 
 - [x] [NW] **[X5V5-W5] El tope de OA no frena las OE ya puestas** (2026-12-30): medido en las 8 mejores y decidido (Mauricio: aplicar): las OE de un activo no pasan de (cupo − OA), en `reglas_ordenes`, el simulador, el modo ticks y X1. Probado con el loop real de X1 sobre MetaTrader5 simulado. En Windows queda en `[X5V5-W6]` y las corridas viejas en `[X5V5-W7]`. Sin pasada de egm.
+- [x] [NW] **[X5V5-W8] Fallaba la prueba de `X1 --hipotesis` con ETHUSD** (2027-01-01): era la prueba, no X1. Con las primeras 3.000 velas los 250 niveles de H048 quedan sobre el precio (todos O0), así que no corresponde poner OE. La prueba fija ahora el precio sobre todos los niveles, para no depender de cuál hipótesis vaya ganando (`tests/test_x1_hipotesis.py`, 11 pasan).

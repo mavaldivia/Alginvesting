@@ -135,7 +135,8 @@ def test_el_loop_de_x1_pone_las_oe_de_la_hipotesis(valor, tmp_path, monkeypatch)
     velas.to_parquet(tmp_path / f'{valor}.parquet')
     mt5 = MT5ConVelas(velas)
     mt5.i = len(velas) - 1
-    mt5.precios = {v: float(velas['Close'].iloc[-1]) for v in gc.VALORES}
+    # Sobre todos los niveles: con el último cierre, la hipótesis ganadora puede dejarlos todos como O0 y no haber OE
+    mt5.precios = {v: float(velas['High'].max()) * 1.1 for v in gc.VALORES}
     mt5._ticket = 1
     mt5.ordenes[1] = {'ticket': 1, 'symbol': 'TSLA', 'price_open': 1.0, 'volume_initial': 1.0, 'comment': 'P0=1.0',
                       'type': mt5.ORDER_TYPE_BUY_LIMIT, 'position_id': 0}
