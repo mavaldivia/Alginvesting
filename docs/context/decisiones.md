@@ -2055,3 +2055,10 @@ Con el orden ya fijado (primero se retiran las repetidas y después se eligen la
 - Se descartaron holguras de 2 y 3 veces el cupo libre: casi no recuperaban resultado en ANT y ETHUSD y dejan de ser un límite duro.
 - Costo medido (datos hasta el 2026-12-29, `X5/verificaciones_v5/W5/`): ANT 5.374 → 3.541 USD, TSLA 63.713 → 56.788, MSFT 98.493 → 96.651; BTCUSD, AMZN, GOOGL y NVDA casi igual. ETHUSD con H048: 11.809 → 3.443; con H051, que quedó de mejor durante la sesión: 12.719 → 10.668.
 - Las corridas guardadas antes del cambio son de la regla vieja (`[X5V5-W7]`).
+
+## 2027-01-01 — `[X5V5-F21]`: tope a la concentración de niveles
+
+- Coeficiente de variación de los huecos (con mínimo y máximo vistos) de a lo más 0,5; la hipótesis que no cumple no es válida. Se descartó reajustarla mezclando con la grilla pareja.
+- Hueco mínimo de un cuarto del promedio como regla del reparto, no como eliminación.
+- Un activo cuya hipótesis no cumple se reinicia (cierra todas sus OA) cuando haya una válida; autorizado en demo. Detalle en el apartado 17 de `x5v5_plan.md`.
+

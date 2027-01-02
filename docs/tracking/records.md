@@ -3882,3 +3882,12 @@ Mauricio: revisó los pendientes de X5_V5, preguntó si W6 depende de W7 y cómo
 Claude: W6 no depende de W7 (se verifica con `scripts/windows/w1_w3.py`), pero W7 corre en el Mac y cambia las mejores de algunos activos, así que habrá que hacer un segundo `git pull` en Windows. Las acciones se validan el 2027-01-04.
 Claude: W8 era la prueba y no X1: con 3.000 velas los niveles de ETHUSD quedaban sobre el precio (todos O0). La prueba fija el precio sobre todos los niveles; 11 pruebas pasan. W8 pasó a done.md.
 (Cierre: 2027-01-01 22:08)
+
+## SECCIÓN 489
+Mauricio: preguntó (con 3 fotos) por qué la demo de ANT con `X1 --hipotesis` acumuló 24 OA, muchas entre 152,32 y 154.
+Claude: 12 venían de los soportes de X0 y 12 (152,32 a 152,54) de H048, que ponía 239 de 250 niveles entre 148,84 y 153,24; entraron de más por correr sin la regla del cupo. Quedó en `done.md`.
+Mauricio: quiere controlar el riesgo con el coeficiente de variación de los huecos entre niveles; la hipótesis que no cumpla se elimina, va a X1 la mejor válida y el activo se reinicia cerrando sus OA aunque sea con pérdida (autorizado siempre en demo, cuando haya reemplazo).
+Claude: midió las 8 mejores de cada activo (`X5/verificaciones_v5/F21/`): cumplen 2 de 64 (ANT H023 y H024). Se fijó umbral 0,5 y hueco mínimo de un cuarto del promedio como regla del reparto.
+Mauricio: que `W7` termine antes de implementar; pidió traspasar el contexto al TO DO de X5_V5.
+Claude: ítems F21, F23, F24, F22, W8 y F25, apartado 17 de `x5v5_plan.md` y entrada en `decisiones.md`. Sin código nuevo; los `mejores/` que dejó W7 quedan sin subir hasta F24.
+(Cierre: 2027-01-01 22:09)

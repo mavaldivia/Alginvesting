@@ -263,3 +263,18 @@ Van en el TO DO como `[X5V5-C8]` y `[X5V5-F13]`, después de `[X5V5-R1]`. C8 ya 
 - Qué quiero: "donde en el panel dice solo las 8... ahora me diga solo las top, y puedo ahí seleccionar, por ejemplo, top 1, 2, 3, 4, 5, 6, 7, 8".
 - Qué cambia: el panel ya trae solo las 8 mejores (`[X5V5-F13]`), así que «Solo las 8» y «Mostrar todas» hacían lo mismo. Ahora hay una lista «Top 1» a «Top 8» (por defecto 8, y recuerda la última elección). Es un filtro de todo el panel: con «Top 3» quedan solo los puestos 1 a 3 en los gráficos, en el plano de cada par, en la tabla y en los chips, cada una con su color de siempre. La frontera se recalcula en la página entre las N que se ven (`fronteraDe` en `panel.js`, la misma regla que `frontera_n` de `X5V5_metricas.py`; con las 8 da lo mismo en los 8 activos). «Mostrar todas» salió (propuesta de Claude; falta la confirmación de Mauricio). `X5V5_panel.py` no cambió.
 - Pruebas: `tests/test_x5v5_panel_top.py` (node: la frontera contra `frontera_n`, y el caso de una hipótesis dominada por otra que vuelve a la frontera al achicar el top).
+
+## 17. Concentración de niveles y reinicio de activos (Mauricio, 2027-01-01)
+
+**De dónde sale.** En la demo, ANT quedó con 24 OA: 12 de la demo anterior con soportes de X0 (cada ~0,49 USD, 155,48 a 157,91 y cercanas) y 12 entre 152,32 y 152,54 (cada ~0,02 USD) compradas por `X1 --hipotesis` con H048, que ponía 239 de sus 250 niveles entre 148,84 y 153,24. Se compraron de más porque Windows aún no tenía la regla del cupo (`[X5V5-W5]`); esto último se deduce del código y los registros, sin la hora de cada compra. La regla del cupo limita cuántas, no lo juntas que quedan.
+
+**La regla.** Los huecos `H_1..H_{n+1}` entre el mínimo visto, los niveles (OE, OA y O0) y el máximo visto deben tener un coeficiente de variación (desviación / promedio) de a lo más 0,5 en todas las regeneraciones (`[X5V5-F21]`). En X0 existía solo como penalización (`LAMBDA · cv`), sin tope; X5 v5 no tenía control. La hipótesis que no cumple no es válida (se descartó mezclarla con la grilla para reajustarla). El umbral lo eligió Claude por delegación de Mauricio.
+
+**Hueco mínimo.** Un cuarto del promedio, como regla del reparto y no como eliminación (`[X5V5-F23]`): el coeficiente de variación no ve un montón chico (238 niveles parejos más 12 a 0,02 dan 0,21). Como eliminación habría sacado también a ANT H023, cuyo hueco más chico es 0,12 del promedio.
+
+**Medición** (`X5/verificaciones_v5/F21/`, con `[X5V5-W7]` aún corriendo, faltaban 3 corridas de AMZN): de las 8 mejores de cada activo cumplen 2 de 64, ANT H023 (0,15; la mejor) y H024 (0,11). El resto va de 3,5 (BTCUSD) a 15,2 (ETHUSD). El resultado no cambia con umbrales de 0,5 a 3.
+
+**Reinicio.** Si la hipótesis que opera un activo no cumple y hay una válida que la reemplace, se cierran todas sus OA aunque sea con pérdida y se parte de cero (`[X5V5-F22]`, `[X5V5-W8]`). Sin reemplazo no se cierra nada. Autorizado sin preguntar mientras la cuenta sea demo.
+
+**Estado al cerrar la sesión.** Sin código cambiado en `scripts/`. `X5/v5/mejores/` tiene cambios sin commit hechos por W7 (ANT ya apunta a H023); solo ANT de esos es válida, así que no subirlos sin pasar por `[X5V5-F24]`.
+

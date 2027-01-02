@@ -35,6 +35,27 @@
 
 - [ ] [NW] **[X5V5-W7] Poner al día las corridas con la regla del cupo** (2026-12-30, salió de X5V5-W5): las corridas guardadas, el criterio, el panel y `X5/v5/mejores/` son de la regla vieja y se mezclan con las nuevas. Volver a correr las mejores de cada activo y decidir si el loop busca de nuevo en ANT, ETHUSD y TSLA, los que más cambian. Se verifica: el ranking de cada activo compara solo corridas con la regla nueva. (I:9 C:3 H:8 → 2.83) [dep: X5V5-W5]
   - **PARA CORRER (Mauricio, en el Mac, sin loop corriendo):**
+- [ ] [NW] **[X5V5-F21] Regla de concentración: coeficiente de variación de los huecos** (2027-01-01, Mauricio; contexto en el apartado 17 de `x5v5_plan.md`): una hipótesis vale solo si el coeficiente de variación de los huecos entre mínimo visto, niveles (OE, OA y O0) y máximo visto no pasa de 0,5 en ninguna regeneración. La que no cumple no es válida; no se reajusta. Se verifica: el revisor y el motor la marcan como no válida, con prueba, y el panel y las métricas no la cuentan. (I:9 C:3 H:9 → 3.00) [dep: X5V5-W5, X5V5-W7]
+  - Claude: implementarlo y probarlo cuando termine W7 (no tocar `scripts/` antes).
+  - Skills: egm: no aplica. firecrawl: no aplica.
+- [ ] [NW] **[X5V5-F23] Hueco mínimo de un cuarto del promedio** (2027-01-01, se separó de F21): regla del reparto, no causa de eliminación: no se genera un nivel a menos de un cuarto del hueco promedio de otro nivel o de una OA. Vale igual en el backtesting y en `X1 --hipotesis`, porque comparten el generador. Se verifica: ningún nivel libre queda más cerca que eso de un vecino. (I:6 C:2 H:5 → 2.74) [dep: X5V5-F21]
+  - Claude: implementarlo en `X5V5_niveles.py` y revisar que no suba el coeficiente de variación.
+  - Skills: egm: no aplica. firecrawl: no aplica.
+- [ ] [NW] **[X5V5-F24] Retirar las no válidas y exportar la mejor válida** (2027-01-01, se separó de F21): medir de nuevo las 8 mejores de cada activo (`X5/verificaciones_v5/F21/F21_medir.py`), retirar las que no cumplen, volver a correr las válidas con el hueco mínimo y exportar a `X5/v5/mejores/` la mejor válida de cada activo; un activo sin válida queda sin exportar una nueva y anotado. Se verifica: cada archivo de `mejores/` que cambie apunta a una hipótesis que cumple. (I:9 C:2 H:8 → 4.24) [dep: X5V5-F21, X5V5-F23]
+  - Claude: hacerlo; antes del commit y push, pedir el visto bueno.
+  - Mauricio: aprobar el commit y push.
+  - Skills: egm: no aplica. firecrawl: no aplica.
+- [ ] [NW] **[X5V5-F22] Reiniciar en X1 un activo cuya hipótesis no cumple** (2027-01-01, Mauricio): si la hipótesis que opera no cumple F21 y hay una válida que la reemplace, X1 cierra todas las OA del activo aunque sea con pérdida, cancela sus OE y parte de cero. Sin reemplazo válido no cierra nada. Vale para los casos futuros. En demo está autorizado sin preguntar; antes de una cuenta real se vuelve a decidir. Se verifica: con el MetaTrader5 simulado, no quedan OA ni OE anteriores antes de poner las nuevas. (I:9 C:3 H:7 → 2.65) [dep: X5V5-F21]
+  - Claude: implementarlo en X1 con pruebas.
+  - Skills: egm: no aplica. firecrawl: no aplica.
+- [ ] **[X5V5-W8] Reinicio en la demo de Windows** (2027-01-01): `git pull --ff-only` y reiniciar `X1 --hipotesis`. El primero es ANT (opera H048, no válida; 24 OA al 2027-01-01). Se repite por cada activo que consiga una válida. Se verifica: el zip muestra que el activo reiniciado quedó solo con OE y OA de la hipótesis nueva y `errores.log` no trae errores. (I:9 C:2 H:7 → 3.97) [dep: X5V5-F22, X5V5-F24]
+  - Claude: dejar el script de chequeo y el paso a paso (skill `mac-to-windows`).
+  - Mauricio: correrlo en Windows y traer el zip.
+  - Skills: egm: no aplica. firecrawl: no aplica.
+- [ ] [NW] **[X5V5-F25] Loops hasta tener una hipótesis válida en cada activo** (2027-01-01): BTCUSD, ETHUSD, TSLA, GOOGL, NVDA, AMZN y MSFT no tenían ninguna válida entre sus 8 mejores. Se corre `/ejecutar_loops` con la regla puesta, partiendo por esos 7; cada activo que consiga una pasa por F24 y W8. Reemplaza la pregunta de W7 sobre buscar de nuevo en ANT, ETHUSD y TSLA. Se verifica: los 8 activos con una válida exportada. (I:9 C:3 H:8 → 2.83) [dep: X5V5-F21, X5V5-F23]
+  - Claude: dirigir el loop y avisar cada activo que consiga una válida.
+  - Mauricio: lanzar `/ejecutar_loops`.
+  - Skills: egm: no aplica. firecrawl: no aplica.
 
     ```bash
     cd /Users/macasaez/Desktop/claude_projects_v2/Alginvesting
@@ -46,7 +67,10 @@
   - Claude: proponer cómo rehacerlas (cuántas y cuánto demora) y correrlo.
   - Mauricio: aprobar el alcance.
   - Skills: egm: no aplica. firecrawl: no aplica.
-
+- [ ] [NW] **[X5V5-W6] La regla del cupo en la demo de Windows** (2026-12-30, salió de X5V5-W5): `git pull --ff-only` y reiniciar `X1 --hipotesis`. Se verifica: en ningún activo las OE pasan de (cupo − OA) y `errores.log` no trae errores nuevos. **En espera (2026-12-30):** X1 está corriendo con la regla. **Posición (Mauricio):** va último en X5_V5 hasta el 2026-12-31; desde esa fecha, primero, o segundo mientras `[X5V5-W7]` siga sin correr (se mueve al listar con `/todos`). (I:8 C:2 H:6 → 3.46) [dep: X5V5-W5]
+  - Claude: paso a paso y revisión del zip.
+  - Mauricio: correrlo en Windows y traer el zip.
+  - Skills: egm: no aplica. firecrawl: no aplica.
 **Al final de la Etapa 1 — celular y Orca (2026-12-21, Mauricio: "olvida los reportes al celular, déjalo para el final")**
 
 - [ ] [NW] **[X5V5-E1] Qué permite Orca y conexión del celular**: en el Mac está la 1.4.309 corriendo. Probar emparejar el celular, una sesión por activo, leer el avance sin escribirle a la sesión, y si llegan avisos. Lo que no se pueda queda escrito con su reemplazo (el resumen persistente y el panel). Se verifica en tu celular, con una sesión de prueba. (I:8 C:2 H:8 → 4.00) [dep: X5V5-G1]
@@ -109,10 +133,6 @@
 - [ ] **[X5V5-O7] (SEMANAL, DESDE EL 2027-01-05) Actualizar los datos desde Windows** (2026-12-29, Mauricio): correr un `.py` en Windows y traer el zip. **Periódico:** al cerrarlo se anota en `done.md` con su fecha y se vuelve a crear aquí el mismo ítem, con la fecha corrida una semana desde el día en que se hizo. **Posición (2026-12-29, Mauricio):** antes de su fecha va último en X5_V5; desde su fecha, primero (se mueve al listar con `/todos`). Se verifica: `cobertura_datos.py` no marca nada. (I:6 C:1 H:5 → 5.48)
   - Mauricio: en Windows, `python scripts/windows/o2_f11.py` (`git pull --ff-only` solo si Claude avisa que cambió el script o hay un activo nuevo); dejar `windows_o2_f11.zip` en la carpeta del repo del Mac y escribir "dejé el zip".
   - Claude: sin loop corriendo, `python scripts/windows/o2_f11.py instalar`, `python scripts/X5V5_x2_historia.py BTCUSD` y `python scripts/cobertura_datos.py`; cerrar y volver a crear el ítem.
-  - Skills: egm: no aplica. firecrawl: no aplica.
-- [ ] [NW] **[X5V5-W6] La regla del cupo en la demo de Windows** (2026-12-30, salió de X5V5-W5): `git pull --ff-only` y reiniciar `X1 --hipotesis`. Se verifica: en ningún activo las OE pasan de (cupo − OA) y `errores.log` no trae errores nuevos. **En espera (2026-12-30):** X1 está corriendo con la regla. **Posición (Mauricio):** va último en X5_V5 hasta el 2026-12-31; desde esa fecha, primero, o segundo mientras `[X5V5-W7]` siga sin correr (se mueve al listar con `/todos`). (I:8 C:2 H:6 → 3.46) [dep: X5V5-W5]
-  - Claude: paso a paso y revisión del zip.
-  - Mauricio: correrlo en Windows y traer el zip.
   - Skills: egm: no aplica. firecrawl: no aplica.
 
 ### Otros
