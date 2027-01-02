@@ -23,24 +23,10 @@
 > **Pruebas de aceptación**: PA1 a PA5 son los cinco puntos del apartado 8 del encargo, en orden.
 > **Orden por dependencias (2026-12-20, Mauricio)**: los ítems van en una sola lista secuencial, ordenada por sus `[dep: ...]`, con lo que construye el loop (D) lo más arriba que las dependencias permiten. Antes había dos bloques (el loop primero y lo que lo rodea después), pero `[X5V5-D2]` pide `[X5V5-C2]` y `[X5V5-D4]` pide `[X5V5-E1]`, así que el panel (C1, C2) y E1 subieron hasta antes de lo que los necesita. Nada se quitó. **Celular al final (2026-12-21, Mauricio)**: la conexión del celular y su guía (`[X5V5-E1]`, `[X5V5-E2]`) pasaron al final de la Etapa 1. Mientras tanto los avisos del loop salen a la terminal y el resumen queda en `resumen.md`; `[X5V5-D4]` (hecho) y `[X5V5-G1]` ya no los esperan.
 
-**Orden de ejecución (2027-01-01, Claude, tras la revisión S1)**: primero terminar W7 y decidir la demo (S2); después corregir cómo se elige (S3, S4) y cómo llega a X1 (S5, S6), junto con la regla de concentración (F21, F23); recién ahí exportar, reiniciar y volver a correr loops (F24, F22, W9, F25). W6 va segundo mientras W7 no termine.
+**Orden de ejecución (2027-01-01, Claude, tras la revisión S1)**: primero decidir la demo (S2); después corregir cómo se elige (S3, S4) y cómo llega a X1 (S5, S6), junto con la regla de concentración (F21, F23); recién ahí exportar, reiniciar y volver a correr loops (F24, F22, W9, F25). W6 va primero (acciones desde el 2027-01-04).
 
 **Preguntas por responder (Mauricio, 2027-01-02)**: están dentro de cada ítem, con mi recomendación: S2 (qué opera la demo), S3 (cómo entran las partidas al puntaje), F21 (dónde se mide la concentración) y S6 (techo de riesgo en la demo). Se responden al llegar a cada ítem; ninguno se implementa antes.
 
-- [ ] [NW] **[X5V5-W7] Poner al día las corridas con la regla del cupo** (2026-12-30, salió de X5V5-W5): las corridas guardadas, el criterio, el panel y `X5/v5/mejores/` son de la regla vieja y se mezclan con las nuevas. Volver a correr las mejores de cada activo y decidir si el loop busca de nuevo en ANT, ETHUSD y TSLA, los que más cambian. Se verifica: el ranking de cada activo compara solo corridas con la regla nueva. (I:9 C:3 H:8 → 2.83) [dep: X5V5-W5]
-  - **PARA CORRER (Mauricio, en el Mac, sin loop corriendo):**
-
-    ```bash
-    cd /Users/macasaez/Desktop/claude_projects_v2/Alginvesting
-    conda activate revenAI
-    caffeinate -i python X5/verificaciones_v5/W7/W7_rehacer.py
-    ```
-
-  - Estado (2026-12-30): aprobado rehacer las 8 completas de cada activo (unas 19 h o más; si se corta, el mismo comando sigue). No actualizar datos ni editar `scripts/` mientras corre. **Posición (Mauricio):** primero en X5_V5 hasta que se corra. Después: comparar con `antes.csv`, publicar el panel (si el loop busca de nuevo lo lleva `[X5V5-F25]`).
-  - Estado (2027-01-02): la corrida terminó (las 8 mejores de cada activo tienen la regla). Falta comparar con `antes.csv` y publicar el panel; `X5/v5/mejores/` no se sube antes de F24. La regla cambió el orden en ETHUSD (H051 baja de 3,08 a 0,02 de puntaje) y en ANT; en los otros casi nada.
-  - Claude: proponer cómo rehacerlas (cuántas y cuánto demora) y correrlo.
-  - Mauricio: aprobar el alcance.
-  - Skills: egm: no aplica. firecrawl: no aplica.
 - [ ] [NW] **[X5V5-W6] La regla del cupo en la demo de Windows** (2026-12-30, salió de X5V5-W5): `git pull --ff-only` y reiniciar `X1 --hipotesis`. Se verifica: en ningún activo las OE pasan de (cupo − OA) y `errores.log` no trae errores nuevos. **En espera (2026-12-30):** X1 está corriendo con la regla. **Posición (Mauricio):** va último en X5_V5 hasta el 2026-12-31; desde esa fecha, primero, o segundo mientras `[X5V5-W7]` siga sin correr (se mueve al listar con `/todos`). (I:8 C:2 H:6 → 3.46) [dep: X5V5-W5]
   - Estado (2027-01-01): el zip del 2026-12-31 muestra BTCUSD y ETHUSD dentro del cupo (ETHUSD: 2 OA y 30 OE con cupo 32) y `errores.log` sin errores nuevos. Faltan las acciones, con mercado abierto desde el 2027-01-04.
   - Claude: paso a paso y revisión del zip.

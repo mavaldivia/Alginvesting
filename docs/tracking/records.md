@@ -3898,3 +3898,9 @@ Claude: escribió `docs/plans/x5v5_revision_2027-01-01.md`. Las mejores dependen
 Mauricio: pidió dejar las preguntas en los TO DO por responder.
 Claude: quedaron como POR RESPONDER en S2, S3, F21 y S6. W7 ya terminó de correr (las 8 mejores de cada activo con la regla del cupo); falta comparar y publicar el panel, y `X5/v5/mejores/` sigue sin subir hasta F24.
 (Cierre: 2027-01-02 00:22)
+
+## SECCIÓN 491
+Mauricio: avisó que se ejecutó `W7_rehacer.py` y después pidió guardar.
+Claude: verificó que las 8 mejores de cada activo tienen la regla del cupo, comparó con `antes.csv` y actualizó el panel privado (versión 1798860263-59be). Mejor antes → ahora: ANT H048 → H023, ETHUSD H051 → H048, TSLA H051 → H052; el resto igual. En ANT, salvo H023, las compras caen mucho.
+Claude: cerró [X5V5-W7]; `X5/v5/mejores/*.json` quedan sin subir hasta [X5V5-F24]. Sigue [X5V5-W6] (acciones desde el 2027-01-04) y la decisión de S2.
+(Cierre: 2027-01-02 00:26)

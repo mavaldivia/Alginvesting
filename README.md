@@ -347,6 +347,7 @@ python scripts/X2_fundamentals.py --forzar
 
 ## Changelog
 
+- **2027-01-02** — docs(x5-v5): cierra W7, las mejores corridas ya tienen la regla del cupo
 - **2027-01-01** — docs(x5-v5): regla de concentración de niveles y reinicio de activos en el TO DO
 - **2027-01-01** — test(x1): la prueba de --hipotesis ya no depende de la hipótesis ganadora (W8)
 - **2026-12-30** — feat(x5-v5): hipótesis ANT H049, TSLA H052 y MSFT H050 (cortada) del loop, y registro de la sesión
