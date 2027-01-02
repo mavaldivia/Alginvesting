@@ -18,44 +18,17 @@
 
 > **Documento**: encargo de Mauricio y diseño en [`docs/plans/x5v5_plan.md`](../plans/x5v5_plan.md) (decisiones en el apartado 9, qué existe y qué falta en el 10, arquitectura en el 11, panel en el 12, colores y modelos en el 15, evolución de un parámetro y solo las 8 mejores en el 16).
 > **Qué se busca**: un loop por activo que formule una hipótesis, la pruebe en todo el periodo con 3.000 USD, aprenda y siga solo. Mauricio lo mira desde Orca y desde un panel. Solo simulación: no envía órdenes reales. Parte con BTCUSD.
-> **Se resuelve en orden secuencial** (A1, A2, …); cada ítem lleva `[dep: ...]`. **A1 a A6, B1 a B5, C1 a C12, D1 a D7, F1, F1b, F2, F3, F4, F5, F8, F9, F10, F10b, F12, F13, F14, F18, F19, F20, G1, G1a, G1b, G2, G3, G4, R1, R2, R3, R4, R5, R6, R7, R9, R10, W1, W2, W3, W4, C13 a C15, C17, C18 y O2 ya están hechos (en `done.md`; F7 se retiró con G4), el resto está planificado**. Lo que ya tiene evidencia es lo heredado de X5_V4: el simulador, la receta de órdenes y su comparación con ticks.
-> **Decisiones (Mauricio, 2026-12-17)**: panel en una página privada de claude.ai; sin tramo reservado desde el 2026-12-23 (`[X5V5-R1]`): cada hipótesis se prueba de principio a fin; criterio = un puntaje por hipótesis (v3, desde el 2026-12-21, `[X5V5-D5]`): `w1·F1 − w2·F2 − w3·F3` (valor final / 3.000, peor caída y error estándar), pesos en la ficha; la mejor es la de mayor puntaje; datos: cada corrida usa los que haya hasta la última vela y, si se actualizan, la siguiente toma los nuevos.
+> **Se resuelve en orden secuencial**; cada ítem lleva `[dep: ...]`. Lo hecho está en `done.md`. Última revisión completa: [`x5v5_revision_2027-01-01.md`](../plans/x5v5_revision_2027-01-01.md) (2027-01-01).
+> **Decisiones (Mauricio, 2026-12-17)**: panel en una página privada de claude.ai; sin tramo reservado desde el 2026-12-23 (`[X5V5-R1]`): cada hipótesis se prueba de principio a fin; criterio = un puntaje por hipótesis (v4, desde el 2026-12-24, `[X5V5-F16]` y `[X5V5-F17]`): `w1·F1 − w2·F2 − w3·F3` (valor final / 3.000, peor caída y error estándar), pesos en la ficha; la mejor es la de mayor puntaje; datos: cada corrida usa los que haya hasta la última vela y, si se actualizan, la siguiente toma los nuevos.
 > **Pruebas de aceptación**: PA1 a PA5 son los cinco puntos del apartado 8 del encargo, en orden.
 > **Orden por dependencias (2026-12-20, Mauricio)**: los ítems van en una sola lista secuencial, ordenada por sus `[dep: ...]`, con lo que construye el loop (D) lo más arriba que las dependencias permiten. Antes había dos bloques (el loop primero y lo que lo rodea después), pero `[X5V5-D2]` pide `[X5V5-C2]` y `[X5V5-D4]` pide `[X5V5-E1]`, así que el panel (C1, C2) y E1 subieron hasta antes de lo que los necesita. Nada se quitó. **Celular al final (2026-12-21, Mauricio)**: la conexión del celular y su guía (`[X5V5-E1]`, `[X5V5-E2]`) pasaron al final de la Etapa 1. Mientras tanto los avisos del loop salen a la terminal y el resumen queda en `resumen.md`; `[X5V5-D4]` (hecho) y `[X5V5-G1]` ya no los esperan.
 
-**Pedidos del 2026-12-23 sobre el panel (Mauricio)**: detalle y propuesta en el apartado 16 de `x5v5_plan.md`.
+**Orden de ejecución (2027-01-01, Claude, tras la revisión S1)**: primero terminar W7 y decidir la demo (S2); después corregir cómo se elige (S3, S4) y cómo llega a X1 (S5, S6), junto con la regla de concentración (F21, F23); recién ahí exportar, reiniciar y volver a correr loops (F24, F22, W9, F25). W6 va segundo mientras W7 no termine.
 
-
-**Orden de ejecución**: R1 (prioritario), R3, C8 (evolución de un parámetro), C9 (título del gráfico de caída), C10 (descripción de cada parámetro C1 en la ficha), C11 (confirmar `OA_max`), C12 (filtro «Top N»), R2 (pesos propios de las acciones) y G1 ya están cerrados (2026-12-24 los siete primeros y 2026-12-23 G1); F12 (las repetidas) y F13 (solo las 8 mejores) se cerraron el 2026-12-24; R4 (prioritario, anotado el 2026-12-24: mínimo de 500 backtestings por hipótesis y tope de 2 horas) se cerró el 2026-12-24; F18 (el límite de órdenes de la cuenta, medido a raíz de NVDA H008), F19 (N máximo 250 por activo, borrando lo que pasa) y F20 (el simulador aplica un límite de 250 OE por activo) se cerraron el 2026-12-24; R5 (tope de 2 horas con mensaje a la siguiente hipótesis) y R6 (acelerar el simulador) se cerraron el 2026-12-24 y R7 (re-medir `SEG_BACKTESTING` con el simulador más rápido) el 2026-12-28 y F15 (leer la explicación) se cerró el 2026-12-28; sigue el celular (E1 → E2), la Etapa 2 (M1 → M2) y lo opcional (F6, O1). Los sueltos de F3 y del ensayo (F11; F4, F5, F8, F9, F10, F10b, G2, G3 y G4 ya están resueltos, F7 se retiró y F6 pasó a opcional) van aparte, sin orden entre ellos. F11 queda al final del bloque, esperando los días de datos de Windows. C13 (el monitor de los loops) se cerró el 2026-12-29; de ahí salen: C17 (ver girar el cilindro, cerrado el 2026-12-29) y, en el bloque "Primero", C14 (una sola sesión a la vez), C15 (elegir el próximo activo en código) y C18 ("definiendo hipótesis" en el monitor, cerrado el 2026-12-29); C16 (umbrales de "sin señal") espera unos días de loops con el monitor y va más abajo.
-
-**Sueltos de F3 y del ensayo de G1 (2026-12-22, Mauricio)**: quedaron anotados en `records.md` (secciones 432 a 434) y no en el TO DO. Son independientes entre sí y de G1b/G1; van de mayor a menor score. Ninguno cambia lo que mide G1b. F10 y F10b salieron de la revisión de F8 (2026-12-22). `[X5V5-G2]` (el aviso falso de "nueva mejor") ya se corrigió, así que el día no debería traer ese aviso.
-
-**Ejecución en Windows con la mejor hipótesis (2026-12-29, Mauricio)**: van antes que "Primero", en orden W1 → W2 → W3 (posición propuesta por Claude).
-
+**Preguntas por responder (Mauricio, 2027-01-02)**: están dentro de cada ítem, con mi recomendación: S2 (qué opera la demo), S3 (cómo entran las partidas al puntaje), F21 (dónde se mide la concentración) y S6 (techo de riesgo en la demo). Se responden al llegar a cada ítem; ninguno se implementa antes.
 
 - [ ] [NW] **[X5V5-W7] Poner al día las corridas con la regla del cupo** (2026-12-30, salió de X5V5-W5): las corridas guardadas, el criterio, el panel y `X5/v5/mejores/` son de la regla vieja y se mezclan con las nuevas. Volver a correr las mejores de cada activo y decidir si el loop busca de nuevo en ANT, ETHUSD y TSLA, los que más cambian. Se verifica: el ranking de cada activo compara solo corridas con la regla nueva. (I:9 C:3 H:8 → 2.83) [dep: X5V5-W5]
   - **PARA CORRER (Mauricio, en el Mac, sin loop corriendo):**
-- [ ] [NW] **[X5V5-F21] Regla de concentración: coeficiente de variación de los huecos** (2027-01-01, Mauricio; contexto en el apartado 17 de `x5v5_plan.md`): una hipótesis vale solo si el coeficiente de variación de los huecos entre mínimo visto, niveles (OE, OA y O0) y máximo visto no pasa de 0,5 en ninguna regeneración. La que no cumple no es válida; no se reajusta. Se verifica: el revisor y el motor la marcan como no válida, con prueba, y el panel y las métricas no la cuentan. (I:9 C:3 H:9 → 3.00) [dep: X5V5-W5, X5V5-W7]
-  - Claude: implementarlo y probarlo cuando termine W7 (no tocar `scripts/` antes).
-  - Skills: egm: no aplica. firecrawl: no aplica.
-- [ ] [NW] **[X5V5-F23] Hueco mínimo de un cuarto del promedio** (2027-01-01, se separó de F21): regla del reparto, no causa de eliminación: no se genera un nivel a menos de un cuarto del hueco promedio de otro nivel o de una OA. Vale igual en el backtesting y en `X1 --hipotesis`, porque comparten el generador. Se verifica: ningún nivel libre queda más cerca que eso de un vecino. (I:6 C:2 H:5 → 2.74) [dep: X5V5-F21]
-  - Claude: implementarlo en `X5V5_niveles.py` y revisar que no suba el coeficiente de variación.
-  - Skills: egm: no aplica. firecrawl: no aplica.
-- [ ] [NW] **[X5V5-F24] Retirar las no válidas y exportar la mejor válida** (2027-01-01, se separó de F21): medir de nuevo las 8 mejores de cada activo (`X5/verificaciones_v5/F21/F21_medir.py`), retirar las que no cumplen, volver a correr las válidas con el hueco mínimo y exportar a `X5/v5/mejores/` la mejor válida de cada activo; un activo sin válida queda sin exportar una nueva y anotado. Se verifica: cada archivo de `mejores/` que cambie apunta a una hipótesis que cumple. (I:9 C:2 H:8 → 4.24) [dep: X5V5-F21, X5V5-F23]
-  - Claude: hacerlo; antes del commit y push, pedir el visto bueno.
-  - Mauricio: aprobar el commit y push.
-  - Skills: egm: no aplica. firecrawl: no aplica.
-- [ ] [NW] **[X5V5-F22] Reiniciar en X1 un activo cuya hipótesis no cumple** (2027-01-01, Mauricio): si la hipótesis que opera no cumple F21 y hay una válida que la reemplace, X1 cierra todas las OA del activo aunque sea con pérdida, cancela sus OE y parte de cero. Sin reemplazo válido no cierra nada. Vale para los casos futuros. En demo está autorizado sin preguntar; antes de una cuenta real se vuelve a decidir. Se verifica: con el MetaTrader5 simulado, no quedan OA ni OE anteriores antes de poner las nuevas. (I:9 C:3 H:7 → 2.65) [dep: X5V5-F21]
-  - Claude: implementarlo en X1 con pruebas.
-  - Skills: egm: no aplica. firecrawl: no aplica.
-- [ ] **[X5V5-W9] Reinicio en la demo de Windows** (2027-01-01): `git pull --ff-only` y reiniciar `X1 --hipotesis`. El primero es ANT (opera H048, no válida; 24 OA al 2027-01-01). Se repite por cada activo que consiga una válida. Se verifica: el zip muestra que el activo reiniciado quedó solo con OE y OA de la hipótesis nueva y `errores.log` no trae errores. (I:9 C:2 H:7 → 3.97) [dep: X5V5-F22, X5V5-F24]
-  - Claude: dejar el script de chequeo y el paso a paso (skill `mac-to-windows`).
-  - Mauricio: correrlo en Windows y traer el zip.
-  - Skills: egm: no aplica. firecrawl: no aplica.
-- [ ] [NW] **[X5V5-F25] Loops hasta tener una hipótesis válida en cada activo** (2027-01-01): BTCUSD, ETHUSD, TSLA, GOOGL, NVDA, AMZN y MSFT no tenían ninguna válida entre sus 8 mejores. Se corre `/ejecutar_loops` con la regla puesta, partiendo por esos 7; cada activo que consiga una pasa por F24 y W9. Reemplaza la pregunta de W7 sobre buscar de nuevo en ANT, ETHUSD y TSLA. Se verifica: los 8 activos con una válida exportada. (I:9 C:3 H:8 → 2.83) [dep: X5V5-F21, X5V5-F23]
-  - Claude: dirigir el loop y avisar cada activo que consiga una válida.
-  - Mauricio: lanzar `/ejecutar_loops`.
-  - Skills: egm: no aplica. firecrawl: no aplica.
 
     ```bash
     cd /Users/macasaez/Desktop/claude_projects_v2/Alginvesting
@@ -63,14 +36,81 @@
     caffeinate -i python X5/verificaciones_v5/W7/W7_rehacer.py
     ```
 
-  - Estado (2026-12-30): aprobado rehacer las 8 completas de cada activo (unas 19 h o más; si se corta, el mismo comando sigue). No actualizar datos ni editar `scripts/` mientras corre. **Posición (Mauricio):** primero en X5_V5 hasta que se corra. Después: comparar con `antes.csv`, publicar el panel y ver si el loop busca de nuevo en ANT, ETHUSD y TSLA.
+  - Estado (2026-12-30): aprobado rehacer las 8 completas de cada activo (unas 19 h o más; si se corta, el mismo comando sigue). No actualizar datos ni editar `scripts/` mientras corre. **Posición (Mauricio):** primero en X5_V5 hasta que se corra. Después: comparar con `antes.csv`, publicar el panel (si el loop busca de nuevo lo lleva `[X5V5-F25]`).
+  - Estado (2027-01-02): la corrida terminó (las 8 mejores de cada activo tienen la regla). Falta comparar con `antes.csv` y publicar el panel; `X5/v5/mejores/` no se sube antes de F24. La regla cambió el orden en ETHUSD (H051 baja de 3,08 a 0,02 de puntaje) y en ANT; en los otros casi nada.
   - Claude: proponer cómo rehacerlas (cuántas y cuánto demora) y correrlo.
   - Mauricio: aprobar el alcance.
   - Skills: egm: no aplica. firecrawl: no aplica.
 - [ ] [NW] **[X5V5-W6] La regla del cupo en la demo de Windows** (2026-12-30, salió de X5V5-W5): `git pull --ff-only` y reiniciar `X1 --hipotesis`. Se verifica: en ningún activo las OE pasan de (cupo − OA) y `errores.log` no trae errores nuevos. **En espera (2026-12-30):** X1 está corriendo con la regla. **Posición (Mauricio):** va último en X5_V5 hasta el 2026-12-31; desde esa fecha, primero, o segundo mientras `[X5V5-W7]` siga sin correr (se mueve al listar con `/todos`). (I:8 C:2 H:6 → 3.46) [dep: X5V5-W5]
+  - Estado (2027-01-01): el zip del 2026-12-31 muestra BTCUSD y ETHUSD dentro del cupo (ETHUSD: 2 OA y 30 OE con cupo 32) y `errores.log` sin errores nuevos. Faltan las acciones, con mercado abierto desde el 2027-01-04.
   - Claude: paso a paso y revisión del zip.
   - Mauricio: correrlo en Windows y traer el zip.
   - Skills: egm: no aplica. firecrawl: no aplica.
+- [ ] **[X5V5-S2] Qué opera la demo mientras se corrige** (2027-01-01, salió de la revisión S1, [`x5v5_revision_2027-01-01.md`](../plans/x5v5_revision_2027-01-01.md)): las mejores de hoy fallan al partir con una cuenta nueva entre 2025 y 2026 (13 de 28 pruebas la queman) y la demo es ese caso. Se verifica: la demo corre solo con los activos elegidos. (I:8 C:1 H:8 → 8.00)
+  - **POR RESPONDER (Mauricio):** ¿(a) solo ANT y ETHUSD, los dos que no se quemaron ni bajaron de 3.000 USD en las partidas probadas (también las versiones que Windows ya tiene, H048 y H051, aunque ninguna de las dos cumple la concentración de F21), (b) los 8 como hoy, para juntar datos de ejecución, o (c) detener? Recomiendo (a): `python scripts/X1_trading.py --hipotesis --activos ANT ETHUSD`. Los demás cancelan sus OE y solo se cuidan sus OA. Ojo: esas OA pasan a los parámetros de `config.py`, así que alguna puede cerrarse por pérdida máxima.
+  - Claude: antes de reiniciar, revisar qué OA se cerrarían.
+  - Mauricio: elegir y reiniciar X1 en Windows.
+  - Skills: egm: no aplica. firecrawl: no aplica.
+- [ ] [NW] **[X5V5-S3] Probar cada hipótesis desde varias fechas de partida** (2027-01-01, salió de S1): hoy el puntaje mira una sola partida y premia a la que tuvo suerte con la fecha. Cada hipótesis se corre además con cuentas nuevas de 3.000 USD que parten en otras fechas. Usa todo el periodo: no vuelve el tramo reservado (`[X5V5-R1]`). Se verifica: AMZN H050, que se quema en las 6 partidas alternativas, deja de ser la mejor, y el panel muestra el resultado por partida. (I:10 C:5 H:9 → 1.90) [dep: X5V5-W7]
+  - **POR RESPONDER (Mauricio):** ¿cómo entran al criterio? (a) Quemarse en cualquier partida la deja no válida y el puntaje es la mediana de todas, o (b) solo se agrega el filtro y el puntaje sigue con la partida de siempre. Recomiendo (a): con (b) sigue ganando la de mejor fecha entre las que no se queman. Es un criterio v5 y cambia el ranking.
+  - Claude: proponer las fechas y cuántas corridas suma (el tope es 2 horas por hipótesis; partir solo con las combinaciones finalistas), implementar y volver a medir las 8 mejores. Base: `X5/verificaciones_v5/S1/S1_partidas.py`.
+  - Mauricio: elegir el criterio.
+  - Skills: egm: `review` del diseño. firecrawl: no aplica.
+- [ ] [NW] **[X5V5-S4] Sin fechas fijas dentro de la política** (2027-01-01, salió de S1): AMZN, TSLA, MSFT y GOOGL no ponen niveles hasta una fecha elegida mirando toda la historia (por ejemplo `@2022-12-20`). TSLA sin esa fecha termina en 41 USD. Se verifica: el revisor rechaza una política que decide según una fecha escrita, con prueba, y acepta una condición del estado (por ejemplo, el rango visto). (I:9 C:2 H:8 → 4.24) [dep: X5V5-S3]
+  - Claude: agregarlo al revisor y a la skill del loop, y marcar las hipótesis que la usan.
+  - Skills: egm: no aplica. firecrawl: no aplica.
+- [ ] [NW] **[X5V5-S5] X1 no debe heredar las OA de la simulación** (2027-01-01, salió de S1): al partir, X1 copia los niveles de la corrida simulada, que incluyen sus OA. En NVDA son 181 de 226 niveles, y quedan 88 bajo el precio en vez de 216. Se verifica: al reiniciar con una cuenta distinta de la simulada, los niveles salen de las OA reales; prueba nueva en `tests/test_x1_hipotesis.py`, que hoy usa la misma cuenta y no lo ve. (I:8 C:3 H:8 → 2.67) [dep: X5V5-W7]
+  - Claude: regenerar los niveles al partir con las OA y la cuenta reales, sin perder el reloj ni la memoria de la política, y revisar si en BTCUSD explica los 2 niveles bajo el precio de 70.
+  - Skills: egm: no aplica. firecrawl: no aplica.
+- [ ] [NW] **[X5V5-F21] Regla de concentración: coeficiente de variación de los huecos** (2027-01-01, Mauricio; contexto en el apartado 17 de `x5v5_plan.md`): una hipótesis vale solo si el coeficiente de variación de los huecos entre mínimo visto, niveles (OE, OA y O0) y máximo visto no pasa de 0,5 en ninguna regeneración. La que no cumple no es válida; no se reajusta. Se verifica: el revisor y el motor la marcan como no válida, con prueba, y el panel y las métricas no la cuentan. (I:9 C:3 H:9 → 3.00) [dep: X5V5-W5, X5V5-W7]
+  - **POR RESPONDER (Mauricio, de la revisión S1):** ¿el coeficiente se mide en todo el rango visto o solo en la zona donde la hipótesis pone niveles? En todo el rango cumplen 2 de 64, y cualquier hipótesis que concentre niveles cerca del precio queda fuera aunque estén bien separados; el hueco mínimo (F23) ya evita el montón de ANT. Lo decidido hasta ahora es todo el rango, con 0,5; responder antes de implementar.
+  - Claude: implementarlo y probarlo cuando termine W7 (no tocar `scripts/` antes).
+  - Skills: egm: no aplica. firecrawl: no aplica.
+- [ ] [NW] **[X5V5-F23] Hueco mínimo de un cuarto del promedio** (2027-01-01, se separó de F21): regla del reparto, no causa de eliminación: no se genera un nivel a menos de un cuarto del hueco promedio de otro nivel o de una OA. Vale igual en el backtesting y en `X1 --hipotesis`, porque comparten el generador. Se verifica: ningún nivel libre queda más cerca que eso de un vecino. (I:6 C:2 H:5 → 2.74) [dep: X5V5-F21]
+  - Claude: implementarlo en `X5V5_niveles.py` y revisar que no suba el coeficiente de variación.
+  - Skills: egm: no aplica. firecrawl: no aplica.
+- [ ] [NW] **[X5V5-S6] Revisión automática antes de exportar a X1** (2027-01-01, salió de S1): hoy el loop exporta cada nueva mejor sin mirar nada, y X1 la toma un minuto después del `pull`. Exportar solo si pasa las partidas (S3), no trae fechas fijas (S4), cumple la concentración (F21) y respeta el techo de riesgo. Se verifica: una que no cumple no cambia `X5/v5/mejores/` y el motivo queda escrito. (I:9 C:2 H:8 → 4.24) [dep: X5V5-S3, X5V5-S4, X5V5-F21]
+  - **POR RESPONDER (Mauricio):** ¿el techo de nivel de riesgo 14 vale también para la demo? Hoy AMZN va en 100, GOOGL en 75, NVDA en 40 y MSFT en 38. Recomiendo que sí: la demo ensaya la cuenta real. El loop puede seguir buscando sobre 14, pero eso no se exporta.
+  - Claude: implementarlo en `X5V5_exportar.py`.
+  - Mauricio: confirmar el techo.
+  - Skills: egm: no aplica. firecrawl: no aplica.
+- [ ] [NW] **[X5V5-F24] Retirar las no válidas y exportar la mejor válida** (2027-01-01, se separó de F21): medir de nuevo las 8 mejores de cada activo (`X5/verificaciones_v5/F21/F21_medir.py`), retirar las que no cumplen, volver a correr las válidas con el hueco mínimo y exportar a `X5/v5/mejores/` la mejor válida de cada activo; un activo sin válida queda sin exportar una nueva y anotado. Se verifica: cada archivo de `mejores/` que cambie apunta a una hipótesis que cumple. (I:9 C:2 H:8 → 4.24) [dep: X5V5-F21, X5V5-F23, X5V5-S6]
+  - Nota (S1): "válida" incluye ahora S3 y S4. La candidata de ANT (H023) no trae fecha fija y pasó las dos partidas probadas.
+  - Claude: hacerlo; antes del commit y push, pedir el visto bueno.
+  - Mauricio: aprobar el commit y push.
+  - Skills: egm: no aplica. firecrawl: no aplica.
+- [ ] [NW] **[X5V5-F22] Reiniciar en X1 un activo cuya hipótesis no cumple** (2027-01-01, Mauricio): si la hipótesis que opera no cumple F21 y hay una válida que la reemplace, X1 cierra todas las OA del activo aunque sea con pérdida, cancela sus OE y parte de cero. Sin reemplazo válido no cierra nada. Vale para los casos futuros. En demo está autorizado sin preguntar; antes de una cuenta real se vuelve a decidir. Se verifica: con el MetaTrader5 simulado, no quedan OA ni OE anteriores antes de poner las nuevas. (I:9 C:3 H:7 → 2.65) [dep: X5V5-F21]
+  - Nota (S1): al reiniciar, partir también de cero con el máximo de la cuenta (`valor_maximo`), que hoy se hereda al cambiar de hipótesis y mueve la caída que ve la política.
+  - Claude: implementarlo en X1 con pruebas.
+  - Skills: egm: no aplica. firecrawl: no aplica.
+- [ ] **[X5V5-W9] Reinicio en la demo de Windows** (2027-01-01): `git pull --ff-only` y reiniciar `X1 --hipotesis`. El primero es ANT (opera H048, no válida; 24 OA al 2027-01-01). Se repite por cada activo que consiga una válida. Se verifica: el zip muestra que el activo reiniciado quedó solo con OE y OA de la hipótesis nueva y `errores.log` no trae errores. (I:9 C:2 H:7 → 3.97) [dep: X5V5-F22, X5V5-F24, X5V5-S5]
+  - Claude: dejar el script de chequeo y el paso a paso (skill `mac-to-windows`).
+  - Mauricio: correrlo en Windows y traer el zip.
+  - Skills: egm: no aplica. firecrawl: no aplica.
+- [ ] [NW] **[X5V5-F25] Loops hasta tener una hipótesis válida en cada activo** (2027-01-01): BTCUSD, ETHUSD, TSLA, GOOGL, NVDA, AMZN y MSFT no tenían ninguna válida entre sus 8 mejores. Se corre `/ejecutar_loops` con la regla puesta, partiendo por esos 7; cada activo que consiga una pasa por F24 y W9. Reemplaza la pregunta de W7 sobre buscar de nuevo en ANT, ETHUSD y TSLA. Se verifica: los 8 activos con una válida exportada. (I:9 C:3 H:8 → 2.83) [dep: X5V5-F21, X5V5-F23, X5V5-S3, X5V5-S4]
+  - Nota (S1): no lanzarlo antes de S3 y S4. Con el criterio de hoy volvería a elegir hipótesis que solo funcionan partiendo en 2022 o 2023.
+  - Claude: dirigir el loop y avisar cada activo que consiga una válida.
+  - Mauricio: lanzar `/ejecutar_loops`.
+  - Skills: egm: no aplica. firecrawl: no aplica.
+- [ ] **[X5V5-S7] Medir el swap y decidir si entra al simulador** (2027-01-01, salió de S1): mantener una OA de un día para otro puede costar, y el backtesting no lo cuenta. Con un 5 % anual supuesto serían unos 5.700 USD en AMZN y 2.400 en BTCUSD. Se verifica: tabla con el swap de compra de cada activo según MT5 y lo ya cobrado en la demo, y el costo estimado en cada mejor. (I:7 C:2 H:7 → 3.50)
+  - Claude: script de lectura para Windows (`mac-to-windows`; de paso, el apalancamiento que aplica el bróker) y la cuenta por activo. Si pesa, queda un ítem nuevo para sumarlo al motor.
+  - Mauricio: correrlo en Windows y traer el zip (puede ir junto con el de W9).
+  - Skills: egm: no aplica. firecrawl: condiciones de swap del bróker.
+- [ ] [NW] **[X5V5-S8] Seguimiento hacia adelante de lo exportado** (2027-01-01, salió de S1): los datos posteriores a la exportación son los únicos que la hipótesis no vio. En cada actualización semanal (O7), correr lo exportado desde su fecha de exportación con 3.000 USD y compararlo con H000 y con la demo. Se verifica: una tabla por activo que crece cada semana. (I:8 C:3 H:7 → 2.49) [dep: X5V5-F24]
+  - Claude: script y una línea en el cierre de O7.
+  - Skills: egm: no aplica. firecrawl: no aplica.
+
+**Cuenta común (subió sobre el celular el 2027-01-01, tras la revisión S1)**
+
+- [ ] [NW] **[X5V5-M1] Motor con cuenta común**: varios activos en el mismo reloj, con un solo saldo, margen y tope. Sumar curvas individuales no sirve. Se verifica: con un solo activo da lo mismo que el motor de la primera etapa. (I:10 C:6 H:9 → 1.58) [dep: X5V5-G1]
+  - Nota (S1): ya no es futuro. X1 opera los 8 activos en una cuenta y los topes de las mejores suman 14,3 veces su valor. Va antes de cualquier cuenta real.
+  - Claude: proponer el diseño e implementar.
+  - Skills: egm: `brainstorm` + `draft` + `review` del diseño. firecrawl: cómo calcula MT5 el margen y el stop-out de una cuenta con varios activos.
+- [ ] [NW] **[X5V5-M2] Reparto de capital y riesgo, y loop conjunto**: cómo se divide el tope entre activos (hoy en la demo cada uno tiene el suyo contra toda la cuenta) y un loop que parte de la mejor hipótesis de cada activo. (I:8 C:6 H:7 → 1.25) [dep: X5V5-M1]
+  - Claude: proponer alternativas y simularlas.
+  - Mauricio: decidir el reparto.
+  - Skills: egm: `brainstorm` + `review-loop` sobre las alternativas de reparto. firecrawl: métodos de reparto de capital y riesgo (Kelly fraccionado, paridad de riesgo).
+
 **Al final de la Etapa 1 — celular y Orca (2026-12-21, Mauricio: "olvida los reportes al celular, déjalo para el final")**
 
 - [ ] [NW] **[X5V5-E1] Qué permite Orca y conexión del celular**: en el Mac está la 1.4.309 corriendo. Probar emparejar el celular, una sesión por activo, leer el avance sin escribirle a la sesión, y si llegan avisos. Lo que no se pueda queda escrito con su reemplazo (el resumen persistente y el panel). Se verifica en tu celular, con una sesión de prueba. (I:8 C:2 H:8 → 4.00) [dep: X5V5-G1]
@@ -82,36 +122,28 @@
   - Mauricio: hacer el ejercicio desde el celular.
   - Skills: egm: `review-loop` sobre `x5v5_orca.md` (¿se entiende sin contexto?). firecrawl: documentación de Orca para los pasos de la guía.
 
-- [ ] [NW] **[X5V5-O8] Volver a correr las ganadoras con los datos nuevos** (2026-12-29, salió de X5V5-O7): tras actualizar, correr en las 8 mejores de cada activo solo la combinación ganadora (con sus semillas), para que el ranking quede con los mismos datos. Se verifica: las 8 mejores de cada activo quedan con la fecha de datos nueva. (I:5 C:4 H:4 → 1.12)
-  - Claude: hacerlo en un comando (`--rehacer` hoy exige los mismos datos) y medir cuánto demora.
-  - Skills: egm: no aplica. firecrawl: no aplica.
-
-**Etapa 2 — Varios activos en una misma cuenta (futuro; `[X5V5-G1]` ya está cerrado)**
-
-- [ ] [NW] **[X5V5-M1] Motor con cuenta común**: varios activos en el mismo reloj, con un solo saldo, margen y tope. Sumar curvas individuales no sirve. Se verifica: con un solo activo da lo mismo que el motor de la primera etapa. (I:8 C:6 H:8 → 1.33) [dep: X5V5-G1]
-  - Claude: proponer el diseño e implementar.
-  - Skills: egm: `brainstorm` + `draft` + `review` del diseño. firecrawl: cómo calcula MT5 el margen y el stop-out de una cuenta con varios activos.
-- [ ] [NW] **[X5V5-M2] Reparto de capital y riesgo, y loop conjunto**: cómo se divide el tope entre activos (hoy en la demo cada uno tiene el suyo contra toda la cuenta) y un loop que parte de la mejor hipótesis de cada activo. (I:8 C:6 H:7 → 1.25) [dep: X5V5-M1]
-  - Claude: proponer alternativas y simularlas.
-  - Mauricio: decidir el reparto.
-  - Skills: egm: `brainstorm` + `review-loop` sobre las alternativas de reparto. firecrawl: métodos de reparto de capital y riesgo (Kelly fraccionado, paridad de riesgo).
-
 **Opcional**
 
-- [ ] [NW] **[X5V5-F6] Opcional: medir `a_minimo` contra ticks en ETHUSD, las acciones y ANT**: hoy es el de BTCUSD (3) multiplicado por la escala de `A`, sin medirlo (GOOGL 0,83; NVDA 0,6; AMZN 0,98; MSFT 1,58; TSLA 2,17; ANT 1,5; ETHUSD 1,35). No bloquea nada (Mauricio, 2026-12-22: puede traer los ticks o no, y el loop no depende de ellos): sin ticks el motor usa la regla por defecto, que ya existe y está probada (vela que sube, apertura menor que cierre: apertura, mínimo, máximo, cierre; vela que baja: apertura, máximo, mínimo, cierre; de hora a minuto y de minuto a vela). `a_minimo` queda escalado y sin medir, y el loop sigue. Si alguna vez hay ticks, se mide para saber si el piso es muy bajo (el orden entre hipótesis en minutos puede no sostenerse en ticks). Se verifica: en cada activo, ticks y minutos ordenan igual las hipótesis desde el `A` que quede como mínimo (`X5V5_ticks.py medir`). (I:5 C:4 H:5 → 1.25) [dep: X5V5-F3]
-  - Claude: si se traen ticks más largos (en Windows, `FECHA_INICIAL_TICKS` más atrás, borrar el parquet del activo y `python scripts/X0_data_supports.py --ticks`; el bróker puede no tenerlos), darle sesión a `X5V5_ticks.py` para las acciones y ANT, escalar la grilla de `A` por activo, dejarte los comandos y poner el valor medido en la ficha con su origen. Los ticks de ETHUSD y las acciones parten el 2026-06-01 (sin tramo apartado desde `[X5V5-R1]`, llegan hasta el último tick), y `X5V5_ticks.py` hoy no pasa `fuera_de_sesion` ni `aperturas` al motor. ETHUSD, que es 24/7, se puede medir ya (cerca de 1,5 horas): `caffeinate -i python scripts/X5V5_ticks.py medir --activo ETHUSD --desde 2026-06-01 --salida X5/verificaciones_v5/F6/ETHUSD`.
+- [ ] [NW] **[X5V5-O8] Volver a correr las ganadoras con los datos nuevos** (2026-12-29, salió de X5V5-O7): tras actualizar, correr en las 8 mejores de cada activo solo la combinación ganadora (con sus semillas), para que el ranking quede con los mismos datos. Se verifica: las 8 mejores de cada activo quedan con la fecha de datos nueva. (I:5 C:4 H:4 → 1.12) [dep: X5V5-S3]
+  - Claude: hacerlo en un comando (`--rehacer` hoy exige los mismos datos) y medir cuánto demora.
+  - Skills: egm: no aplica. firecrawl: no aplica.
+- [ ] [NW] **[X5V5-F6] Opcional: medir `a_minimo` contra ticks en las acciones y ANT** (ETHUSD se cerró el 2027-01-01: cumple desde `A` = 1, está en `done.md`): hoy es el de BTCUSD (3) multiplicado por la escala de `A`, sin medirlo (GOOGL 0,83; NVDA 0,6; AMZN 0,98; MSFT 1,58; TSLA 2,17; ANT 1,5). No bloquea nada (Mauricio, 2026-12-22): sin ticks el motor usa la regla por defecto. De la revisión S1: las mejores de AMZN usan `factor_B` de 0,03 a 0,20, más chico que lo probado contra ticks (0,2 a 0,7), así que conviene medir también esa combinación. Se verifica: en cada activo, ticks y minutos ordenan igual las hipótesis desde el `A` que quede como mínimo (`X5V5_ticks.py medir`). (I:5 C:4 H:5 → 1.25) [dep: X5V5-F3]
+  - Claude: `X5V5_ticks.py` hoy no pasa `fuera_de_sesion` ni `aperturas` al motor: agregarlo, escalar la grilla de `A` por activo, dejarte los comandos y poner el valor medido en la ficha con su origen. Los ticks de las acciones parten el 2026-06-01; para más historia hay que bajarlos en Windows (`FECHA_INICIAL_TICKS` más atrás, borrar el parquet del activo y `python scripts/X0_data_supports.py --ticks`; el bróker puede no tenerlos).
   - Mauricio: decidir si traes los ticks y correr los comandos; si no, el ítem queda como está.
   - Skills: egm: `lite` sobre el resultado de la medición. firecrawl: no aporta.
 - [ ] [NW] **[X5V5-O9] Confirmar en Windows el `hash` nuevo de X2** (2026-12-29, salió de X5V5-O6): tras `git pull` y un par de días, `hashrate` de BTCUSD en `x2_history.json` cambia de un día a otro y ETHUSD queda vacío. (I:4 C:1 H:3 → 3.46) [dep: X5V5-O6]
   - Claude: revisar el historial que traigas.
   - Mauricio: `git pull` en Windows y traer `resources/x2/x2_history.json`.
-- [ ] [NW] **[X5V5-O3] Cripto: historia de X2 para ETHUSD** (2026-12-28): sumar ETHUSD a `X5V5_x2_historia.py`, con las mismas métricas salvo `supply_ratio` (no tiene máximo) y `hash` (Ethereum ya no mina). Se verifica: calza con `x2_history.json` con las tolerancias de O1. (I:4 C:3 H:3 → 1.15) [dep: X5V5-O1]
-  - Claude: confirmar las fuentes para ETH, construir y probar.
-  - Skills: egm: no aplica. firecrawl: fuentes de ETH.
 - [ ] [NW] **[X5V5-C16] Umbrales de "sin señal" del monitor con datos directos** (2026-12-29, salió de X5V5-C13): hoy valen 60 minutos en `formulando` y entre ciclos y 10 en el cierre, medidos de forma indirecta con las tandas guardadas (`docs/context/decisiones.md`). Con unos días de loops corriendo, el monitor guarda `inicio_fase` de cada fase y da la duración real. Se verifica: los umbrales quedan fijados con la duración medida (p95 o similar) y no hay ámbar falso en los ciclos de esos días. (I:3 C:3 H:3 → 1.00) [dep: X5V5-C13]
   - Claude: leer `inicio_fase` de varios ciclos (o dejar que `anotar` guarde un historial chico), calcular las duraciones por fase y ajustar `UMBRAL_SIN_SENAL_S` y `UMBRAL_CIERRE_S` en `scripts/X5V5_monitor.py`.
   - Mauricio: dejar correr los loops con el monitor unos 3 días.
   - Skills: egm: no aplica. firecrawl: no aplica.
+
+**En pausa: historia de X2 (2027-01-01; ninguna de las 8 mejores usa X2, se retoma si una hipótesis la necesita)**
+
+- [ ] [NW] **[X5V5-O3] Cripto: historia de X2 para ETHUSD** (2026-12-28): sumar ETHUSD a `X5V5_x2_historia.py`, con las mismas métricas salvo `supply_ratio` (no tiene máximo) y `hash` (Ethereum ya no mina). Se verifica: calza con `x2_history.json` con las tolerancias de O1. (I:4 C:3 H:3 → 1.15) [dep: X5V5-O1]
+  - Claude: confirmar las fuentes para ETH, construir y probar.
+  - Skills: egm: no aplica. firecrawl: fuentes de ETH.
 - [ ] [NW] **[X5V5-O4] Acciones: historia de X2 para TSLA, GOOGL, NVDA, AMZN y MSFT** (2026-12-28): sus métricas son otras (`roe`, `margins`, `fcf_yield`, etc.) y cada dato entra recién desde que la empresa lo publicó. Se verifica: calza con `x2_history.json` por métrica y cambiar un dato posterior a `t` no cambia nada anterior. (I:5 C:7 H:3 → 0.55) [dep: X5V5-O1]
   - Claude: proponer fuentes con fecha de publicación antes de construir; contrastar también los valores de hoy de X2 contra esa fuente.
   - Skills: egm: `lite` una vez elegidas las fuentes. firecrawl: es lo principal.

@@ -3891,3 +3891,10 @@ Claude: midió las 8 mejores de cada activo (`X5/verificaciones_v5/F21/`): cumpl
 Mauricio: que `W7` termine antes de implementar; pidió traspasar el contexto al TO DO de X5_V5.
 Claude: ítems F21, F23, F24, F22, W9 y F25, apartado 17 de `x5v5_plan.md` y entrada en `decisiones.md`. Sin código nuevo; los `mejores/` que dejó W7 quedan sin subir hasta F24.
 (Cierre: 2027-01-01 22:09)
+
+## SECCIÓN 490
+Mauricio: pidió una revisión completa de X5_V5 (códigos, traspaso a `X1 --hipotesis`, cosas cuestionables, TO DO y lo hecho), con un .md y libertad para editar los TO DO.
+Claude: escribió `docs/plans/x5v5_revision_2027-01-01.md`. Las mejores dependen de la fecha de partida (13 de 28 pruebas quemaron la cuenta), cuatro traen una fecha fija elegida mirando la historia, X1 hereda las OA simuladas y los topes de los 8 suman 14,3. Sumó S2 a S8, reordenó la sección, pausó O3 a O5 y cerró la parte de ETHUSD de F6.
+Mauricio: pidió dejar las preguntas en los TO DO por responder.
+Claude: quedaron como POR RESPONDER en S2, S3, F21 y S6. W7 ya terminó de correr (las 8 mejores de cada activo con la regla del cupo); falta comparar y publicar el panel, y `X5/v5/mejores/` sigue sin subir hasta F24.
+(Cierre: 2027-01-02 00:22)
